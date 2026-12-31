@@ -81,7 +81,7 @@ swatches sit under Motion.
 - At 1440 x 900 the Timeline shows every Lane without scrolling. With more Audio files, or Lanes of several rows, it scrolls, and the ruler and
   Scene strips scroll with the Lanes: a sticky ruler would show Lanes through Light and Glass's see-through panels.
 - The Library and the Scenes grid scroll when full.
-- Below 1200 px wide the side panels (Parts, Code, Motion, Crew log, Notes) share one column as tabs: right of the Stage at
+- Below 1200 px wide the side panels (Parts, Code, Words, Captions, Motion, Crew log, Notes) share one column as tabs, in two rows when they do not fit in one: right of the Stage at
   the window's full height in the wide window (280 px), between the Library and the Stage in the tall one. N brings Notes
   forward.
 - The smallest window is 1000 x 600. The Stage, the transport and at least three Lanes stay usable there.

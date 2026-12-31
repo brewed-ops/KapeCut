@@ -22,7 +22,7 @@ describe('putIn', () => {
   it('makes the film of a begun Project: a page for each, a photo for 4 s, the voice tied to its clip', async () => {
     const dir = project(START)
     expect(await putIn(dir, { mine: [beach, cat], index: 0, at: 0 }, new Map([['beach.mp4', 'beach.voice.flac']]), HELPER)).toEqual({ first: 0, count: 2 })
-    expect(read(dir)).toEqual({ ...START, scenes: ['beach.html', { file: 'cat.html', to: 4 }], audio: [{ file: 'beach.voice.flac', scene: 'beach.html', part: 'clip', start: 0, volume: 1 }] })
+    expect(read(dir)).toEqual({ ...START, scenes: ['beach.html', { file: 'cat.html', to: 4 }], audio: [{ file: 'beach.voice.flac', scene: 'beach.html', part: 'clip', start: 0, volume: 1, soft: true }] })
     expect(readFileSync(join(dir, 'kc-parts.js'), 'utf8')).toBe(readFileSync(HELPER, 'utf8'))
     expect(readFileSync(join(dir, 'beach.html'), 'utf8')).toContain('window.TOTAL = 6')
   })

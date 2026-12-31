@@ -268,6 +268,18 @@
         <div id="code-text" tabindex="0" role="group" aria-label="The Scene's code, read only"><div id="code-lines"></div></div>
         <div id="code-live" aria-hidden="true" hidden></div>
       </section>
+      <!-- Ready words and shapes to lay over the film (ADR 0031): over/words-ui.ts, over/over.css -->
+      <section class="window" id="words" aria-label="Words" data-tab="Words" data-place="code" hidden>
+        <div class="titlebar"><span class="title">Words</span></div>
+        <p id="words-says">Click one to put it over your film where the playhead is. Then change it in Motion.</p>
+        <div id="words-looks"></div>
+        <button id="words-picture" type="button" title="You can also drop one on the film">Add a picture, logo or clip on top</button>
+      </section>
+      <!-- Captions switched on, styled and put right by hand (ADR 0031): captions/captions-tab.ts -->
+      <section class="window" id="captions" aria-label="Captions" data-tab="Captions" data-place="code" hidden>
+        <div class="titlebar"><span class="title">Captions</span></div>
+        <div id="captions-body"></div>
+      </section>
       <section class="window" id="motion" aria-label="Motion" data-tab="Motion" hidden><div class="titlebar"><span class="title">Motion</span><span class="eyebrow" id="motion-ease"></span></div>
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
         <p id="motion-none"></p>

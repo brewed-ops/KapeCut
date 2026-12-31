@@ -16,7 +16,7 @@ const DONE = { dropped: 'taken out', back: 'in the film again', moved: 'its plac
 export function lostLines(lost: Lost[]) {
   const all = new Map<string, Set<string>>()
   for (const { kind, name, in: scene, what, gone } of lost) {
-    const thing = scene ? `${name} in ${scene}` : name || `a ${kind}`
+    const thing = scene ? `${name} in ${scene}` : name || (kind === 'over' ? 'a thing over the film' : `a ${kind}`)
     const words = all.get(thing) ?? all.set(thing, new Set()).get(thing)!
     for (const w of typeof what === 'string' ? [DONE[what]] : what.map((k) => wordOf(kind, k))) words.add(w)
     if (gone) words.add('its file is gone')

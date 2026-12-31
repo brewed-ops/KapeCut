@@ -70,14 +70,14 @@ for (const [shape, w, h] of FILMS) {
   test(`${shape}: under 1200 px the side panels are tabs of one column`, async () => {
     await withFilm(w, h, { width: 1200, height: 700 }, async (page) => {
       const [code, notes] = [page.locator('#code'), page.locator('.notes')]
-      await expect(tabs(page)).toHaveText(['Crew log', 'Notes']) // the two that share a place in every window
+      await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Crew log', 'Notes']) // those that share a place in every window
       await page.getByRole('tab', { name: 'Notes' }).click()
       for (const panel of [code, notes]) await expect(panel).toBeVisible()
       await page.getByRole('tab', { name: 'Crew log' }).click()
       await expect(notes).toBeHidden()
 
       await page.setViewportSize({ width: 1199, height: 700 })
-      await expect(tabs(page)).toHaveText(shape === 'tall' ? ['Parts', 'Code', 'Motion', 'Crew log', 'Notes'] : ['Code', 'Motion', 'Crew log', 'Notes'])
+      await expect(tabs(page)).toHaveText(shape === 'tall' ? ['Parts', 'Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'] : ['Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
       await page.getByRole('tab', { name: 'Code' }).click()
       await expect(code).toBeVisible()
       await expect(notes).toBeHidden()
@@ -91,7 +91,7 @@ for (const [shape, w, h] of FILMS) {
 
       // The arrows move between the tabs, not the film.
       const time = await page.locator('#time').textContent()
-      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft') // past the Crew log and Motion
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft') // past the Crew log, Motion, Captions and Words
       await expect(code).toBeVisible()
       await expect(page.getByRole('tab', { name: 'Code' })).toBeFocused()
       expect(await page.locator('#time').textContent()).toBe(time)
@@ -101,7 +101,7 @@ for (const [shape, w, h] of FILMS) {
       await expect(notes).toBeVisible()
 
       await page.setViewportSize({ width: 1200, height: 700 })
-      await expect(tabs(page)).toHaveText(['Crew log', 'Notes'])
+      await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Crew log', 'Notes'])
       for (const panel of [code, notes]) await expect(panel).toBeVisible()
     })
   })
@@ -162,7 +162,7 @@ test('Motion, Parts and a second tab beside Notes have their place in both windo
       near(motion.height, code.height)
     }).toPass({ timeout: 5000 })
     await page.setViewportSize(SMALL)
-    await expect(tabs(page)).toHaveText(['Parts', 'Code', 'Motion', 'Crew log', 'Notes'])
+    await expect(tabs(page)).toHaveText(['Parts', 'Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
   })
   await withFilm(192, 108, { width: 1440, height: 900 }, async (page) => {
     await fill(page, ['motion'])
@@ -173,10 +173,10 @@ test('Motion, Parts and a second tab beside Notes have their place in both windo
       near(code.height / motion.height, 1.18 / 0.92, 0.02)
       near(notes.y, motion.y + motion.height + 5)
     }).toPass({ timeout: 5000 })
-    // Four names fit in the small window's column, whichever is in front.
+    // All names fit in the small window's column, in two rows if they must, whichever is in front.
     await page.setViewportSize(SMALL)
-    await expect(tabs(page)).toHaveText(['Code', 'Motion', 'Crew log', 'Notes'])
-    for (const [i, panel] of ['#code', '#motion', '#crew-log', '.notes'].entries()) {
+    await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
+    for (const [i, panel] of ['#code', '#words', '#captions', '#motion', '#crew-log', '.notes'].entries()) {
       await tabs(page).nth(i).click()
       await expect(page.locator(panel)).toBeVisible()
       expect(await page.locator(`${panel} .titlebar`).evaluate((el) => el.scrollWidth <= el.clientWidth), panel).toBe(true)

@@ -1,0 +1,26 @@
+/* The Captions tab (ADR 0031): captions-tab.ts. */
+#captions-body { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 9px 9px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+.captions-turn { width: 100%; height: var(--control-h-small); border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+.captions-turn:hover { background: var(--panel-2); }
+.captions-says { margin: 6px 0 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); }
+.captions-more { display: grid; gap: 9px; margin-top: 9px; }
+.captions-more .kinds { display: flex; gap: 4px; }
+.captions-more .kinds button, .captions-more .tool { height: var(--control-h-small); padding: 0 6px; border: 1px solid var(--frame); border-radius: 4px; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+.captions-more .kinds button { flex: 1; }
+.captions-more .kinds button[aria-pressed='true'] { border-color: var(--accent); color: var(--text); }
+.captions-fields { display: grid; gap: 4px; }
+.captions-fields label { display: grid; grid-template-columns: 74px minmax(0, 1fr); align-items: center; gap: 6px; color: var(--muted); font-size: 11px; line-height: var(--lead-label); }
+.captions-fields select { height: var(--control-h-small); border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+.captions-fields input[type='range'] { accent-color: var(--accent); }
+.captions-fields input[type='color'] { width: 34px; height: 20px; padding: 0; border: 1px solid var(--frame); border-radius: 4px; background: none; }
+.captions-more .eyebrow { margin: 0; }
+.captions-more ol { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.captions-more li { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 3px 4px; align-items: center; content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.captions-more li input { grid-column: 1 / -1; min-width: 0; height: var(--control-h-small); padding: 0 6px; border: 1px solid var(--frame); border-radius: 4px; background: var(--panel-2); color: var(--text); font: 400 12px/var(--lead-label) var(--sans); }
+.captions-more li[data-now] input { border-color: var(--accent); }
+.captions-more li .at { grid-row: 1; padding: 0; border: 0; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--mono); text-align: left; }
+.captions-more li .tool { grid-row: 1; }
+.captions-more li .tool:nth-of-type(2) { grid-column: 3; }
+.captions-more li .tool svg { width: 12px; height: 12px; }
+.captions-more .tool:disabled { opacity: 0.4; }
+.captions-more :is(button, input, select):focus-visible, .captions-turn:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }

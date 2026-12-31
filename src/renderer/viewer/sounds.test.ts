@@ -74,7 +74,7 @@ describe('readCut', () => {
     expect(readCut({ points: [], muted: false, locked: false }, 'x')).toEqual({})
   })
   it.each([
-    [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 2 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
+    [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 4 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
     [{ points: [{ time: 1, volume: 1 }, { time: 1, volume: 0 }] }, 'x.points[1].time'], [{ muted: 'yes' }, 'x.muted'], [{ locked: 1 }, 'x.locked'],
   ])('refuses %j by name', (entry, name) => expect(() => readCut(entry, 'x')).toThrow(name))
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))

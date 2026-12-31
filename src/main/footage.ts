@@ -22,8 +22,8 @@ const HOME = '.kapecut'
 const FOLDER = 'footage'
 const LIST = 'footage.json'
 const STAGED = 'footage-new-'
-const MAX_BYTES = 4 * 2 ** 30
-const MAX_MINUTES = 20 // a film may use all of a voice, and what it uses is in memory: up to 23 MB a minute
+const MAX_BYTES = 32 * 2 ** 30 // over an hour as a phone films it. What the disk has room for is looked at too
+const MAX_MINUTES = 120 // its voice is decoded a stretch at a time (ADR 0031), and its wave is 50 numbers a second
 const MAX_FOLLOW = 10 // minutes: every Frame of it is looked at (#116)
 const MAX_CLIPS = 500 // files of any kind
 const MAX_IMAGE = 100 * 2 ** 20
@@ -459,7 +459,7 @@ const isLogo = (name: string) => /(^|[^\p{L}])logo/iu.test(name)
 async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 'progress' | 'room'> & { room: () => Promise<number> } & { progress: (part: number, making?: boolean) => void }): Promise<Own> {
   if (f.gone) throw new Unusable('it is not there any more')
   if (!f.size) throw new Unusable('it is empty')
-  if (f.size > MAX_BYTES) throw new Unusable('it is over 4 GB. Use a shorter clip')
+  if (f.size > MAX_BYTES) throw new Unusable('it is over 32 GB. Use a shorter clip')
   const follow = o.into === 'follow'
   const kind = await kindOf(f.path)
   if (kind === undefined) throw new Unusable('KapeCut may not read it')

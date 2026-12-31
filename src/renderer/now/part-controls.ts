@@ -1,5 +1,7 @@
 import { clipControls } from '../by-hand/clip-controls'
 import { icon } from '../icons'
+import { overControls, type OverActions } from '../over/over-controls'
+import type { OverItem } from '../over/over'
 import { inTurn } from '../menus/turn'
 import { wireWords } from '../stage/words'
 import type { PartEdits } from '../timeline/part-edits'
@@ -45,8 +47,13 @@ export function partControls(o: {
   given(part: FilmPart): PartEdit | undefined
   own(part: FilmPart): PartEdit | undefined
   /** The size of the clip or photo it shows, when it is one the user put in (ADR 0031), and the values of another Part of its Scene. */
-  clip(part: FilmPart): Size | undefined
+  clip(part: FilmPart): (Size & { photo: boolean }) | undefined
+  /** Asks for another clip or photo in the place of this one. */
+  swap(part: FilmPart): void
   beside(part: FilmPart, id: string): PartEdit | undefined
+  /** What lies over the film, when that is what it is (ADR 0031), and what can be done with it. */
+  over(part: FilmPart): OverItem | undefined
+  overActions: OverActions
   /** Every colour the film has, in its order. */
   colours(): string[]
   /** Goes to a time at which the Part is in its place. */
@@ -292,7 +299,13 @@ export function partControls(o: {
           if (own.text !== undefined) words()
           const clip = own.zoom !== undefined && o.clip(next!)
           if (clip) {
-            const more = clipControls({ size: o.size, hand, clip, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            box.append(...more.rows)
+            update.push(more.update)
+          }
+          const over = o.over(next!)
+          if (over) {
+            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, actions: o.overActions })
             box.append(...more.rows)
             update.push(more.update)
           }
@@ -323,7 +336,7 @@ export function partControls(o: {
     /** The words of this Part go past their box; undefined: of none. */
     past(which: FilmPart | undefined) {
       tooLong = name(which)
-      if (part) refresh()
+      if (part && o.own(part)) refresh() // it can be out of the film already, a moment before what is picked says so
     },
   }
 }

@@ -5,6 +5,8 @@ import type { Exporting } from '../stage/stage-use'
 import type { Frames } from '../timeline/range'
 import { toolsWait, waitTools } from '../video-tools/video-tools-ui'
 import type { Size } from '../viewer/project'
+import { OVER, OVER_PAGE } from '../over/over'
+import { projectUrl } from '../viewer/project'
 import type { SceneState } from '../viewer/scene-layout'
 import { runExport, type ExportEnd, type ExportStep } from './export-run'
 import { canEncodeVideo } from './export-video'
@@ -134,7 +136,7 @@ type Film = {
   /** Does the job in its turn, so a save waits for the Export instead of swapping the Scene page under it. */
   turn(job: () => Promise<void>): unknown
   /** The film to export, once it is all there; or why it cannot be. */
-  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[] } | string>
+  ready(): Promise<{ name: string; audio: ExportSound[]; strips: SceneState[]; over?: boolean } | string>
   /** The editor's own page of a Scene, for the Export to draw on. */
   shown(file: string): OpenScene | null
   /** It is over, however it went, and the editor has its pages again. */
@@ -159,7 +161,7 @@ export function wireExport(film: Film) {
           end = await runExport({
             film: { ...ready, fps: film.fps }, range, size, tools, writer: kapecut.export, signal: run.signal,
             shown: film.shown,
-            open: (files, signal) => openScenes(film.size, files, size, signal),
+            open: (files, signal) => openScenes(film.size, files, size, signal, (file) => (file === OVER ? OVER_PAGE : projectUrl(file))),
             step: (now) => ((running = run), draw(now, size)), // from here another Project is refused, the checks and the save dialog included
           })
         }

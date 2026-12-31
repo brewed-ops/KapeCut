@@ -33,7 +33,7 @@ import type { Audio, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
 /** The keys of project.json the page may change by itself (EDITABLE in src/main/project-files.ts). */
-export type Editable = { name?: string; audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean }
+export type Editable = { name?: string; audio?: Project['audio']; platforms?: Project['platforms']; markers?: Project['markers']; scenes?: Project['scenes']; soundFollows?: boolean; over?: Project['over']; captions?: unknown }
 
 /** An Audio file for the Export. length: seconds it is long, as the page decoded it. */
 export type ExportSound = Audio & { length?: number }
@@ -62,6 +62,10 @@ export type Bridge = {
      *  order, and the voice of a clip with it. seconds: 0 for a photo. sounds: music put in with them. at: Project time of that cut. The first ones make the film. Read project.json
      *  again after. Resolves to the places of the new Strips. Throws during an Export. */
     putIn(what: { mine: { file: string; width: number; height: number; seconds: number }[]; sounds?: string[]; index: number; at: number }): Promise<{ first: number; count: number }>
+    /** Puts another clip or photo in the place of the one Strip `index` shows (ADR 0031), in one step: place, length, speed, join, loudness and hand edits
+     *  stay. page: that Strip's file. was: the size and length of the one before. at: Project time the Strip ends at. shorter: the new one is, so the film is
+     *  too. Read project.json and edits.json again after. Throws during an Export. */
+    swap(what: { mine: { file: string; width: number; height: number; seconds: number }; index: number; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
@@ -191,6 +195,8 @@ export type Bridge = {
     voice(file: string, voice: boolean): Promise<void>
     /** How long the voice of a clip is and how its wave looks; the first time for one an older KapeCut took in it is worked out now. null: this is no such file, or it cannot be done. */
     wave(file: string): Promise<VoiceWave | null>
+    /** Has the sound at another speed, as high as before, made once. Resolves to its file (pacedFile in sounds.mjs). */
+    pace(file: string, speed: number): Promise<string>
     /** How far the copying is, whoever began it; null: it ended. */
     onProgress(cb: (p: FootageProgress | null) => void): void
     /** Main asks whether the app can play or draw a copy: how it looks, or a throw in plain words. */

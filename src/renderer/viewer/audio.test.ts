@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { createAudio, loadLanes, peaks, strongestHit, wavePath } from './audio'
+import { createAudio, loadLanes, pathBetween, peaks, peaksBetween, strongestHit, wavePath } from './audio'
 
 // An AudioContext stand-in that records what each source was asked to do. Its clock is set by hand.
 function fakeContext() {
-  const sources: { buffer: unknown; started?: [number, number]; stopped: boolean; volume: number }[] = []
+  const sources: { buffer: unknown; started?: [number, number]; len?: number; stopped: boolean; volume: number }[] = []
   const gain = () => ({ gain: { value: 1 }, connect: (n: unknown) => n, disconnect() {} })
   const ctx = {
     currentTime: 10,
@@ -11,7 +11,7 @@ function fakeContext() {
     destination: {},
     createGain: gain,
     createBufferSource() {
-      const s = { buffer: null as unknown, started: undefined as [number, number] | undefined, stopped: false, volume: 1 }
+      const s = { buffer: null as unknown, started: undefined as [number, number] | undefined, len: undefined as number | undefined, stopped: false, volume: 1 }
       sources.push(s)
       return {
         set buffer(b: unknown) {
@@ -19,7 +19,7 @@ function fakeContext() {
         },
         connect: (g: { gain: { value: number } }) => ((s.volume = g.gain.value), g),
         disconnect() {},
-        start: (when: number, offset: number) => void (s.started = [when, offset]),
+        start: (when: number, offset: number, len?: number) => void ((s.started = [when, offset]), (s.len = len)),
         stop: () => void (s.stopped = true),
       }
     },
@@ -116,6 +116,31 @@ describe('createAudio', () => {
     expect(set).toEqual([['at', 0.25, 10], ['to', 0.5, 11], ['to', 0.5, 18], ['to', 0, 19]])
   })
 
+  it('a voice of which only a stretch is decoded plays that far, and the next one joins it to the sample, with nothing else begun anew', () => {
+    const { ctx, sources } = fakeContext()
+    const audio = createAudio(ctx as unknown as AudioContext)
+    const voice = { seconds: 3600, rate: 48000, peaks: [], parts: [{ at: 0, buffer: { duration: 365 } as AudioBuffer }] }
+    const hour = { file: 'a.voice.flac', start: 0, volume: 1, voice }
+    audio.setLanes([hour, lane(0, 900)])
+    audio.play(100)
+    expect(sources.map(({ started, len }) => [started, len])).toEqual([[[10, 100], 265], [[10, 100], 800]])
+    audio.join() // nothing new yet
+    ctx.currentTime = 200 // 290 s of the film
+    voice.parts = [{ at: 235, buffer: { duration: 490 } as AudioBuffer }]
+    audio.join()
+    expect(sources).toHaveLength(3)
+    expect([sources[2].started, sources[2].len]).toEqual([[275, 130], 360])
+    audio.join()
+    expect(sources).toHaveLength(3)
+    // Gone to a place of which nothing is there yet: it comes in where the film is by then.
+    voice.parts = []
+    audio.play(2000)
+    expect(sources).toHaveLength(3)
+    ctx.currentTime = 203
+    voice.parts = [{ at: 1800, buffer: { duration: 490 } as AudioBuffer }]
+    audio.join()
+    expect([sources[3].started, sources[3].len]).toEqual([[203, 203], 287])
+  })
   it('solo plays only the sounds picked for it, by their place, and none picked plays all', () => {
     const { ctx, sources } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)
@@ -149,6 +174,15 @@ describe('peaks', () => {
   it('never makes more buckets than samples', () => {
     expect(peaks([new Float32Array([0.5])], 4)).toEqual([0.5])
   })
+})
+
+describe('peaksBetween', () => {
+  const p = [0.1, 0.9, 0.2, 0.3, 0.4, 0.8, 0.5]
+  it('takes the loudest of each step, and the steps stay where they are as the view moves', () => {
+    expect(peaksBetween(p, 0, 7, 4)).toEqual([[0, 0.9], [2, 0.3], [4, 0.8], [6, 0.5]])
+    expect(peaksBetween(p, 3, 7, 2)).toEqual([[2, 0.3], [4, 0.8], [6, 0.5]])
+  })
+  it('of all of it, bucket by bucket, is the whole wave', () => expect(pathBetween(peaksBetween(p, 0, 7, 100), 7)).toBe(wavePath(p)))
 })
 
 describe('strongestHit', () => {

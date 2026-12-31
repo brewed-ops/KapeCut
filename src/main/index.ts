@@ -27,7 +27,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
-import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
 import { isOwn, readFootage } from './footage'
@@ -326,6 +326,11 @@ function handleProjectFiles() {
     const project = await dir()
     const voices = new Map((await readFootage(project)).flatMap((c) => (c.voice ? [[c.file, c.voice] as const] : [])))
     return putIn(project, given, voices, join(__dirname, '../../skills/kapecut/kc-parts.js'))
+  })
+  handle('project:swap', async (_e, given: unknown) => {
+    if (exporting()) throw new Error('Change the clip once the Export is done')
+    const project = await dir()
+    return swapClip(project, given, new Map((await readFootage(project)).flatMap((c) => (c.voice ? [[c.file, c.voice] as const] : []))))
   })
   handle('project:editParts', async (_e, edit: unknown) => {
     if (exporting()) throw new Error('Change the Parts once the Export is done')

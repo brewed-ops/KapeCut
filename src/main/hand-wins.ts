@@ -9,7 +9,7 @@ import { pairsBetween } from './changes'
 /** One thing a save from outside took from the user. what: the values that are no longer theirs, or that it was dropped, is in
  *  the film again (they had taken it out) or lost its place. in: a Part's Scene. gone: its file is not there, so it cannot
  *  come back. */
-export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
+export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'over' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
 
 type Obj = Record<string, unknown>
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -21,10 +21,11 @@ const LISTS = {
   scenes: { kind: 'scene', read: (e: unknown) => (typeof e === 'string' ? { file: e } : e) as Obj },
   audio: { kind: 'sound', read: (e: unknown) => ({ volume: 1, ...(e as Obj) }) as Obj },
   markers: { kind: 'marker', read: (e: unknown) => e as Obj },
+  over: { kind: 'over', read: (e: unknown) => e as Obj }, // what lies over the film (ADR 0031)
 } as const
 type List = keyof typeof LISTS
-const nameOf = (e: Obj) => (e.file ?? e.id) as string | undefined
-const shownAs = (e: Obj) => String(e.file ?? e.name ?? '')
+const nameOf = (e: Obj) => (e.kind ? e.id : (e.file ?? e.id)) as string | undefined
+const shownAs = (e: Obj) => String(e.text ?? e.file ?? e.name ?? '').slice(0, 40)
 
 /**
  * `now` with the user's hand edits, which are all that `mine` has and `base` has not. mine: with every one of them, each value
@@ -150,12 +151,12 @@ type State = { base: Film; mine: Film; known: Film }
  * fits: whether project.json can have this entry. changed: hears what is lost, on each change.
  */
 export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
-  const none: Film = { scenes: [], audio: [], markers: [], parts: {} }
+  const none: Film = { scenes: [], audio: [], markers: [], over: [], parts: {} }
   let state: State = { base: none, mine: none, known: none }
   const met = new Set<string>()
   const merge = (base: Film, mine: Film, now: Film, there: (file: string) => boolean = () => true) => {
     const list = (key: List) => mergeList(key, base[key], mine[key], now[key], there, o.fits)
-    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), parts: mergeParts(base.parts, mine.parts, now.parts) }
+    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), over: list('over'), parts: mergeParts(base.parts, mine.parts, now.parts) }
     const side = (s: 'base' | 'mine') => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[s]])) as unknown as Film
     return { base: side('base'), mine: side('mine'), lost: Object.values(all).flatMap((v) => v.lost) }
   }
@@ -179,10 +180,11 @@ export function createHandWins(o: { ai?(): Obj[]; there(file: string): boolean; 
     ...(film.scenes && { scenes: film.scenes.map(byAi(o.ai?.() ?? [])) }),
     ...(film.audio && { audio: film.audio.map((e) => (({ file, start, volume = 1, scene, part, from, to }) => ({ file, start, volume, ...(scene !== undefined && kept({ scene, part, from, to })) }))(e as Obj)) }),
     ...(film.markers && { markers: [] }),
+    ...(film.over && { over: film.over }), // on disk nothing tells whose these are
     ...(film.parts && { parts: {} }),
   })
   const partOf = (file: 'project' | 'parts', json: Obj): Partial<Film> =>
-    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[] }
+    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[], over: (json.over ?? []) as unknown[] }
   return {
     lost,
     /** A file as it is on disk now, before a write of the app or after one of someone else. Returns whether it lost a hand edit just now. */

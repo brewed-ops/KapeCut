@@ -151,6 +151,7 @@ const LIST = [
       { id: 'add-point', label: 'Add volume point at the playhead', edits: true },
       { id: 'remove-point', label: 'Remove volume point at the playhead', edits: true },
       '-',
+      { id: 'free-sound', label: 'Take the sound off its clip', edits: true },
       { id: 'mute-sound', label: 'Mute selected sounds', edits: true },
       { id: 'solo-sound', label: 'Solo selected sounds (listening only)' },
       { id: 'lock-sound', label: 'Lock selected sounds', edits: true },

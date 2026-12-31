@@ -27,6 +27,7 @@ test.beforeAll(() => {
   make(...clip('green.mp4', 'lime', '360x640', 2, 60))
   make('-f', 'lavfi', '-i', 'color=blue:s=300x400:d=1', '-frames:v', '1', at('blue.png'))
   make('-f', 'lavfi', '-i', 'color=yellow:s=400x300:d=1', '-frames:v', '1', at('yellow.jpg'))
+  make('-f', 'lavfi', '-i', 'color=red:s=800x450:d=1,drawbox=x=400:w=400:h=450:c=blue:t=fill', '-frames:v', '1', at('two.png'))
   make('-f', 'lavfi', '-i', 'sine=frequency=220:duration=12', at('song.wav'))
 })
 test.afterAll(() => cleanUp(media))
@@ -92,7 +93,7 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await expect(page.locator('#ask-text')).toBeVisible() // there for who wants it, and nothing pushes
     await expect(page.locator('#connect-bar')).toBeHidden()
     expect(strips(dir)).toEqual(['red', 'blue'])
-    expect(read(dir).audio).toEqual([{ file: 'footage/red.voice.flac', scene: 'red.html', part: 'clip', start: 0, volume: 1 }, { file: 'footage/song.wav', start: 0, volume: 1 }])
+    expect(read(dir).audio).toEqual([{ file: 'footage/red.voice.flac', scene: 'red.html', part: 'clip', start: 0, volume: 1, soft: true }, { file: 'footage/song.wav', start: 0, volume: 1 }])
     // Wide in a tall film: whole, on a soft copy of itself.
     await expect.poll(() => colour(page)).toBe('F00')
     expect(await colour(page, 0.5, 0.05)).not.toBe('000')
@@ -129,6 +130,113 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => strips(dir)).toEqual(['red', 'green', 'blue', 'yellow'])
     expect(existsSync(join(dir, 'red-2.html'))).toBe(true)
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('a clip is fitted, turned, mirrored, cropped and slowly moved with a press, each one step for Undo', async () => {
+  const dir = temp()
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  try {
+    await page.getByRole('button', { name: /^Edit it myself/ }).click({ timeout: 15_000 })
+    await empty(page)
+    await dropOn(page, '#timeline', ['two.png'])
+    await film(page)
+    await page.locator('#part-stage').click()
+    const row = (name: string) => page.locator('#part-controls').getByRole('group', { name, exact: true })
+    const press = (group: string, name: string) => row(group).getByRole('button', { name, exact: true }).click()
+    // Wide, red at its left and blue at its right, in a tall film.
+    await expect(row('Fits').getByRole('button', { name: 'Fit, soft sides' })).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(() => colour(page, 0.1)).toBe('F00')
+    await press('Fits', 'Fit')
+    await expect.poll(() => colour(page, 0.5, 0.05)).toBe('000')
+    await press('Turned', 'Mirror')
+    await expect.poll(() => colour(page, 0.1)).toBe('00F')
+    await press('Turned', 'Right')
+    await expect.poll(() => colour(page, 0.5, 0.1)).toBe('00F') // blue is on top now, and it is as tall as the film
+    await press('Turned', 'Left')
+    await press('Fits', 'Fill')
+    await expect.poll(() => colour(page, 0.5, 0.05)).not.toBe('000')
+    // The piece that shows, by key on its slider.
+    const across = row('Crop').getByRole('slider', { name: 'Crop: Across' })
+    await row('Crop').getByRole('slider', { name: 'Crop: Closer' }).fill('2')
+    await across.fill('1')
+    await expect.poll(() => read(dir, 'edits.json').scenes['two.html'].photo).toMatchObject({ zoom: 2, panx: 1, flip: 'x' })
+    await press('Moves', 'Closer')
+    await expect.poll(() => read(dir, 'edits.json').scenes['two.html'].photo.w).toMatchObject({ points: [[0, expect.any(Number)], [30, expect.any(Number)]] })
+    await expect(row('Moves').getByRole('button', { name: 'Closer' })).toHaveAttribute('aria-pressed', 'true')
+    await press('Moves', 'Still')
+    await expect.poll(() => typeof read(dir, 'edits.json').scenes['two.html'].photo?.w).not.toBe('object')
+    await page.locator('#stage-well').focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(row('Moves').getByRole('button', { name: 'Closer' })).toHaveAttribute('aria-pressed', 'true')
+    if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, 'clip-controls.png') })
+  } finally {
+    await app.close()
+    cleanUp(dir)
+  }
+})
+
+test('a clip is swapped for another and keeps its place, length and look; its sound gets louder, goes along with its speed and comes off it', async () => {
+  const dir = temp()
+  const { app, page } = await launch({ project: dir, waitForExport: false })
+  const command = (id: string) => app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send('menu:run', id, undefined, true), id)
+  const strip = (i: number) => page.locator('#strips > *').nth(i)
+  try {
+    await page.getByRole('button', { name: /^Edit it myself/ }).click({ timeout: 15_000 })
+    await empty(page)
+    await dropOn(page, '#timeline', ['blue.png', 'yellow.jpg'])
+    await film(page)
+    // The photo is filled, then a clip from the disk takes its place.
+    await page.locator('#part-stage').click()
+    const row = (name: string) => page.locator('#part-controls').getByRole('group', { name, exact: true })
+    await row('Fits').getByRole('button', { name: 'Fit', exact: true }).click()
+    await expect.poll(() => existsSync(join(dir, 'edits.json')) && read(dir, 'edits.json').scenes['blue.html']?.ground?.opacity).toBe(0)
+    await app.evaluate(({ dialog }, file) => void (dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog), at('red.mp4'))
+    await row('This photo').getByRole('button', { name: 'Swap for another' }).click()
+    await expect.poll(() => strips(dir), { timeout: 30_000 }).toEqual(['red', 'yellow'])
+    await expect.poll(() => colour(page)).toBe('F00')
+    expect(await colour(page, 0.5, 0.05)).toBe('000') // fitted on a plain colour, as the photo was
+    expect(read(dir).audio).toMatchObject([{ scene: 'red.html', part: 'clip', volume: 1 }])
+    await expect(page.locator('#files-status')).toHaveText('Swapped. The new clip is shorter, so the film is shorter too')
+
+    // Louder than it was recorded, by key; then at twice the speed, and off its clip.
+    await page.locator('#lanes .lane').first().click()
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Alt+ArrowUp')
+    await expect.poll(() => read(dir).audio[0].volume).toBeGreaterThan(1)
+    const loud = read(dir).audio[0].volume
+    await strip(0).click()
+    await page.keyboard.press('Shift+F')
+    await page.locator('#speed-pop input').fill('2')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => read(dir).scenes[0]).toMatchObject({ speed: 2 })
+    await expect.poll(() => read(dir).audio[0]).toMatchObject({ paced: true, volume: loud })
+    await expect.poll(() => existsSync(join(dir, '.kapecut/paced')), { timeout: 20_000 }).toBe(true)
+    await page.locator('#stage-well').focus()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect.poll(() => read(dir).scenes[0].speed).toBeUndefined()
+    await strip(0).click()
+    await command('free-sound')
+    await expect.poll(() => read(dir).audio[0].scene).toBeUndefined()
+    expect(read(dir).audio[0]).toMatchObject({ start: 0, volume: loud })
+
+    // A clip laid over the film brings its sound, in one step.
+    const tile = page.locator('#file-list li[data-file="footage/red.mp4"]')
+    await tile.focus()
+    await page.keyboard.press('Alt+Enter')
+    await expect.poll(() => read(dir).over?.length).toBe(1)
+    expect(read(dir).audio).toHaveLength(2)
+    expect(read(dir).audio[1]).toMatchObject({ file: 'footage/red.voice.flac', start: read(dir).over[0].from, volume: 1 })
+    await expect(page.locator('#files-status')).toHaveText(/^Its sound lies under it/)
+
+    // Back to before the swap, in one step: the photo and what was changed of it.
+    await page.locator('#stage-well').focus()
+    for (let i = 0; i < 12 && strips(dir)[0] !== 'blue'; i++) (await page.keyboard.press('ControlOrMeta+z'), await page.waitForTimeout(250))
+    expect(strips(dir)).toEqual(['blue', 'yellow'])
+    expect(read(dir, 'edits.json').scenes).toMatchObject({ 'blue.html': { ground: { opacity: 0 } } })
+    expect(read(dir, 'edits.json').scenes['red.html']).toBeUndefined()
   } finally {
     await app.close()
     cleanUp(dir)

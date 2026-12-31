@@ -7,6 +7,7 @@ import type { Fit, Move } from './place'
 
 const FIT_NAMES: [Fit, string, string][] = [['fill', 'Fill', 'Covers the whole film. What sticks out is cut off'], ['fit', 'Fit', 'All of it is seen, on a plain colour'], ['blur', 'Fit, soft sides', 'All of it is seen, on a soft copy of itself']]
 const MOVE_NAMES: [Move | '', string][] = [['', 'Still'], ['in', 'Closer'], ['out', 'Away'], ['left', 'To the left'], ['right', 'To the right']]
+const ALT = document.documentElement.dataset.platform === 'darwin' ? 'Option' : 'Alt'
 const CROPS = [['zoom', 'Closer', 1, 4], ['panx', 'Across', -1, 1], ['pany', 'Up, down', -1, 1]] as const
 
 /**
@@ -14,7 +15,7 @@ const CROPS = [['zoom', 'Closer', 1, 4], ['panx', 'Across', -1, 1], ['pany', 'Up
  * it is seen. All of it is values of its Parts, kept as every hand edit. clip: its own size. ground: its background's Part, whose opacity is how much of the
  * soft copy shows. Resolves to the rows, and what fills them in again.
  */
-export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size; given(id?: string): PartEdit | undefined }) {
+export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size & { photo: boolean }; given(id?: string): PartEdit | undefined; swap(): void }) {
   const { hand, size, clip } = o
   const blurred = () => (o.given('ground')?.opacity ?? 0) !== 0
   const rows: HTMLElement[] = []
@@ -61,5 +62,6 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   })
   row('Crop', ...sliders)
   rows.at(-1)!.classList.add('crop')
+  row(clip.photo ? 'This photo' : 'This clip', button('Swap for another', `Its place, length, sound level and what you changed stay. From the Library: drag another onto it on the Timeline with ${ALT} held`, o.swap))
   return { rows, update: () => updates.forEach((f) => f()) }
 }

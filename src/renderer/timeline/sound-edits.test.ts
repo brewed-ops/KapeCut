@@ -60,7 +60,7 @@ test('a new point is on the line, so nothing sounds different until it is moved'
 test('a point moves between its neighbours, inside the piece, from silent to full', () => {
   expect(pointMoved(drawn, 10, 1, 9, 0.6)).toEqual({ ...plain, points: [points[0], { time: 7, volume: 0.6 }] })
   expect(pointMoved(drawn, 10, 1, 1, -3).points![1]).toEqual({ time: 3.001, volume: 0 })
-  expect(pointMoved(drawn, 10, 0, 1, 7).points![0]).toEqual({ time: 0, volume: 1 })
+  expect(pointMoved(drawn, 10, 0, 1, 7).points![0]).toEqual({ time: 0, volume: 3 }) // three times as loud at most
   expect(pointRange({ ...drawn, from: 1, to: 7 }, 10, 1)).toEqual([4.001, 8])
 })
 
@@ -80,7 +80,8 @@ test('the line moves up or down: the whole of a plain one, the two points around
 test('louder and quieter keep the shape of the line', () => {
   expect(louder(plain, 0.05)).toEqual({ ...plain, volume: 0.55 })
   expect(louder(drawn, -0.5)).toEqual({ ...plain, points: [{ time: 3, volume: 0.5 }, { time: 6, volume: 0.125 }] })
-  expect(louder(drawn, 0.05)).toEqual(drawn)
+  expect(louder(drawn, 0.05).points!.map((p) => p.volume)).toEqual([1.05, 0.2625])
+  expect(louder({ ...plain, volume: 3 }, 0.05)).toEqual({ ...plain, volume: 3 })
   expect(louder({ ...plain, volume: 0, points: [{ time: 1, volume: 0 }] }, 0.05).points).toEqual([{ time: 1, volume: 0.05 }])
 })
 

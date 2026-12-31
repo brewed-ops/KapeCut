@@ -59,12 +59,12 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
     wave.classList.toggle('plain', !a.points && a.volume === 1)
     const line = volumeLine(a, play)
     const unit = wave.viewBox.baseVal.width / duration // a second
-    const corners = [...line, { time: play.len, gain: line.at(-1)!.gain }].map((p) => `${((play.from + p.time) * unit).toFixed(3)},${(1 - 2 * p.gain).toFixed(4)}`).join(' ')
+    const corners = [...line, { time: play.len, gain: line.at(-1)!.gain }].map((p) => `${((play.from + p.time) * unit).toFixed(3)},${(1 - 2 * Math.min(1, p.gain)).toFixed(4)}`).join(' ')
     for (const el of wave.querySelectorAll('polyline')) el.setAttribute('points', corners)
     for (const point of el.querySelectorAll<HTMLElement>('.point')) {
       const { time, volume } = a.points![Number(point.dataset.n)]
       point.style.left = `${(time - play.from) * px}px`
-      point.style.setProperty('--down', String(1 - volume))
+      point.style.setProperty('--down', String(Math.max(0, 1 - volume)))
     }
   }
   /** What a drag of the volume has it at, beside the pointer: x px into the block. */

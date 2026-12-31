@@ -36,7 +36,7 @@ async function look(file: string) {
  * Puts the user's own clips, photos and sounds into the film (ADR 0031): from the Library by their paths, or right from the disk, which copies them in
  * first. cut: where they go when it is not said. done: main has written them; count is how many Strips came in from place `first` on.
  */
-export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void }) {
+export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: number, count: number): unknown; sounds?(files: string[], time: number): void; over?(seen: { file: string; width: number; height: number; seconds: number }[], at?: { x: number; y: number }): Promise<string> }) {
   let busy = false
   const once = async (work: () => Promise<string>) => {
     if (busy) return o.say('KapeCut is still putting files in. Add more when it is done')
@@ -63,16 +63,37 @@ export function wirePutIn(o: { cut(): Cut; say(text: string): void; done(first: 
     await o.done(first, count)
     return ''
   }
+  const over = async (files: readonly string[], at?: { x: number; y: number }) => {
+    const mine = files.filter(isPicture)
+    if (!mine.length || !o.over) return files.length ? 'Only photos, logos and clips go over the film' : ''
+    const seen = []
+    for (const file of mine) seen.push(await look(file))
+    return o.over(seen, at)
+  }
+  /** Files from the disk, copied into the Project first; then what is to be done with them. */
+  const taken = async (what: File[] | Picked, then: (files: string[]) => Promise<string>) => {
+    const got = await kapecut.footage.take(what, 'footage')
+    const wrong = takenSays({ ...got, added: [], already: [] })
+    if (got.stopped) return wrong
+    return [await then([...got.added, ...got.already].map(({ file }) => file)), wrong].filter(Boolean).join('. ')
+  }
+  /** swap: what puts it in the place of another one (main.ts knows which). */
+  const swap = async (what: File[] | Picked | string, then: (seen: Awaited<ReturnType<typeof look>>) => Promise<string>) => {
+    const one = async (files: readonly string[]) => {
+      const file = files.find(isPicture)
+      return file ? then(await look(file)) : 'Pick a clip or a photo to swap it for'
+    }
+    return typeof what === 'string' ? one([what]) : taken(what, one)
+  }
   return {
+    /** Another clip or photo for one that is in the film: from the Library, from the disk or as the open dialog has it. */
+    swap: (what: Parameters<typeof swap>[0], then: Parameters<typeof swap>[1]) => once(() => swap(what, then)),
     own: (files: readonly string[], cut = o.cut()) => once(() => put(files, cut)),
     disk: (what: File[] | Picked, cut = o.cut()) =>
-      once(async () => {
-        const taken = await kapecut.footage.take(what, 'footage')
-        const wrong = takenSays({ ...taken, added: [], already: [] })
-        if (taken.stopped) return wrong
-        const files = [...taken.added, ...taken.already].map(({ file }) => file)
-        return [await put(files, cut), wrong].filter(Boolean).join('. ')
-      }),
+      once(() => taken(what, (files) => put(files, cut))),
+    /** The same over the film (ADR 0031), from the playhead on. at: where on the Stage, in pixels of the film. */
+    ownOver: (files: readonly string[], at?: { x: number; y: number }) => once(() => over(files, at)),
+    diskOver: (what: File[] | Picked, at?: { x: number; y: number }) => once(() => taken(what, (files) => over(files, at))),
   }
 }
 export type PutIn = ReturnType<typeof wirePutIn>

@@ -4,7 +4,7 @@ import { icon } from '../icons'
 import { provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { wireNotes } from '../notes/notes-ui'
-import { peaks, secondsOf, strongestHit, wavePath, type Lane } from '../viewer/audio'
+import { pathBetween, peaks, peaksBetween, secondsOf, strongestHit, wavePath, type Lane } from '../viewer/audio'
 import { WAVE_PER_SECOND } from '../viewer/voices'
 import type { FilmBeat } from '../viewer/events'
 import type { FilmPart } from '../viewer/parts'
@@ -58,7 +58,7 @@ const SAYS = 224 // px: room for what a soloed Lane says of the Export
 // The handles on a sound's block, which trim, fade and slip it, are sound-drags.ts.
 type Edits<T> = { list(): T[]; edit(name: string, list: T[], hold?: string): void }
 // placed: where a sound is heard, in Project time (sounds.ts).
-export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string, put: PutIn) {
+export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>, audio: Edits<Audio> & { placed(sound: Audio): Placed[] }, marks: Edits<Marker>, select: Select, trims: TrimFilm & Pick<JoinFilm, 'cuts'>, hand: PartEdits, dir: string, put: PutIn, swap: (index: number, what: File[] | string) => unknown) {
   const [timeline, labels, scroll, track, ruler, noteLane, strips, lanes, playhead, dropAt] = ['timeline', 'tl-labels', 'tl-scroll', 'tl-track', 'ruler', 'note-lane', 'strips', 'lanes', 'playhead', 'drop-at'].map($)
   const pad = () => parseFloat(getComputedStyle(scroll).paddingLeft) // .tl-scroll pads both sides alike
   const MAX_PPS = 40 * frameCount(1, fps) // zoomed all the way in, a Frame is 40 px wide
@@ -185,7 +185,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const sounds = [...lanes.children]
     labels.replaceChildren(
       ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].flatMap((row) => {
-        const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane })
+        const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane === 'over' ? 'on top' : row.dataset.lane })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
         const high = r.height / (Number(row.style.getPropertyValue('--rows')) || 1)
@@ -404,6 +404,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
           const hit = strongestHit(wave.p, Math.round(play.from / bucket), Math.round((play.from + play.len) / bucket))
           soundDrags.grips(row, lane, i, hit && hit * bucket)
           soundDrags.place(row, lane, seconds!)
+          isLong(wave, el)
         }
         return row
       }),
@@ -425,6 +426,30 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     tool.show()
   }
   const waveSvg = (wave: Wave, width: number) => `<svg viewBox="0 -1 ${wave.p.length} 2" width="${width}" preserveAspectRatio="none" aria-hidden="true"><path d="${wave.d}" /></svg>`
+  // The wave of an hour is 180,000 steps, for each piece it is cut in. Of a long one only what is in view is drawn, and no finer than the screen shows it.
+  const LONG_WAVE = 15_000
+  let longs: { svg: SVGSVGElement; block: HTMLElement; p: number[]; drawn: string }[] = []
+  const drawLongs = () => {
+    if (!longs.length) return
+    const view = scroll.getBoundingClientRect()
+    const seen = longs.map(({ svg, block }) => [svg.getBoundingClientRect(), block.getBoundingClientRect()] as const) // all read before any is written
+    for (const [n, one] of longs.entries()) {
+      const [all, block] = seen[n]
+      const [from, to] = [Math.max(block.left, view.left - view.width / 2), Math.min(block.right, view.right + view.width / 2)]
+      const unit = one.p.length / (all.width || 1) // buckets a px
+      const [a, b] = [Math.floor((from - all.left) * unit), Math.min(one.p.length, Math.ceil((to - all.left) * unit))]
+      const key = to > from ? `${a} ${b}` : ''
+      if (key === one.drawn) continue
+      one.drawn = key
+      const steps = key ? peaksBetween(one.p, a, b, to - from) : []
+      one.svg.querySelector('path')!.setAttribute('d', pathBetween(steps, b))
+    }
+  }
+  const isLong = (wave: Wave | undefined, block: HTMLElement) => {
+    const svg = wave && wave.p.length > LONG_WAVE && block.querySelector<SVGSVGElement>(':scope > svg')
+    if (svg) longs.push({ svg, block, p: wave.p, drawn: '' })
+  }
+  let longSoon = 0
   /**
    * A clip's voice (ADR 0017): a block wherever its Scene shows the clip, so it is never at another time than its picture. Its volume has
    * handles; to move or trim it is to move or trim its Scene. Not in the film now, it has no row.
@@ -444,7 +469,8 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       el.style.left = `${piece.start * px}px`
       el.style.width = `${((piece.to ?? 0) - (piece.from ?? 0)) * px}px`
       if (!n) row.querySelector<HTMLElement>('.remove')!.style.left = el.style.left
-      if (seconds !== undefined && wave) el.innerHTML = waveSvg(wave, seconds * px)
+      const pace = (piece as { pace?: number }).pace ?? 1 // at another speed its times are those of a copy
+      if (seconds !== undefined && wave) el.innerHTML = waveSvg(wave, (seconds / pace) * px)
       if (!n || lane.error) label(el, lane.error ?? lane.file, !!lane.error)
       el.addEventListener('keydown', (e) => {
         if (!select.is('sound', i, lane.file)) return
@@ -474,8 +500,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       el.addEventListener('lostpointercapture', () => (from = undefined))
       if (seconds === undefined || !wave) continue
       const drawn = { ...piece, buffer: lane.buffer, voice: lane.voice }
-      soundDrags.grips(row, drawn, i, undefined, audio.list()[i], el)
-      soundDrags.place(row, drawn, seconds, el)
+      if (pace === 1) soundDrags.grips(row, drawn, i, undefined, audio.list()[i], el) // else its volume goes by key and menu
+      soundDrags.place(row, drawn, seconds / pace, el)
+      isLong(wave, el)
     }
     row.append(says)
     says.style.left = `${Math.max(0, blocks[0].start * px + 4)}px`
@@ -497,7 +524,9 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
       const old = laneAt(i)
       return old?.getAttribute('aria-label') === `${file} start` ? old.getBoundingClientRect().left : undefined
     })
+    longs = []
     drawTimeline()
+    drawLongs()
     onLaid()
     settles = settles.filter((s, n) => {
       const el = waves[s.i]?.lane.file === s.file ? laneAt(s.i) : null
@@ -867,22 +896,26 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
   // Clips and photos, from the Library or right from a folder, go in between two others: the line stands at the cut they would go in at (ADR 0031).
   const isOwn = (e: DragEvent) => !!e.dataTransfer?.types.some((t) => t === OWN_FILES_TYPE || t === 'Files')
   const cutAt = (e: DragEvent) => nearestCut(select.rows(), Math.max(0, (e.clientX - track.getBoundingClientRect().left) / k()))
+  /** The Strip whose clip a drop with Alt swaps for the one that is dragged; -1: none. */
+  const swapped = (e: DragEvent) => (e.altKey ? [...strips.children].indexOf((e.target as Element).closest('#strips > *')!) : -1)
   timeline.addEventListener('dragover', (e) => {
     if (!isOwn(e) || !k()) return
     e.preventDefault()
     e.dataTransfer!.dropEffect = 'copy'
     dropAt.hidden = false
-    dropAt.style.left = `${cutAt(e).time * k()}px`
+    const over = swapped(e)
+    dropAt.style.left = `${(over >= 0 ? select.rows()[over].start : cutAt(e).time) * k()}px`
     timeline.classList.add('dropping')
   })
   timeline.addEventListener('dragleave', (e) => !timeline.contains(e.relatedTarget as Node | null) && endDrop())
   timeline.addEventListener('drop', (e) => {
     if (!isOwn(e) || !k()) return
-    const [cut, own, files] = [cutAt(e), e.dataTransfer!.getData(OWN_FILES_TYPE), [...e.dataTransfer!.files]]
+    const [index, cut, own, files] = [swapped(e), cutAt(e), e.dataTransfer!.getData(OWN_FILES_TYPE), [...e.dataTransfer!.files]]
     endDrop()
     if (!own && !files.length) return
     e.preventDefault()
     e.stopPropagation() // the window would only copy them in
+    if (index >= 0) return void swap(index, own ? (JSON.parse(own) as string[])[0] : files)
     void (own ? put.own(JSON.parse(own), cut) : put.disk(files, cut))
   })
   scroll.addEventListener('dragover', (e) => {
@@ -917,7 +950,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     { passive: false },
   )
   provide({ 'zoom-in': { run: () => zoom(2) }, 'zoom-out': { run: () => zoom(0.5) }, 'zoom-fit': { run: () => zoom(null) } })
-  scroll.addEventListener('scroll', () => placeLabels())
+  scroll.addEventListener('scroll', () => (placeLabels(), longs.length && (longSoon ||= requestAnimationFrame(() => ((longSoon = 0), drawLongs())))))
   // A switch that gets the focus by key may be of a Lane under the fold.
   labels.addEventListener('focusin', (e) => {
     const i = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound
@@ -1003,7 +1036,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
         let wave = waveOf.get(of)
         if (!wave) {
           const p = voice?.peaks ?? peaks(Array.from({ length: buffer!.numberOfChannels }, (_, c) => buffer!.getChannelData(c)), Math.ceil(buffer!.duration * WAVE_PER_SECOND))
-          waveOf.set(of, (wave = { d: wavePath(p), p }))
+          waveOf.set(of, (wave = { d: p.length > LONG_WAVE ? '' : wavePath(p), p }))
         }
         return { lane, wave }
       })

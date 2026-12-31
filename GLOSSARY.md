@@ -390,6 +390,14 @@ A newer published GitHub Release of KapeCut, found by the check at launch or Che
 The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.
 _Avoid_: tutorial, tour, onboarding
 
+**Over the film**:
+Words, a picture, a logo, a clip or a shape that lies over the whole film and goes on across its cuts, in a lane of its own on the Timeline (ADR 0031). It is a Part, but of no Scene.
+_Avoid_: overlay, layer, track
+
+**Ready look**:
+A ready set of values for words, shapes or captions: font, colours, box, edge, and how it comes and goes. Each value can be changed after.
+_Avoid_: preset, template, style (that is the film's)
+
 **Undo**:
 Taking back the newest edit the app made to the Project's film, or a hand edit of a Part the Agent changed: a Part moved, trimmed or put back, a Point of it added, moved or removed, hand edits put back, a sound moved, added, removed, trimmed, split, slipped, faded, muted, locked or its volume changed, a Scene trimmed, split, rolled, slipped, slid, moved, removed, pasted, held, turned off or on or given another speed, a **Join** added, changed or removed, Sound follows turned on or off, the Platforms picked, a Marker added, named, moved or removed. Edit > Undo names it ("Undo Move sound"); Redo makes it again. One drag or one held key is one edit. What the Agent changed since stays as the Agent has it. The list of edits ends when a Project opens. Notes, the Style and a deleted Scene are not undone. While text is typed, Undo is for the typing.
 _Avoid_: history, revert

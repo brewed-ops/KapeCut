@@ -13,6 +13,7 @@ export const AUDIO_FILE_TYPE = 'application/x-kapecut-audio'
 
 // Every Kind, so a new one in kind.ts fails typecheck here until it has an icon.
 const KIND_ICON: Record<Kind, IconName> = { audio: 'music-note-2', video: 'video', image: 'image', font: 'document', other: 'document' }
+const ALT = document.documentElement.dataset.platform === 'darwin' ? 'Option' : 'Alt'
 const STYLE = 'style' // the Style's one tile
 /** The icon over a file's name: its kind, or code for a page that is not a Scene. */
 const kindIcon = (file: string, kind: Kind) => icon(file === STYLE ? 'folder-open' : /\.html?$/i.test(file) ? 'code' : KIND_ICON[kind], 'kind-icon')
@@ -46,6 +47,9 @@ export async function stillOf(file: string, side = 96) {
   }
 }
 
+/** Where files go: at the playhead, at the end, or over the film (ADR 0031). */
+export type Where = 'here' | 'end' | 'over'
+const whereOf = (e: { shiftKey: boolean; altKey: boolean }): Where => (e.altKey ? 'over' : e.shiftKey ? 'end' : 'here')
 /**
  * The Library: every file in the Project folder but project.json, the Notes and the Scene pages (`scenes`), plus the
  * Audio files project.json names (`audio`), as tiles: images and videos as their picture, audio as its wave over its
@@ -57,7 +61,7 @@ export async function stillOf(file: string, side = 96) {
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
-export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], end: boolean) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
+export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], where: Where) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, status, empty, path] = ['files', 'file-list', 'files-status', 'files-empty', 'files-path'].map($)
   panel.hidden = false
   path.textContent = path.title = opts.dir
@@ -192,7 +196,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     })
     item.addEventListener('keydown', (e) => {
       if (e.target !== item) return
-      if (e.key === 'Enter') opts.put!(meant(file), e.shiftKey)
+      if (e.key === 'Enter') opts.put!(meant(file), whereOf(e))
       else if (e.key === ' ') pick(picked.includes(file) ? picked.filter((f) => f !== file) : [...picked, file])
       else if (e.key === 'Escape' && picked.length) pick([])
       else return
@@ -227,9 +231,9 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     copy.addEventListener('click', () => kapecut.clipboard.write(file).then(copiedNow, (e) => say(errorText(e))))
     if (opts.put && goes(file)) wirePick(item, file)
     if (kind === 'audio' || (opts.put && goes(file))) {
-      const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: opts.put ? 'Put into the film at the playhead. With Shift: at the end' : 'Add at the playhead' }))
+      const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: opts.put ? kind === 'audio' ? 'Put into the film at the playhead. With Shift: at the end' : `Put into the film at the playhead. With Shift: at the end. With ${ALT}: over the film` : 'Add at the playhead' }))
       place.setAttribute('aria-label', `Add ${file} to the Timeline at the playhead`)
-      place.addEventListener('click', (e) => (opts.put ? opts.put(meant(file), e.shiftKey) : opts.place(file)))
+      place.addEventListener('click', (e) => (opts.put ? opts.put(meant(file), whereOf(e)) : opts.place(file)))
       item.draggable = true
       item.title = `Drag ${file} onto the Timeline`
       item.addEventListener('dragstart', (e) => {

@@ -15,6 +15,8 @@ type OpenScene = Scene & { canvas: HTMLCanvasElement }
 export async function exportVideo(opts: {
   layout: SceneLayout
   page: (file: string) => OpenScene
+  /** The page of what lies over the film (ADR 0031), if anything does. */
+  over?: OpenScene
   fps: number
   /** Only these Frames of it. Left out: the whole film. */
   range?: Frames
@@ -30,9 +32,23 @@ export async function exportVideo(opts: {
   output.addVideoTrack(video, { frameRate: opts.fps })
   await output.start()
   const mixer = createMixer()
+  const { over } = opts
+  const both = document.createElement('canvas')
+  const g = both.getContext('2d', { alpha: false })!
   try {
     await drawEachFrame({
       ...opts,
+      over: over && {
+        ready: over.renderAt,
+        lay({ canvas }) {
+          const { width, height } = canvas
+          if (both.width !== width || both.height !== height) Object.assign(both, { width, height })
+          else g.clearRect(0, 0, width, height) // a Scene may leave some of its canvas clear
+          g.drawImage(canvas, 0, 0)
+          g.drawImage(over.canvas, 0, 0, width, height)
+          return { canvas: both, renderAt: () => {} }
+        },
+      },
       mix: async (mix, page) => ({ canvas: await mixer(mix, page), renderAt: () => {} }),
       // The canvas lives in the Scene's iframe; mediabunny's CanvasSource rejects other-realm canvases, VideoFrame does not.
       add: async (scene, t, d) => {

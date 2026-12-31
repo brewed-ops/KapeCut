@@ -258,12 +258,14 @@ test('whatever is done to a Scene on the Timeline, its voice goes along; what wo
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(first)
 
-    // Speed would change the voice: said, and nothing happens.
+    // At another speed the voice goes along, as a copy KapeCut makes (ADR 0031).
     await strip(page, 0).click()
     await page.keyboard.press('Shift+F')
-    await expect(status(page)).toContainText('a voice only fits its picture at normal speed')
-    expect(read(dir)).toEqual(first)
-    await page.keyboard.press('Escape')
+    await page.locator('#speed-pop input').fill('2')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => read(dir).audio!.map((a: object) => 'paced' in a)).toEqual([true, false, false])
+    await undo(page)
+    await expect.poll(() => read(dir)).toEqual(first)
 
     // The voice by itself: it does not move, its volume and its removal are the user's.
     const lane = page.locator('#lanes .lane').first()

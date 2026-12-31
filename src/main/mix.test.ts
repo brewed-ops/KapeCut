@@ -207,7 +207,7 @@ describe.skipIf(skip)('audioInputs', () => {
   })
 
   it('refuses anything but numbers for start and volume, which go into the filter string', async () => {
-    for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 2 }, { start: NaN, volume: 1 }])
+    for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 4 }, { start: NaN, volume: 1 }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', ...bad }])).rejects.toThrow('bad start or volume')
     for (const bad of [{ from: '0,x' }, { from: 1, to: 1 }, { fadeOut: -1 }, { length: '1' }, { length: Infinity }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', start: 0, volume: 1, ...bad }])).rejects.toThrow('Audio file tone.wav')
