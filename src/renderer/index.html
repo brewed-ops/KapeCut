@@ -192,7 +192,13 @@
             <button id="footage-stop">Stop</button>
           </div>
           <p id="files-empty" hidden>Add your files: photos, logo, music, clips. Press + or drop them on the window. Drag a sound onto the Timeline.</p>
+          <div id="sound-empty">
+            <p>No sounds in your film yet. Add music or any sound file, or drop one on the window. Or pick a voice, and your AI reads the words of your film aloud.</p>
+            <button id="sound-add" type="button">Add a sound</button><button id="sound-voice" type="button">Add a voice</button>
+          </div>
           <ul id="file-list" aria-label="Library"></ul>
+          <!-- What cannot go into the film by itself: pages, texts, fonts -->
+          <button id="files-all" type="button" aria-pressed="false" title="Also show the files that cannot go into the film by themselves: pages, texts, fonts, and where the folder is">All files</button>
         </section>
         <!-- The Templates tab (#83): style/templates-tab.ts fills it, style/templates-tab.css -->
         <section id="templates" aria-label="Templates" hidden><div class="titlebar"><span class="title">Templates</span></div></section>

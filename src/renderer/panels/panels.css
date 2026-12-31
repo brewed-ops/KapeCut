@@ -70,7 +70,9 @@ main > .side { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / var
 main[data-crew='all'] .shelf > #light { display: flex; }
 main[data-crew='all'] .shelf { grid-template-rows: fit-content(45%) minmax(0, 1fr) auto; }
 main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax(0, 1fr) 0 auto; }
-.shelf[data-on='sound'] #file-list > li:not([data-kind='audio']) { display: none; }
+.shelf[data-on='sound'] :is(#file-list > li:not([data-kind='audio']), #files-all, #files-path, #files-empty) { display: none; }
+.shelf:not([data-on='sound']) #sound-empty, #files:has([data-kind='audio']) #sound-empty { display: none; }
+.shelf[data-on='media'] #files:not([data-all]) :is(#files-path, [data-kind='font'], [data-kind='other']) { display: none; }
 .shelf > section > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
 @media (max-height: 700px) {
   #rail button { flex-basis: 38px; min-height: 30px; gap: 2px; font-size: 10px; line-height: var(--lead-label); }

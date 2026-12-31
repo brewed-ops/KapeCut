@@ -60,6 +60,8 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
     // The path main opened (it resolves KAPECUT_PROJECT), whole on hover; on screen one line clipped with an ellipsis.
     const opened = resolve(dir)
     const path = page.locator('#files-path')
+    await expect(path).toBeHidden()
+    await page.getByRole('button', { name: 'All files' }).click()
     await expect(path).toBeVisible()
     await expect(path).toHaveText(opened)
     await expect(path).toHaveAttribute('title', opened)

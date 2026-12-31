@@ -1594,6 +1594,8 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
   scrub.step = String(1 / fps)
+  // All of it in words, also where the row has no room for them
+  $('clock').addEventListener('pointerenter', () => ($('clock').title = `${time.textContent} ${total.textContent}, Frame ${frameNo.textContent!.replace(/\D+/, '')}, ${state.textContent}. ${$('spec').textContent}`))
   const showPlaying = (on: boolean) => {
     play.classList.toggle('playing', on)
     play.setAttribute('aria-label', on ? 'Pause' : 'Play')

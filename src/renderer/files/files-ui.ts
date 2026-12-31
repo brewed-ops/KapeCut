@@ -2,7 +2,7 @@ import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { icon, type IconName } from '../icons'
 import { isPicture, OWN_FILES_TYPE } from '../by-hand/put-in'
-import { menusChanged, provide } from '../menus/commands'
+import { menusChanged, provide, runCommand } from '../menus/commands'
 import { teller } from '../messages/messages-ui'
 import { loadLanes, peaks, wavePath } from '../viewer/audio'
 import { projectUrl } from '../viewer/project'
@@ -64,8 +64,13 @@ const whereOf = (e: { shiftKey: boolean; altKey: boolean }): Where => (e.altKey 
  */
 export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], where: Where) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, empty, path] = ['files', 'file-list', 'files-empty', 'files-path'].map($)
+  const everything = $('files-all')
   panel.hidden = false
   path.textContent = path.title = opts.dir
+  // Media has what can go into the film; the rest of the folder, and where that is, on a click (library.css)
+  const showAll = (on: boolean) => (panel.toggleAttribute('data-all', on), everything.setAttribute('aria-pressed', String(on)), (empty.hidden = on || [...(listed ?? [])].some(goesIn)))
+  const goesIn = (file: string) => !['font', 'other'].includes(fileKind(file))
+  everything.addEventListener('click', () => showAll(!panel.hasAttribute('data-all')))
   const say = teller()
   let refreshes = 0 // a later refresh wins, so two quick saves never list out of order
   let listed: Set<string> | undefined // undefined until the first list, which shows at once
@@ -162,7 +167,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       if (li.previousElementSibling !== prev || !li.isConnected) (prev ? prev.after(li) : list.prepend(li))
       prev = li
     }
-    empty.hidden = all.length > 0
+    empty.hidden = panel.hasAttribute('data-all') || all.some(goesIn)
     pick(picked.filter((f) => all.includes(f)))
     void readSounds()
     menusChanged() // Sound lists the audio files
@@ -248,7 +253,8 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     return item
   }
   const choose = () => kapecut.files.choose().then((m) => (m && say(m), refresh()), (e) => say(errorText(e)))
-  $('files-add').addEventListener('click', choose)
+  for (const id of ['files-add', 'sound-add']) $(id).addEventListener('click', choose)
+  $('sound-voice').addEventListener('click', () => runCommand('voice'))
   provide({ 'add-files': { run: choose } })
 
   // Files from disk dropped anywhere land here, so the Library shows the drop state while they are over the window.
