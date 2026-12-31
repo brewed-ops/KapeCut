@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The dark</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, tall, narrow, half } = motion.page()
+      const { SET, mix, clamp, smooth, into, out, spring, ring, noise } = motion
+
+      window.TOTAL = 7
+      window.EVENTS = [{ name: 'it is over him', t: 0.5 }, { name: 'he pulls', t: 2.75 }, { name: 'it comes undone', t: 3.4 }, { name: 'the line is tight', t: 5.1 }]
+      const PULL = 2.75 // he takes hold
+      const RUN = 3.35 // it starts to come undone
+      const DONE = 5.1 // the line is tight
+      window.renderAt = kcParts(
+        [
+          { id: 'dark', lane: 'camera', label: 'it fills the dark', from: 0, to: 1.75, see: [0.34, 0.86], zoom: 0.94, narrow: { fit: [-0.92, 0.95] }, push: 0.06, hits: [[0.5, 0.035]] },
+          { id: 'eye', lane: 'camera', label: 'eye to eye', from: 1.75, to: 3.2, who: 'kid', see: [0.34, 0.06], zoom: 1.7, narrow: { see: [0.38, 0.12], zoom: 1.4 }, push: 0.07 },
+          { id: 'undone', lane: 'camera', label: 'it comes undone', from: 3.2, to: 5.45, see: [0.3, 0.8], zoom: 1, narrow: { fit: [-0.92, 0.95] }, push: 0.05, hits: [[1.9, 0.02]] },
+    { id: 'small', lane: 'camera', label: 'the two of them', from: 5.45, see: [-0.14, 0.42], zoom: 1.95, narrow: { see: [-0.16, 0.45], zoom: 1.5 }, tall: { fit: [-0.92, 0.6], see: [-0.16, 0.5] }, push: 0.07 },
+          { id: 'kid', lane: 'layout', label: 'the sleeper', color: '#f6f4ee', wear: { top: 'stripes', hat: 'nightcap' }, from: 0, ...at(-0.42), acts: [
+            ['run', -0.6, 0.4, { start: -2.2, to: -0.42 }], ['sit', 0.95, 12, { seat: 0.06 }], ['scared', -1, 1.5], ['look', 0.3, 5.3, { at: [0.6, 1.1] }], ['flat', 1.3, 2.9], ['pull', PULL - 0.25, 5.05, { at: [-0.06, 0.4] }], ['surprised', RUN, 4.9], ['happy', 5, 12], ['look', 5.2, 12, { at: 'idea' }],
+          ] },
+          { id: 'idea', lane: 'layout', label: 'the thought', from: 0, ...at(0.5, 0, 0.9, 0.9), thing: () => {}, color: '#ffe03d' },
+          { id: 'line-1', lane: 'type', text: 'Or you *sit down*.', from: 0.75, to: 1.75, ...line(), color: '#f6f4ee', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'Find the *loose end*.', from: 1.95, to: 3.2, ...line(), color: '#f6f4ee', ease: 'pop' },
+          { id: 'line-3', lane: 'type', text: 'It was only *this* big.', from: 5.6, to: 20, ...line(), color: '#f6f4ee', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const it = motion.spot(p.idea)
+          const small = 0.1
+          // it comes undone like a ball of wool: slowly, then all at once
+          const u = into((t - RUN) / (DONE - RUN), 1.7)
+          const big = it.w * (tall ? 0.78 : 1) * (1.32 + 0.05 * Math.sin(t * 2.6)) * mix(0.7, 1, spring(t, 90, 9))
+          const r = mix(big, small, Math.sqrt(u) * 0.35 + u * 0.65)
+          const tug = t > PULL && t < RUN ? Math.max(0, Math.sin((t - PULL) * 12)) * 0.05 : 0
+          const x = mix(it.x + (tall ? 0.36 : 0.62), it.x - 0.32, smooth(u)) + tug * -0.6
+          const { y, sq } = t > DONE ? motion.hop(t - DONE, 0.5, 0.12 * smooth((6.8 - t) / 0.8)) : { y: 0, sq: tug }
+          const turns = Math.round(mix(44, 6, u))
+          const kid = motion.joints(t, p, 'kid')
+          const wide = half + 1.6
+          cam.layer(g, 0.4, () => {
+            // the dark is full of it: faint loops far away, that go with it
+            const a = 1 - smooth((t - RUN) / 1.2)
+            g.globalAlpha = a
+            if (a > 0) for (const [cx, cy, cr, s] of [[-1.5, 1.3, 0.8, 4], [1.9, 1.7, 1.0, 5], [-0.2, 2.2, 0.7, 6]]) motion.thought(g, t, { x: cx, y: cy, r: cr, turns: 7, seed: s, eyes: false, color: '#4d4417', w: 0.018, roll: t * 0.2 })
+            g.globalAlpha = 1
+          })
+          cam.layer(g, 1, () => {
+            const tight = t - DONE
+            SET.ground(g)
+            const hand = kid.arms[1].hand
+            const held = t > PULL && t < DONE + 0.1
+            const out1 = clamp((t - RUN) / 1.2)
+            const bottom = [x - r * 0.72, r * 0.42 + y]
+            const roll = t < RUN ? 0.1 * Math.sin(t) : -(26 * u + 4 * u * u)
+            const free = [[x - r * 0.98, r * 0.55], [x - r * 1.12, r * 0.3 + 0.05 * noise(t * 3)], [x - r * 1.22, r * 0.42 + 0.07 * noise(t * 3, 4)]]
+            const end = tight > 0 ? [[x + r * 1.1, r * 0.9 + y], [x + r * 1.7, r * 1.3 + y * 0.7]] : held ? [bottom, [mix(bottom[0], hand[0], 0.5), mix(bottom[1], hand[1], 0.5) - 0.05 * (1 - out1)], hand] : free
+            motion.thought(g, t, { x, y: r * (1 + sq * 0.8) + y, r, turns, sq, roll, look: t < DONE ? [-0.9, clamp(kid.head[1] - r, -0.8, 0.2)] : [-0.8, 0.5], cross: 0.8 * (1 - smooth((t - 1.9) / 0.8)), open: t > PULL && t < DONE ? 1.15 : 1, w: 0.024, color: p.idea.color, seed: 3, end })
+            motion.people(g, t, p, ['kid'])
+            // what has come out of it runs through his hands and away over the ground, and is pulled tight
+            if (t > RUN) {
+              const far = -wide * smooth((t - RUN) / 0.5)
+              const slack = 1 - smooth((t - DONE + 0.25) / 0.25)
+              if (tight <= 0) motion.stroke(g, [hand, [hand[0] - 0.14, mix(hand[1], 0.05, 0.6)], ...Array.from({ length: 16 }, (_, i) => { const k = (i + 1) / 16; const q = mix(hand[0] - 0.24, Math.min(hand[0] - 0.3, far), k); return [q, 0.03 + slack * (0.07 + 0.09 * Math.abs(Math.sin(q * 7 - t * 26)))] })], { w: 0.024, color: p.idea.color, curved: true, seed: 8, loose: 0 })
+              else motion.stroke(g, motion.twang(-wide, wide, 0.02, tight, 0.17), { w: 0.03, color: p.idea.color, seed: 8, loose: 0 })
+            }
+            motion.mark(g, t, p, 'kid', 'sweat', 0, 1.2)
+            motion.mark(g, t, p, 'kid', '!', 2.05, 2.75)
+            motion.puff(g, 0, 0.02, tight, 2, p.idea.color)
+          })
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+          motion.say(g, t, p['line-3'])
+        }, [[0, 0.5, 4], [RUN, DONE + 0.35, 6]]),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
