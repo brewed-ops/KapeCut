@@ -14,7 +14,9 @@ export type Tightness = { shortest: number; stays: number }
 /** Why there is nothing to cut. nobody: no speech. little: too little of it. close: no pause is long enough. */
 export type NoPauses = 'nobody' | 'little' | 'close'
 
-export const START: Tightness = rules.START
+/** The three steps the user picks from. */
+export type Step = 'relaxed' | 'normal' | 'tight'
+export const TIGHTNESS: Record<Step, Tightness> = rules.TIGHTNESS
 /** What the user reads for each. */
 export const WHY: Record<NoPauses, string> = rules.WHY
 /** What to cut out, in order. why: there is none, and this is the reason. */

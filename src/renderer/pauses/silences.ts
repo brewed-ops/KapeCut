@@ -1,0 +1,92 @@
+import type { Frames } from '../timeline/range'
+import { split, trimmed, type Edge } from '../timeline/strip-edits'
+import type { Audio } from '../viewer/project'
+import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
+import { findPauses, TIGHTNESS, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
+
+// Cutting the silences out of a clip (#135, ADR 0040): where they are in its Strip, the Strips without them, and one of them put back. Pure.
+
+const EPS = 1e-6
+
+/**
+ * The silences of one Strip, in its own Frames. voices: the sounds of its Scene that are a clip's voice. heard: what is known of each, by file. Only
+ * where the Scene has a voice: a title before the clip is no silence.
+ */
+export function silencesOf(o: { entry: SceneEntry; total: number; fps: number; voices: Audio[]; heard: ReadonlyMap<string, Speech>; step: Step }): { silences: Frames[]; why?: NoPauses } {
+  const play = playStrip(stripOf(o.entry), o.total, o.fps)
+  const voices = o.voices.flatMap((v) => {
+    const heard = o.heard.get(v.file)
+    const { start, from = 0, to = heard?.length ?? 0 } = v
+    return heard ? [{ heard, from, to, by: start - from }] : []
+  })
+  const a = Math.max(play.from, Math.min(...voices.map((v) => v.from + v.by)))
+  const b = Math.min(play.end, Math.max(...voices.map((v) => v.to + v.by)))
+  if (!play.speed || !(b > a)) return { silences: [], why: 'nobody' }
+  const inside = (v: (typeof voices)[number], s: Stretch): Stretch[] => {
+    const [from, to] = [Math.max(s.from, v.from) + v.by, Math.min(s.to, v.to) + v.by]
+    return Math.min(to, b) > Math.max(from, a) ? [{ from: Math.max(from, a) - a, to: Math.min(to, b) - a }] : []
+  }
+  const speech = voices.flatMap((v) => [...v.heard.speech, ...v.heard.words.map(([, from, to]) => ({ from, to }))].flatMap((s) => inside(v, s)))
+  const { pauses, why } = findPauses({ speech, words: [], length: b - a, ...TIGHTNESS[o.step] })
+  const frame = (t: number) => ((a + t - play.from) / play.speed) * o.fps
+  // Whole Frames inside the pause, but at the end of the clip all of what is left.
+  const silences = pauses.map(({ from, to }) => ({ from: Math.ceil(frame(from) - EPS), to: a + to >= play.end - EPS ? play.frames : Math.floor(frame(to) + EPS) })).filter(({ from, to }) => to > from)
+  return { silences, ...(why && { why }) }
+}
+
+/** The Strips that are left of one without these Frames of it. How it comes in is the first one's. */
+export function withoutSilences(entry: SceneEntry, total: number, fps: number, silences: readonly Frames[]): Strip[] {
+  const kept: Strip[] = []
+  let rest: Strip | undefined = stripOf(entry)
+  for (const { from, to } of [...silences].reverse()) {
+    const after: Strip[] | undefined = split(rest!, total, fps, to)
+    if (after) kept.unshift(after[1])
+    rest = split(after?.[0] ?? rest!, total, fps, from)?.[0]
+    if (!rest) break // it began with a silence
+  }
+  if (rest) kept.unshift(rest)
+  const { join } = stripOf(entry)
+  return kept.map((s, i) => (i || !join ? s : { ...s, join }))
+}
+
+/** What was taken out after Strip `after`, before the one that follows it; with an edge, at that end of it. at: the Scene time it begins at. */
+export type Gap = { after: number; edge?: Edge; at: number; seconds: number; frames: number }
+const alike = (a: Strip, b: Strip) => a.file === b.file && !a.off && !b.off && a.hold === undefined && b.hold === undefined && (a.speed ?? 1) === (b.speed ?? 1)
+
+/**
+ * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. whole: the Scene time the clip
+ * went from and to before its silences were cut; without it only what lies between two pieces is known.
+ */
+export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, whole?: Stretch): Gap[] {
+  const strips = scenes.map(stripOf)
+  const long = strips[i] && total(strips[i].file)
+  if (!long) return []
+  let [first, last] = [i, i]
+  while (first > 0 && alike(strips[first - 1], strips[i])) first--
+  while (last + 1 < strips.length && alike(strips[last + 1], strips[i])) last++
+  const plays = strips.slice(first, last + 1).map((s) => playStrip(s, long, fps))
+  const gap = (n: number, from: number, to: number, edge?: Edge): Gap[] => {
+    const seconds = (to - from) / (plays[0].speed || 1)
+    const frames = Math.round(seconds * fps)
+    return frames > 0 ? [{ after: first + n, at: from, seconds, frames, ...(edge && { edge }) }] : []
+  }
+  return [
+    ...(whole ? gap(0, whole.from, plays[0].from, 'start') : []),
+    ...plays.slice(1).flatMap((p, n) => gap(n, plays[n].end, p.from)),
+    ...(whole ? gap(last - first, plays.at(-1)!.end, whole.to, 'end') : []),
+  ]
+}
+
+/** The Scenes with that gap closed: one Strip again when both sides still are the same, else the first of them goes on up to the second. */
+export function putBack(scenes: readonly SceneEntry[], { after, edge, frames }: Gap, total: (file: string) => number | undefined, fps: number): SceneEntry[] {
+  const [a, b] = [stripOf(scenes[after]), stripOf(scenes[after + 1] ?? '')]
+  const looks = ({ from, to, join, effects = [], ...rest }: Strip) => JSON.stringify([rest, effects.map(({ from, to, ...e }) => e)])
+  if (edge || b.join || looks(a) !== looks(b)) {
+    const longer = trimmed(a, total(a.file)!, fps, edge ?? 'end', edge === 'start' ? -frames : frames)
+    return scenes.map((s, i) => (i === after ? longer : s))
+  }
+  const { to, effects = [], ...first } = a
+  const joined = effects.map(({ to, ...e }, n) => ({ ...e, ...(b.effects![n].to !== undefined && { to: b.effects![n].to }) }))
+  const one: Strip = { ...first, ...(b.to !== undefined && { to: b.to }), ...(effects.length && { effects: joined }) }
+  return [...scenes.slice(0, after), one, ...scenes.slice(after + 2)]
+}
