@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Lights out",
+  "line": "White figures on a dark old television: a calm voice gives rules for the night, one short line at a time, one red sign.",
+  "kinds": ["stickman", "explainer", "story", "social"],
+  "goodFor": "Rules, warnings and small eerie stories, told in about 25 seconds",
+  "bring": "The situation, two or three rules with their reason, and the last line",
+  "colors": ["#030506", "#ffffff", "#bac5c8", "#9aa2a6", "#56666e", "#3a4044", "#f0333f"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}
