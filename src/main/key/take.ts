@@ -1,4 +1,4 @@
-import { serviceOf, type KeyProblem } from '../../renderer/connect/services'
+import { serviceOf, type KeyProblem, type ServiceId } from '../../renderer/connect/services'
 import { Refused } from './chat'
 import { addressOf, isHere, type KeyStore, type Service } from './store'
 
@@ -6,9 +6,9 @@ import { addressOf, isHere, type KeyStore, type Service } from './store'
 export type Typed = { service: unknown; key: unknown; address: unknown; model: unknown }
 
 /** Tries the key with one tiny question, and keeps it when the service takes it. A key that is kept is never looked at: another address needs it typed again. */
-export async function takeKey(o: { store: Pick<KeyStore, 'put'>; try: (service: Service, sees: boolean | null) => Promise<{ sees: boolean }> }, typed: Typed): Promise<'ready' | KeyProblem> {
+export async function takeKey(o: { only?: ServiceId; store: Pick<KeyStore, 'put'>; try: (service: Service, sees: boolean | null) => Promise<{ sees: boolean }> }, typed: Typed): Promise<'ready' | KeyProblem> {
   const service = serviceOf(typed.service)
-  if (!service) throw new Error('KapeCut does not know that service')
+  if (!service || (o.only ? service.id !== o.only : service.id === 'elevenlabs')) throw new Error('KapeCut does not know that service')
   const word = (v: unknown, most: number) => (typeof v === 'string' ? v.trim().slice(0, most) : '')
   const other = service.id === 'other'
   const address = addressOf(other ? typed.address : service.address)

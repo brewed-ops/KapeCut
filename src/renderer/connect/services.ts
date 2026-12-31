@@ -14,10 +14,12 @@ export const SERVICES = [
   { id: 'grok', name: 'Grok', address: 'https://api.grok.com/v1', models: [{ id: 'grok-4.7' }], keys: 'https://console.x.ai/team/default/api-keys', pays: 'What it does is paid per use, to xAI.' },
   { id: 'other', name: 'Another one', address: '', models: [], keys: '', pays: 'What it does may be paid per use, to that service. One on this computer, like Ollama or LM Studio, needs no key.' },
 ] as const satisfies Told[]
-export type ServiceId = (typeof SERVICES)[number]['id']
-export const serviceOf = (id: unknown): (Told & { id: ServiceId }) | undefined => SERVICES.find((s) => s.id === id)
+/** Speaks a film (ADR 0030), and is no AI that makes one: its key is a second one, typed in the same window. Read at elevenlabs.io on 2026-12-31. */
+const SPEAKS = { id: 'elevenlabs', name: 'ElevenLabs', address: 'https://api.elevenlabs.io', models: [{ id: 'voice' }], keys: 'https://elevenlabs.io/app/settings/api-keys', pays: 'Let the key read voices and the account, and use text to speech. What a film says is taken from the characters of your account there.' } as const satisfies Told
+export type ServiceId = (typeof SERVICES)[number]['id'] | 'elevenlabs'
+export const serviceOf = (id: unknown): (Told & { id: ServiceId }) | undefined => [...SERVICES, SPEAKS].find((s) => s.id === id)
 
 /** What the page may know of the key that is kept: never the key. sees: whether the model can look at pictures. kept: false when it goes with KapeCut's end. */
 export type KeyInfo = { service: ServiceId; name: string; model: string; sees: boolean; kept: boolean }
-/** Why a key was not taken. address: not one it may be sent to. unknown: anything else the service said no to. */
-export type KeyProblem = 'key' | 'credit' | 'limit' | 'model' | 'tools' | 'busy' | 'offline' | 'address' | 'unknown'
+/** Why a key was not taken. address: not one it may be sent to. may: it is a key, but not for this. unknown: anything else the service said no to. */
+export type KeyProblem = 'may' | 'key' | 'credit' | 'limit' | 'model' | 'tools' | 'busy' | 'offline' | 'address' | 'unknown'
