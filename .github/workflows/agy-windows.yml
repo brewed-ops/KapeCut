@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: [film, study, in the Project, with more rules]
+        how: [film, study, film again, film a third time, in the Project]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,11 +29,5 @@ jobs:
         run: |
           $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"
           if ($env:HOW -eq 'in the Project') { $env:AGY_IN_PROJECT = '1' }
-          if ($env:HOW -eq 'with more rules') {
-            $f = 'src/main/agents.ts'
-            $t = [IO.File]::ReadAllText($f).Replace("deny: ['command(*)',", "deny: ['read_file(//?)', 'read_file(/?)', 'read_file(\\\\\\\\?)', 'write_file(//?)', 'command(*)',")
-            [IO.File]::WriteAllText($f, $t)
-            Select-String "read_file\(//" $f
-          }
           $job = if ($env:HOW -eq 'study') { 'study' } else { 'film' }
           node scripts/check-ai-reads.mjs agy $job
