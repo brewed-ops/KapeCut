@@ -1746,7 +1746,7 @@ function wirePlan(run: RunOf, there: () => unknown[], show: (plan: Plan) => { n:
     shown = now
     const comes = show(plan)
     tellings.scenes(plan.length ? plan.map((s) => s.file ?? '') : there().filter((s) => typeof s === 'string'))
-    run.progress(() => (comes.length ? `Scene ${comes[0].n} of ${plan.length} comes next` : ''))
+    run.progress(() => (comes.length ? `Clip ${comes[0].n} of ${plan.length} comes next` : ''))
   }
   void again()
   return again

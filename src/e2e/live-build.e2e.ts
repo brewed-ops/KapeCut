@@ -51,7 +51,7 @@ test('the film grows with what is still to come beside it; a change asked meanwh
     put('go-on.txt')
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(page.locator('#to-come > li')).toHaveText([/Opening day/])
-    await expect(page.locator('#run-did')).toHaveText(/^Thinking about your film.* · Scene 2 of 2 comes next$/)
+    await expect(page.locator('#run-did')).toHaveText(/^Thinking about your film.* · Clip 2 of 2 comes next$/)
     const [last, ghost] = [await page.locator('#strips > div').boundingBox(), await page.locator('#to-come > li').boundingBox()]
     expect(ghost!.x).toBeGreaterThanOrEqual(last!.x + last!.width)
     expect(ghost!.width / last!.width).toBeCloseTo(1.5, 1)

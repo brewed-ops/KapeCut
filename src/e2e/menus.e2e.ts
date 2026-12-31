@@ -59,27 +59,27 @@ test('every action runs from a menu', async () => {
   const copied = () => app.evaluate(({ clipboard }) => clipboard.readText())
   try {
     // Scene
-    await pick(page, 'Scene', 'Next Frame')
+    await pick(page, 'Clip', 'Next Frame')
     await expect(frame(page)).toHaveText('F 1')
-    await pick(page, 'Scene', 'Previous Frame')
+    await pick(page, 'Clip', 'Previous Frame')
     await expect(frame(page)).toHaveText('F 0')
-    await pick(page, 'Scene', 'Next Scene')
+    await pick(page, 'Clip', 'Next clip')
     await expect(page.locator('#scene-name')).toHaveText('b')
     await expect(frame(page)).toHaveText('F 15')
-    await pick(page, 'Scene', 'Previous Scene')
+    await pick(page, 'Clip', 'Previous clip')
     await expect(frame(page)).toHaveText('F 0')
-    await pick(page, 'Scene', 'Play')
+    await pick(page, 'Clip', 'Play')
     await expect(frame(page)).toHaveText('F 44') // to the end
     const width = () => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width)
     const fit = await width()
-    await pick(page, 'Scene', 'Zoom in on the Timeline')
+    await pick(page, 'Clip', 'Zoom in on the Timeline')
     await expect.poll(width).toBeGreaterThan(fit * 1.2) // up to its 40 px a Frame
-    await pick(page, 'Scene', 'Zoom out of the Timeline')
+    await pick(page, 'Clip', 'Zoom out of the Timeline')
     await expect.poll(width).toBeLessThan(fit * 1.1)
-    await pick(page, 'Scene', 'Zoom in on the Timeline')
-    await pick(page, 'Scene', 'Fit the Timeline')
+    await pick(page, 'Clip', 'Zoom in on the Timeline')
+    await pick(page, 'Clip', 'Fit the Timeline')
     await expect.poll(width).toBeLessThan(fit * 1.1)
-    await pick(page, 'Scene', 'Delete Scene...')
+    await pick(page, 'Clip', 'Delete clip...')
     await expect(page.locator('#delete-scene-text')).toHaveText('Delete c?') // the Scene on screen
     await page.locator('#delete-scene-cancel').click()
 
@@ -147,26 +147,26 @@ test('menus open by click or key, move with the arrows, follow the mouse once op
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
-    await expect(page.locator('#menus').getByRole('menuitem')).toHaveText(['File', 'Edit', 'Scene', 'Sound', 'Crew'])
+    await expect(page.locator('#menus').getByRole('menuitem')).toHaveText(['File', 'Edit', 'Clip', 'Sound', 'Crew'])
     // Nothing opens on hover alone.
     await top(page, 'File').hover()
     await expect(page.getByRole('menu')).toHaveCount(0)
     const file = await open(page, 'File')
     await expect(file).toBeVisible()
     await expect(top(page, 'File')).toHaveAttribute('aria-expanded', 'true')
-    await top(page, 'Scene').hover()
+    await top(page, 'Clip').hover()
     await expect(file).toHaveCount(0)
-    await expect(page.getByRole('menu', { name: 'Scene' })).toBeVisible()
-    await top(page, 'Scene').click() // a second click shuts it
+    await expect(page.getByRole('menu', { name: 'Clip' })).toBeVisible()
+    await top(page, 'Clip').click() // a second click shuts it
     await expect(page.getByRole('menu')).toHaveCount(0)
-    await open(page, 'Scene')
+    await open(page, 'Clip')
     await page.mouse.click(5, 500) // so does a click elsewhere
     await expect(page.getByRole('menu')).toHaveCount(0)
 
     // From a control: Escape goes back to it, and the menu's keys never reach the editor.
     await crewTab(page, 'Notes')
     await page.locator('#hide-done').focus()
-    await open(page, 'Scene')
+    await open(page, 'Clip')
     await page.keyboard.press('ArrowDown')
     await expect(item(page, 'Play')).toBeFocused()
     await page.keyboard.press('ArrowDown')
@@ -262,8 +262,8 @@ test('an action that cannot run now is greyed, in the window and in the native m
     await app.close()
 
     ;({ app, page } = await launch({ project: dir }))
-    await greyed(page, 'Scene', 'Delete Scene...') // the last Scene
-    await greyed(page, 'Scene', 'Next Scene')
+    await greyed(page, 'Scene', 'Delete clip...') // the last Scene
+    await greyed(page, 'Scene', 'Next clip')
     await greyed(page, 'Scene', 'Play', false)
     await greyed(page, 'File', 'Cancel Export')
     await greyed(page, 'Sound', 'Mute audio') // no Audio file on the Timeline
@@ -281,7 +281,7 @@ test('an action that cannot run now is greyed, in the window and in the native m
     await expect(text).toHaveValue('Bigger')
     // Under a modal panel the native menu bar still shows, so it greys too.
     await page.locator('#note-cancel').click()
-    const canPlay = async () => (await native(app, 'Scene')).find((i) => i.label === 'Play')?.enabled
+    const canPlay = async () => (await native(app, 'Clip')).find((i) => i.label === 'Play')?.enabled
     await expect.poll(canPlay).toBe(true)
     await openSettings(page)
     await expect.poll(canPlay).toBe(false)
@@ -297,7 +297,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
   const dir = project()
   const { app, page } = await launch({ project: dir })
   try {
-    for (const menu of ['File', 'Edit', 'Scene', 'Sound', 'Crew']) {
+    for (const menu of ['File', 'Edit', 'Clip', 'Sound', 'Crew']) {
       const box = await open(page, menu)
       const shown = await box.locator(':scope > [role^="menuitem"] > .label').allTextContents()
       expect(shown.length).toBeGreaterThan(1)
@@ -306,7 +306,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
       await page.keyboard.press('Escape')
     }
     expect((await native(app, 'Sound')).find((i) => i.label === 'Add audio at the playhead')?.rows).toEqual(['tone.wav'])
-    await clickNative(app, 'Scene', 'Next Scene')
+    await clickNative(app, 'Scene', 'Next clip')
     await expect(frame(page)).toHaveText('F 15')
     await clickNative(app, 'Edit', 'Hide done Notes')
     await expect(page.locator('#note-list li')).toHaveCount(1)
@@ -316,7 +316,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
     await page.locator('#marks').click()
     await expect(page.locator('#note-pop textarea')).toBeFocused()
     await clickNative(app, 'File', 'Settings...', true)
-    await clickNative(app, 'Scene', 'Next Scene') // sent after it, so the one before has been through the page
+    await clickNative(app, 'Scene', 'Next clip') // sent after it, so the one before has been through the page
     await expect(frame(page)).toHaveText('F 30')
     await expect(page.locator('#settings-panel')).toBeHidden()
     await clickNative(app, 'File', 'Settings...')

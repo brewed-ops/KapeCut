@@ -12,7 +12,7 @@ import { inScenes, type SnapPoint } from './snap'
 import type { Edge } from './strip-edits'
 import type { TrimFilm } from './trim'
 
-const NAMES = { roll: 'Roll cut', slip: 'Slip Scene', slide: 'Slide Scene' } as const
+const NAMES = { roll: 'Roll cut', slip: 'Slip clip', slide: 'Slide clip' } as const
 const HINTS = { roll: 'Drag to roll the cut: one gets longer, the other shorter', slip: 'Drag to slip: other moments in the same place', slide: 'Drag to slide it between its neighbours' } as const
 const secs = (s: number) => `${s.toFixed(2)}s`
 const change = (s: number) => `${s < 0 ? '-' : '+'}${secs(Math.abs(s))}`
@@ -85,14 +85,14 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
       const { scenes, by } = found.to(way * (e?.shiftKey ? 10 : 1))
       if (!by) {
         const whole = !found.least && !found.most
-        return select.say(how === 'slip' ? `${clipName(file)} has nothing more to show that way${whole ? ', as all of it plays here. Trim it first, then slip it' : ''}` : `This is as far as the ${how === 'roll' ? 'cut' : 'Scene'} goes that way: a Scene beside it has nothing more to show, or one Frame left`)
+        return select.say(how === 'slip' ? `${clipName(file)} has nothing more to show that way${whole ? ', as all of it plays here. Trim it first, then slip it' : ''}` : `This is as far as the ${how === 'roll' ? 'cut' : 'clip'} goes that way: a clip beside it has nothing more to show, or one Frame left`)
       }
       const row = select.rows(scenes)[i]
       const seek = how === 'roll' ? (end?.edge === 'start' ? row.start : row.end - 1 / fps) : how === 'slip' && select.under() !== i ? row.start : undefined
       select.change(NAMES[how], { scenes }, [], select.now(), seek, { hold: e && hold, keepEnd: true })
     },
   })
-  const roll = { enabled: () => !!select.edge(), refused: () => select.say('Click one Scene first to slide it. To roll a cut, press Shift+[ or Shift+] to pick it') }
+  const roll = { enabled: () => !!select.edge(), refused: () => select.say('Click one clip first to slide it. To roll a cut, press Shift+[ or Shift+] to pick it') }
   const slide = { enabled: one, takesKey: () => !select.edge() } // with an end picked the key rolls that cut
   provide({
     'roll-back': { ...step('roll', -1), ...roll },
@@ -182,7 +182,7 @@ export function wireAdjust(o: { fps: number; strips: HTMLElement; drag: EdgeDrag
           const same = typeof again === 'object' && again.places.length === places.length && (who === 'Undo' || again.places.every((p, n) => JSON.stringify(now[p]) === JSON.stringify(before[places[n]])))
           const next = same && again.to(by(t))
           if (next && next.by === by(t)) return select.change(NAMES[how], { scenes: next.scenes }, [], select.now())
-          select.say(`${who} changed ${clipName(before[i])} or a Scene beside it while you dragged, so your drag was not saved. Look at it, then try again`)
+          select.say(`${who} changed ${clipName(before[i])} or a clip beside it while you dragged, so your drag was not saved. Look at it, then try again`)
           return false
         },
         click,

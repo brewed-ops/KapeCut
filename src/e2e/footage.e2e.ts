@@ -251,7 +251,7 @@ test('whatever is done to a Scene on the Timeline, its voice goes along; what wo
     const over = async (i: number) => Math.abs((await boxOf(page.locator('#lanes .lane').first())).x - (await boxOf(strip(page, i))).x)
     await expect.poll(() => over(0)).toBeLessThan(4)
     await strip(page, 0).click()
-    await pick(page, 'Scene', 'Move Scene later')
+    await pick(page, 'Clip', 'Move clip later')
     await expect.poll(() => read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html'])
     await expect.poll(() => over(1)).toBeLessThan(4)
     await hears(page, whole)

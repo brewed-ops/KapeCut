@@ -50,7 +50,7 @@ export function wireHome(o: { ready: Promise<unknown>; create(): unknown; choose
     {
       label: 'Rename...',
       run: (f) => askName(f.name, (name) => void kapecut.home.rename(f.dir, name).then(refresh, (e) => (status.textContent = errorText(e)))),
-      not: (f) => gone(f) ?? (f.begun ? undefined : 'It gets a name once it has its first Scene'),
+      not: (f) => gone(f) ?? (f.begun ? undefined : 'It gets a name once it has its first clip'),
     },
     { label: MAC ? 'Show in Finder' : 'Show in folder', run: (f) => kapecut.home.show(f.dir), not: gone },
     { label: 'Remove from the list...', run: (f) => o.remove(f.dir, f.name) },

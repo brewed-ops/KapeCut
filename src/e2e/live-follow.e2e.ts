@@ -146,8 +146,8 @@ test("KapeCut's look at the film is seen: which Scene, on its Strip and in words
     await box.press('Enter')
     await expect(page.locator('#run-text')).toHaveText(/^Done/, { timeout: 30_000 })
     const told = await page.evaluate(() => (window as unknown as { told: string[] }).told)
-    expect(told.some((t) => /Checking Scene 1 of 2.* one\.html$/.test(t)), told.join(' | ')).toBe(true)
-    expect(told.some((t) => /Checking Scene 2 of 2.* first-pour\.html$/.test(t)), told.join(' | ')).toBe(true)
+    expect(told.some((t) => /Checking clip 1 of 2.* one\.html$/.test(t)), told.join(' | ')).toBe(true)
+    expect(told.some((t) => /Checking clip 2 of 2.* first-pour\.html$/.test(t)), told.join(' | ')).toBe(true)
     await expect(page.locator('[data-now]')).toHaveCount(0)
   } finally {
     await app.close()

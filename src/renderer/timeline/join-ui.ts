@@ -55,7 +55,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     if (!on || !cut) return
     const now = Math.min(frameCount(on.join.length, fps), cut.most)
     const next = Math.min(Math.max(now + by, 1), cut.most)
-    if (next === now || !cut.most) return select.say(by > 0 ? 'A join takes at most half of each Scene, so this one is as long as it can be' : 'A join has at least one Frame. Delete removes it')
+    if (next === now || !cut.most) return select.say(by > 0 ? 'A join takes at most half of each clip, so this one is as long as it can be' : 'A join has at least one Frame. Delete removes it')
     set(on.at, { ...on.join, length: tidyFine(next / fps) }, hold)
   }
   const mark = () => {
@@ -73,7 +73,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     return true
   }
   const newLength = (c: SceneCut) => tidyFine(Math.min(frameCount(LENGTH, fps), c.most) / fps)
-  const noRoom = () => select.say('The two Scenes are too short for a join: it takes at most half of each, and one of them has a single Frame')
+  const noRoom = () => select.say('The two clips are too short for a join: it takes at most half of each, and one of them has a single Frame')
   /** The cut a command is for: the join picked, else the cut the one Scene picked begins at, else the one nearest to the playhead. */
   const target = () => {
     const all = film.cuts()
@@ -82,7 +82,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     return all.find((c) => c.scene === at) ?? all.reduce<SceneCut | undefined>((a, b) => (a && Math.abs(a.cut - film.time()) <= Math.abs(b.cut - film.time()) ? a : b), undefined)
   }
 
-  const none = () => select.say('A join lies between two Scenes, and this film has no cut yet. Add a Scene first')
+  const none = () => select.say('A join lies between two clips, and this film has no cut yet. Add a clip first')
   provide({
     join: {
       items: () => {
@@ -162,7 +162,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     bar.className = 'bar'
     bar.tabIndex = has ? 0 : -1
     bar.ariaHidden = has ? null : 'true' // a cut without one is for the mouse: the menu and Shift+J reach it
-    const text = c.join ? says(c, c.join) : c.most ? 'Click for a cross fade here, or drag to say how long' : 'No room for a join: one of the two Scenes has a single Frame'
+    const text = c.join ? says(c, c.join) : c.most ? 'Click for a cross fade here, or drag to say how long' : 'No room for a join: one of the two clips has a single Frame'
     bar.setAttribute('aria-label', c.join ? text : `Join into ${clipName(file)}`)
     bar.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     bar.title = has ? `${text}\nClick to change it, drag an end to set how long, Delete to remove it` : text

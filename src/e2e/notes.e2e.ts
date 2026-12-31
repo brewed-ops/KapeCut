@@ -158,7 +158,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   // follows b.html (now Frames 8 to 17 of 18), so it still fits.
   writeFileSync(join(dir, 'a.html'), sceneHtml('#ff0000').replace('TOTAL = 0.5', 'TOTAL = 0.1'))
   await expect(items.nth(0)).toHaveClass(/flagged/)
-  await expect(items.nth(0).locator('.eyebrow')).toContainText('past its Scene end')
+  await expect(items.nth(0).locator('.eyebrow')).toContainText('past its clip end')
   await expect(items.nth(1)).not.toHaveClass(/flagged/)
   await expect(items.nth(2).locator('.eyebrow')).toContainText('span 0.27-0.60s')
   await expect(items.nth(2)).not.toHaveClass(/flagged/)
@@ -309,7 +309,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   // Note 3 (b.html, Scene time 10/30) follows b.html to the front.
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['b.html'] }))
   ;({ app, page } = await open(dir, userData))
-  await expect(page.locator('#note-list .jump')).toHaveText([/1.*Scene not in the Project/, /3.*Centre/])
+  await expect(page.locator('#note-list .jump')).toHaveText([/1.*Clip not in the Project/, /3.*Centre/])
   await seekFrame(page, 5)
   await expect(page.locator('#marks .pin')).toHaveCount(0)
   await page.locator('#note-list .jump').nth(1).click()
@@ -682,13 +682,13 @@ test('a span follows its start Scene on re-order, flagged once the Scenes it cro
   // b, c, a: a.html is last, b.html no longer follows it.
   order('b.html', 'c.html', 'a.html')
   await expect(item).toHaveClass(/flagged/)
-  await expect(item.locator('.eyebrow')).toContainText('Scenes around this span changed')
+  await expect(item.locator('.eyebrow')).toContainText('Clips around this span changed')
 
   // Back to a, b, c: neighbours again, no flag. Then a.html leaves: like any Note whose Scene is gone, no bar.
   order('a.html', 'b.html', 'c.html')
   await expect(item).not.toHaveClass(/flagged/)
   order('b.html', 'c.html')
-  await expect(item.locator('.eyebrow')).toContainText('Scene not in the Project')
+  await expect(item.locator('.eyebrow')).toContainText('Clip not in the Project')
   await expect(bar).toHaveCount(0)
   await seekFrame(page, 12) // inside the span as drawn: it is nowhere now, so its row is never marked as here
   await expect(item).not.toHaveClass(/here/)

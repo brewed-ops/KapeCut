@@ -53,7 +53,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
   const drawDid = () => {
     if (!view) return
     const [line, all] = [tellings.line(), lastedSays(Date.now() - view.from)]
-    const says = view.end ? (view.end.about === 'film' && view.end.said) || '' : [line, view.doing === 'ask' ? asking.now() : view.doing || /Scene \d/.test(line) ? '' : progress(), all && `${all} in all`].filter(Boolean).join(' · ')
+    const says = view.end ? (view.end.about === 'film' && view.end.said) || '' : [line, view.doing === 'ask' ? asking.now() : view.doing || /clip \d/i.test(line) ? '' : progress(), all && `${all} in all`].filter(Boolean).join(' · ')
     if (did.textContent !== says) did.textContent = says
   }
   const draw = () => {

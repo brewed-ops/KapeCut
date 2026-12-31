@@ -86,7 +86,7 @@ export function wireStripDrag(o: { track: HTMLElement; scroll: HTMLElement; stri
           const scenes = carried(now, from, into)
           const [under, time] = [select.under(), o.time()]
           const seek = under < 0 ? undefined : select.rows(scenes)[placeAfter(from, into, under)].start + time - select.rows()[under].start
-          return select.change('Move Scene', { scenes }, [], only('strip', into), seek)
+          return select.change('Move clip', { scenes }, [], only('strip', into), seek)
         },
         click,
         end(dropped) {

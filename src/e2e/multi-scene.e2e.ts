@@ -150,7 +150,7 @@ test('the Scene list shows every Scene, seeks on click, follows playback and ref
   await expect(items.nth(0)).toHaveAttribute('aria-current', 'true')
 
   // Clicking the third Scene draws its first Frame.
-  await page.getByRole('button', { name: /c\.html/ }).click()
+  await page.locator('#scene-list').getByRole('button', { name: /^03/ }).click()
   await expectAt(page, 30, 'c', BLUE)
   await expect(items.nth(2)).toHaveAttribute('aria-current', 'true')
   await expect(page.locator('#scene-list [aria-current]')).toHaveCount(1)
@@ -284,7 +284,7 @@ test('the Timeline lays Scenes out by length, seeks on click and drag, zooms and
 
   // A seek from elsewhere (the Scene list) also brings the playhead into view.
   await page.locator('#tl-scroll').evaluate((el) => (el.scrollLeft = 0))
-  await page.getByRole('button', { name: /c\.html/ }).click()
+  await page.locator('#scene-list').getByRole('button', { name: /^03/ }).click()
   await expect.poll(() => page.locator('#tl-scroll').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
   await seekFrame(page, 0)
   await expect.poll(() => page.locator('#tl-scroll').evaluate((el) => el.scrollLeft)).toBe(0) // the seek scrolled back

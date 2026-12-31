@@ -97,7 +97,7 @@ test('a press, a drag and the sliders put on joins, effects and colour, each one
     expect(await stage(page)).not.toEqual(dressed)
     await page.mouse.up()
     expect(await stage(page)).toEqual(dressed)
-    await page.getByRole('button', { name: 'Same on all Scenes' }).click()
+    await page.getByRole('button', { name: 'Same on all clips' }).click()
     await expect.poll(() => read(dir).scenes.map((s: { color?: object }) => s.color)).toEqual(Array(3).fill({ look: 'golden', contrast: 0.4 }))
 
     await goTo(page, 1)

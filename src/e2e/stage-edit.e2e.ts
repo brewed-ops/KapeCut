@@ -232,7 +232,7 @@ test('the arrow keys move it by a pixel, with Shift by ten, and step Frames agai
     await page.keyboard.press('Shift+ArrowDown')
     await expect.poll(() => edits(dir)).toEqual({ dot: { x: 851, y: 110 } })
     await page.keyboard.press('Delete')
-    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its Scene/)
+    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its clip/)
     await page.keyboard.press('Escape')
     await expect(frames(page)).toHaveCount(0)
     await page.keyboard.press('ArrowRight')

@@ -214,7 +214,7 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
     await tab(page, 'Media').click()
     await expect(page.locator('#scene-list > li').first().locator('.badge')).toBeVisible()
-    await pick(page, 'Scene', 'Copy Restyle prompt')
+    await pick(page, 'Clip', 'Copy Restyle prompt')
     await expect.poll(() => clip(app)).toContain('"Neon"')
     await expect(page.locator('#templates video')).toHaveCount(0) // unseen, nothing plays
   } finally {
@@ -262,7 +262,7 @@ test('a film without a Style picks one in the tab by keyboard; a style folder th
   writeFileSync(join(dir, 'style', 'mine.css'), 'mine')
   const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root } })
   try {
-    await open(page, 'Scene')
+    await open(page, 'Clip')
     await expect(item(page, 'Copy Restyle prompt')).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     await tab(page, 'Colour').focus()

@@ -177,11 +177,11 @@ test('the keyboard and the Scene menu move a Scene: every press counts, the focu
 
     // The menu moves the Scene on screen: a.html, still at its first Frame.
     await expect(page.locator('#scene-name')).toHaveText('a')
-    await pick(page, 'Scene', 'Move Scene later')
+    await pick(page, 'Clip', 'Move clip later')
     await expect.poll(() => shown(page)).toBe('bcade')
     await expect(page.locator('#scene-name')).toHaveText('a')
     for (const want of ['bacde', 'abcde']) {
-      await pick(page, 'Scene', 'Move Scene earlier')
+      await pick(page, 'Clip', 'Move clip earlier')
       await expect.poll(() => shown(page)).toBe(want)
     }
     await expect(page.locator('#scene-name')).toHaveText('a')
@@ -191,10 +191,10 @@ test('the keyboard and the Scene menu move a Scene: every press counts, the focu
     await expect.poll(() => shown(page)).toBe('bacde')
     await page.keyboard.press('Alt+ArrowRight')
     await expect.poll(() => shown(page)).toBe('abcde')
-    const greyed = await open(page, 'Scene')
-    await expect(greyed.getByRole('menuitem', { name: 'Move Scene earlier' })).toHaveAttribute('aria-disabled', 'true')
-    await expect(greyed.getByRole('menuitem', { name: 'Move Scene later' })).toHaveAttribute('aria-disabled', 'false')
-    await expect.poll(async () => (await native(app, 'Scene')).find((i) => i.label === 'Move Scene earlier')?.enabled).toBe(false)
+    const greyed = await open(page, 'Clip')
+    await expect(greyed.getByRole('menuitem', { name: 'Move clip earlier' })).toHaveAttribute('aria-disabled', 'true')
+    await expect(greyed.getByRole('menuitem', { name: 'Move clip later' })).toHaveAttribute('aria-disabled', 'false')
+    await expect.poll(async () => (await native(app, 'Clip')).find((i) => i.label === 'Move clip earlier')?.enabled).toBe(false)
   })
 })
 
@@ -211,7 +211,7 @@ test("a move that cannot be written says why: a project.json with an error, an A
     })
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...readJson(dir), scenes: ['e.html', 'a.html', 'b.html'] }))
     await drag(page, scene(page, 0), scene(page, 1), 0.9)
-    await expect(status).toHaveText('The Scene order changed meanwhile. Try again')
+    await expect(status).toHaveText('The clip order changed meanwhile. Try again')
     await expect.poll(() => shown(page)).toBe('eab')
     expect(order(dir)).toBe('eab')
     await drag(page, scene(page, 0), scene(page, 1), 0.9)
@@ -287,8 +287,8 @@ test('while an Export runs no Scene moves', async () => {
     await expect.poll(() => app.evaluate(() => typeof (globalThis as any).answer), { timeout: 15_000 }).toBe('function')
     await scene(page, 0).locator('button').first().focus()
     await page.keyboard.press('Alt+ArrowRight')
-    const menu = await open(page, 'Scene')
-    await expect(menu.getByRole('menuitem', { name: 'Move Scene later' })).toHaveAttribute('aria-disabled', 'true')
+    const menu = await open(page, 'Clip')
+    await expect(menu.getByRole('menuitem', { name: 'Move clip later' })).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     await app.evaluate(() => (globalThis as any).answer())
     await expect(scene(page, 0)).toHaveAttribute('draggable', 'true')

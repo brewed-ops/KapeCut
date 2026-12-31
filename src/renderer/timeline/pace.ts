@@ -22,15 +22,15 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   const { fps, select } = o
   const scenes = () => select.film().scenes
   const isOff = (i: number) => !!stripOf(scenes()[i]).off
-  const named = (what: string, places: readonly number[]) => `${what} ${places.length === 1 ? 'Scene' : `${places.length} Scenes`}`
+  const named = (what: string, places: readonly number[]) => `${what} ${places.length === 1 ? 'clip' : `${places.length} clips`}`
 
   /** The Strips a command is for; a text: why there are none. */
   const targets = (): readonly number[] | string => {
     const { strip, sound, part } = select.now()
     if (strip.length) return strip
-    if (sound.length || part.length) return 'This works on Scenes. Click a Scene on the Timeline, or select nothing, then try again'
+    if (sound.length || part.length) return 'This works on clips. Click a clip on the Timeline, or select nothing, then try again'
     const i = select.under()
-    return i < 0 ? 'Click a Scene on the Timeline first, then try again' : [i]
+    return i < 0 ? 'Click a clip on the Timeline first, then try again' : [i]
   }
 
   /**
@@ -56,7 +56,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */
   const setSpeed = (places: readonly number[], speed: number, then?: Selection) => {
     const moving = places.filter((i) => atSpeed(scenes()[i], speed))
-    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} Scenes`, moving, (entry) => atSpeed(entry, speed)!, undefined, then, speed === 1 ? undefined : voicesAlong(moving))
+    return moving.length > 0 && change(moving.length === 1 ? 'Change speed' : `Change speed of ${moving.length} clips`, moving, (entry) => atSpeed(entry, speed)!, undefined, then, speed === 1 ? undefined : voicesAlong(moving))
   }
 
   // The small window. However it closes, a speed that was typed is set, but for Escape.
@@ -104,7 +104,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
     if (!at) return
     o.pause()
     const n = moving().length
-    $('speed-title').textContent = n === 1 ? `Speed of ${clipName(scenes()[moving()[0]])}` : `Speed of ${n} Scenes`
+    $('speed-title').textContent = n === 1 ? `Speed of ${clipName(scenes()[moving()[0]])}` : `Speed of ${n} clips`
     fill()
     pop.showPopover()
     const view = o.scroll.getBoundingClientRect()
@@ -123,7 +123,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   /** One that is on turns all of them off; when all are off they turn on. */
   const toggleOff = (places: readonly number[]) => {
     const off = !places.every(isOff)
-    if (off && scenes().every((_, i) => isOff(i) || places.includes(i))) return select.say('A film needs at least one Scene that is on. Turn another one on first')
+    if (off && scenes().every((_, i) => isOff(i) || places.includes(i))) return select.say('A film needs at least one clip that is on. Turn another one on first')
     const turn = (entry: SceneEntry): SceneEntry => {
       const { off: _, ...rest } = stripOf(entry)
       return off ? { ...rest, off } : rest
@@ -133,7 +133,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   const offLabel = () => {
     const places = targets()
     const [some, n] = [typeof places === 'string' ? [] : places, typeof places === 'string' ? 1 : places.length]
-    return `Turn ${n === 1 ? 'Scene' : `${n} Scenes`} ${some.length && some.every(isOff) ? 'on' : 'off'}`
+    return `Turn ${n === 1 ? 'clip' : `${n} Scenes`} ${some.length && some.every(isOff) ? 'on' : 'off'}`
   }
 
   const holdHere = () => {
@@ -176,7 +176,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
       const tab = o.strips.children[places[0]] as HTMLElement | undefined
       button.hidden = !tab?.classList.contains('off') || !places.every(isOff)
       if (button.hidden) return
-      button.textContent = places.length === 1 ? `Turn on ${clipName(scenes()[places[0]])}` : `Turn ${places.length} Scenes on`
+      button.textContent = places.length === 1 ? `Turn on ${clipName(scenes()[places[0]])}` : `Turn ${places.length} clips on`
       const [left, width] = [o.scroll.scrollLeft, o.scroll.clientWidth]
       button.style.left = `${Math.max(left, Math.min(tab!.offsetLeft + 6 - button.offsetWidth / 2, left + width - button.offsetWidth - 28))}px`
       button.style.top = `${o.strips.offsetTop + o.strips.offsetHeight + 3}px`

@@ -218,13 +218,13 @@ export function sceneLayout(reported: SceneState[], fps: number, stretches: read
      */
     flag(note: Moment, span?: Range) {
       const own = scenes.filter((s) => s.file === note.scene)
-      if (!own.length) return 'Scene not in the Project'
-      if (own.every((s) => s.off)) return 'its Scene is turned off'
-      if (crossedApart(note, order)) return 'Scenes around this span changed'
+      if (!own.length) return 'Clip not in the Project'
+      if (own.every((s) => s.off)) return 'its clip is turned off'
+      if (crossedApart(note, order)) return 'Clips around this span changed'
       // Only a Scene that opened has a length to be past; a broken or still loading one flags nothing.
       const { total, error } = own[0]
       if (!error && total !== undefined) {
-        if (pt.frameAt(note.sceneTime) >= frameCount(total, fps)) return 'past its Scene end'
+        if (pt.frameAt(note.sceneTime) >= frameCount(total, fps)) return 'past its clip end'
         if (!shows(stripFor(note), note.sceneTime)) return 'this moment is cut out'
       }
       if (!span) return ''

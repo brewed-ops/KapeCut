@@ -484,7 +484,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const says = Object.assign(document.createElement('span'), { className: 'solo-says', textContent: 'Solo: the Export stays the same', hidden: true })
     const blocks = pieces.length ? pieces : [{ ...lane, start: 0, to: 0 }]
     for (const [n, piece] of blocks.entries()) {
-      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${clipName(lane.scene!)}. It goes with its picture: move or trim the Scene, and it comes along` }))
+      const el = row.appendChild(Object.assign(document.createElement('div'), { className: 'lane', tabIndex: n ? -1 : 0, title: `The voice of a clip in ${clipName(lane.scene!)}. It goes with its picture: move or trim the clip, and it comes along` }))
       el.setAttribute('role', 'button')
       el.setAttribute('aria-label', `${lane.file}, the voice of a clip in ${clipName(lane.scene!)}`)
       el.setAttribute('aria-keyshortcuts', 'Enter Delete')

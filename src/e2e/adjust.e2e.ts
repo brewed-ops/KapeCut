@@ -100,7 +100,7 @@ test('T held over an end says it rolls; the drag moves the cut, one gets longer 
     // An end of the film is no cut.
     await hold(page, 't', 0, 'start', 0.3)
     await page.mouse.up()
-    await says(page, 'a.html is the first Scene of the film, so there is no cut to roll here')
+    await says(page, 'a.html is the first clip of the film, so there is no cut to roll here')
     expect(read(dir)).toEqual(START)
   }))
 
@@ -199,14 +199,14 @@ test('U held over a Scene says it slides; its neighbours give and take, either e
     await page.mouse.up()
     await hold(page, 'u', 2, 'middle', 0.3)
     await page.mouse.up()
-    await says(page, 'c.html is the last Scene of the film, so it cannot slide between two others')
+    await says(page, 'c.html is the last clip of the film, so it cannot slide between two others')
     expect(read(dir)).toEqual(START)
   }))
 
 test('no mouse: Alt with comma and full stop slides the picked Scene or rolls the picked cut, [ and ] slip it; a held key is one step', () =>
   withFilm(async (page, dir) => {
     await page.keyboard.press('Alt+Period')
-    await says(page, 'Click one Scene first to slide it. To roll a cut, press Shift+[ or Shift+] to pick it')
+    await says(page, 'Click one clip first to slide it. To roll a cut, press Shift+[ or Shift+] to pick it')
     await strip(page, 1).focus()
     await page.keyboard.press('Enter')
     await page.keyboard.press('Shift+Alt+Period')
@@ -240,7 +240,7 @@ test('no mouse: Alt with comma and full stop slides the picked Scene or rolls th
     await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.67s  -0.33s')
     await expect.poll(() => onStage(page)).toEqual(['b.html', near(1.5 - 11 / 30)])
-    await pick(page, 'Scene', 'Roll the cut a Frame later')
+    await pick(page, 'Clip', 'Roll the cut a Frame later')
     await expect(readout(page)).toBeVisible()
     await expect(readout(page)).toHaveText('0.70s  -0.30s')
     await rest(page, dir)
@@ -248,8 +248,8 @@ test('no mouse: Alt with comma and full stop slides the picked Scene or rolls th
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
     await page.keyboard.press('Escape')
-    await open(page, 'Scene')
-    for (const name of ['Roll the cut a Frame later', 'Slide Scene a Frame later', 'Slip Scene a Frame later']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
+    await open(page, 'Clip')
+    for (const name of ['Roll the cut a Frame later', 'Slide clip a Frame later', 'Slip clip a Frame later']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
   }))
 
 test('a hold slips to another moment, one that is off is passed over, and a Scene that did not open says so', () =>
@@ -294,7 +294,7 @@ test("an Agent's save during a drag: the edit goes where its Scenes went, or is 
     save({ ...START, name: 'Other', scenes: other })
     await expect(page).toHaveTitle('Other - KapeCut')
     await page.mouse.up()
-    await says(page, 'Your AI changed b or a Scene beside it while you dragged')
+    await says(page, 'Your AI changed b or a clip beside it while you dragged')
     expect(read(dir).scenes).toEqual(other)
   }))
 

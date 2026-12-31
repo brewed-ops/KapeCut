@@ -8,7 +8,7 @@ const items = (list: Coming[]) =>
   list.map(({ n, from, to, says, file }) => {
     const li = document.createElement('li')
     if (file) li.dataset.file = file
-    li.append(Object.assign(document.createElement('span'), { textContent: says || `Scene ${n}` }), Object.assign(document.createElement('span'), { className: 'len', textContent: `${(to - from).toFixed(1)}s` }))
+    li.append(Object.assign(document.createElement('span'), { textContent: says || `Clip ${n}` }), Object.assign(document.createElement('span'), { className: 'len', textContent: `${(to - from).toFixed(1)}s` }))
     li.title = `Still to come: ${says || `Scene ${n}`}, ${(to - from).toFixed(1)} seconds`
     return li
   })

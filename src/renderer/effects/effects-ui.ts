@@ -99,7 +99,7 @@ export function wireEffects(o: {
     const { strip } = select.now()
     return strip.length ? [...strip] : [select.under()].filter((i) => i >= 0)
   }
-  const nothing = () => select.say('Pick a Scene on the Timeline first, or put the playhead on one')
+  const nothing = () => select.say('Pick a clip on the Timeline first, or put the playhead on one')
   const see = (i: number) => {
     const row = o.select.rows()[i]
     if (row && i !== select.under()) o.goTo(frameAt((row.start + row.end) / 2, fps) / fps)
@@ -131,7 +131,7 @@ export function wireEffects(o: {
         const had = effectsOf(at[0]).findIndex((e) => e.kind === kind)
         if (at.length === 1 && had >= 0) one = had // there already: its sliders
         else {
-          if (at.some((i) => effectsOf(i).length >= MOST_EFFECTS)) return select.say(`A Scene takes ${MOST_EFFECTS} effects at most. Take one off first`)
+          if (at.some((i) => effectsOf(i).length >= MOST_EFFECTS)) return select.say(`A clip takes ${MOST_EFFECTS} effects at most. Take one off first`)
           one = effectsOf(at[0]).length
           if (!keep(`Add ${EFFECTS[kind].name.toLowerCase()}`, { scenes: dressed(scenes(), at, ({ effects = [] }) => ({ effects: effects.some((e) => e.kind === kind) ? effects : [...effects, { kind }] })) })) return
         }
@@ -153,7 +153,7 @@ export function wireEffects(o: {
     c.ariaHidden = 'true'
     if (id) b.dataset.id = id
     b.append(c, make('span', { textContent: name }))
-    b.title = !id ? '' : page === 'join' ? `${name}: press to put it on the cut, or drag it onto one` : `${name}: press to put it on, or drag it onto a Scene`
+    b.title = !id ? '' : page === 'join' ? `${name}: press to put it on the cut, or drag it onto one` : `${name}: press to put it on, or drag it onto a clip`
     b.addEventListener('click', () => inTurn(() => put(id)))
     b.addEventListener('dragstart', (e) => {
       e.dataTransfer!.setData(TILE_TYPE, `${page} ${id}`)
@@ -206,7 +206,7 @@ export function wireEffects(o: {
   const [where, hint] = [make('div', { className: 'kinds fx-where' }), make('p')]
   where.setAttribute('role', 'group')
   where.setAttribute('aria-label', 'Where effects go')
-  where.append(...([[false, 'On Scene', 'Effects go on the picked Scene, or the one at the playhead'], [true, 'Over film', 'Effects go over a stretch of the film, whatever Scenes are there: the marked range, or some seconds from the playhead on']] as const).map(([over, textContent, title]) => {
+  where.append(...([[false, 'On clip', 'Effects go on the picked clip, or the one at the playhead'], [true, 'Over film', 'Effects go over a stretch of the film, whatever clips are there: the marked range, or some seconds from the playhead on']] as const).map(([over, textContent, title]) => {
     const b = make('button', { type: 'button', textContent, title })
     b.dataset.over = String(over)
     b.addEventListener('click', () => ((overFilm = over), draw()))
@@ -214,9 +214,9 @@ export function wireEffects(o: {
   }))
   foot.append(where, hint)
   const goesOn = (at: number[], cut: SceneCut | undefined) => {
-    if (page === 'join') return cut ? `Goes on the cut into ${clipName(scenes()[cut.scene])}. Or drag it onto another.` : 'A transition goes between two Scenes. This film has no cut yet.'
+    if (page === 'join') return cut ? `Goes on the cut into ${clipName(scenes()[cut.scene])}. Or drag it onto another.` : 'A transition goes between two clips. This film has no cut yet.'
     if (page === 'effect' && overFilm) return 'Goes over the range you marked with I and O, or 3 seconds from the playhead on.'
-    return !at.length ? 'Pick a Scene on the Timeline.' : at.length > 1 ? `Goes on the ${at.length} Scenes you picked.` : `Goes on ${clipName(scenes()[at[0]])}. Or drag it onto another.`
+    return !at.length ? 'Pick a clip on the Timeline.' : at.length > 1 ? `Goes on the ${at.length} clips you picked.` : `Goes on ${clipName(scenes()[at[0]])}. Or drag it onto another.`
   }
 
   let told: number | undefined

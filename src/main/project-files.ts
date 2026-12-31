@@ -554,12 +554,12 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
     let page = ''
     if (!Number.isFinite(at) || !Number.isFinite(by)) throw new Error('That is not an edit KapeCut can make')
     let along: [unknown, unknown] | undefined // the sounds and markers before and after it
-    const step: Step | undefined = list && { list, name: 'Remove Scene' }
+    const step: Step | undefined = list && { list, name: 'Remove clip' }
     let going: Going | undefined
     await overSaves(async () => editProject(dir, (json) => {
       page = '' // asked again when someone saved meanwhile
       const { scenes } = parseProject(json)
-      if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The Scene list changed. Close this, then try again')
+      if (typeof file !== 'string' || !isAt(scenes, index, file)) throw new Error('The clip list changed. Close this, then try again')
       const kept = whyKept(scenes.map(stripOf), index as number)
       if (kept) throw new Error(kept)
       const places = scenes.flatMap((_, i) => (i === index ? [] : [i]))
@@ -596,7 +596,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
         throw e
       }
     }
-    if (page) list?.addFixed('Delete Scene', IN_TRASH, true)
+    if (page) list?.addFixed('Delete clip', IN_TRASH, true)
     return order
   })
 }
@@ -643,7 +643,7 @@ export function trashPage(dir: string, file: unknown, trash: (path: string) => P
       return null // only read, for a check against the film as it is now
     })
     await movePage(dir, join(dir, file), trash)
-    list?.addFixed('Delete Scene', IN_TRASH)
+    list?.addFixed('Delete clip', IN_TRASH)
   })
 }
 
@@ -659,12 +659,12 @@ export function moveScene(dir: string, from: unknown, to: unknown): Promise<void
       const scenes = [...parseProject(json).scenes]
       const [a, b] = [from, to].map((at) => {
         const { index, file } = (at ?? {}) as { index?: unknown; file?: unknown }
-        if (!isAt(scenes, index, file)) throw new Error('The Scene order changed meanwhile. Try again')
+        if (!isAt(scenes, index, file)) throw new Error('The clip order changed meanwhile. Try again')
         return index as number
       })
       scenes.splice(b, 0, ...scenes.splice(a, 1))
       return { ...json, scenes }
-    }, list && { list, name: 'Move Scene' })
+    }, list && { list, name: 'Move clip' })
   })
 }
 

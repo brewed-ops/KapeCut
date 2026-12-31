@@ -84,7 +84,7 @@ export function howLong(ms: number) {
   return [s >= 60 && `${Math.floor(s / 60)} min`, s % 60 && s < 3600 && `${s % 60} s`].filter(Boolean).join(' ')
 }
 
-const sceneSays = (file: string, scenes: readonly string[]) => (scenes.includes(file) ? `Scene ${scenes.indexOf(file) + 1}` : `“${pageName(file)}”`)
+const sceneSays = (file: string, scenes: readonly string[]) => (scenes.includes(file) ? `clip ${scenes.indexOf(file) + 1}` : `“${pageName(file)}”`)
 /** What a file is to the user. */
 function topic(file: string | null, scenes: readonly string[]): string {
   if (!file) return ''
@@ -107,7 +107,7 @@ function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: 
   if (a.does === 'thinks') return both('Thinking about', 'Thought about', doing === 'ask' ? 'your change' : 'your film')
   if (a.does === 'readies') return ['Preparing a command', '']
   if (a.does === 'runs') return both('Running', 'Ran', a.files.length > 1 ? `${a.files.length} commands` : 'a command')
-  if (a.does === 'checks') return [a.n ? `Checking Scene ${a.n} of ${a.of}` : 'Checking your film', 'Checked your film']
+  if (a.does === 'checks') return [a.n ? `Checking clip ${a.n} of ${a.of}` : 'Checking your film', 'Checked your film']
   if (a.does === 'reads') {
     const all = a.files.map((f) => topic(f, scenes))
     const known = [...new Set(all.filter(Boolean))]

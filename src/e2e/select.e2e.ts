@@ -259,7 +259,7 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
     await page.keyboard.press('ControlOrMeta+a')
     await isPicked(page, [0, 1, 2, 3], [0, 1], '4 Scenes and 2 sounds selected')
     await page.keyboard.press('Delete')
-    await expect(page.locator('#files-status')).toContainText('A film needs at least one Scene')
+    await expect(page.locator('#files-status')).toContainText('A film needs at least one clip')
     expect(read(dir)).toEqual(states[0])
   }))
 
@@ -288,7 +288,7 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await undo(page)
     await expect.poll(() => read(dir)).toEqual(START)
     await expect(page.locator('#spare-scenes')).toBeHidden()
-    await pick(page, 'Edit', 'Redo Remove Scene')
+    await pick(page, 'Edit', 'Redo Remove clip')
     await seek(page, 0)
     await spares.getByRole('button', { name: 'Put b back in the film' }).click()
     await expect.poll(() => read(dir).scenes).toEqual(['b.html', 'a.html', 'c.html', 'd.html'])
@@ -296,19 +296,19 @@ test('a removed Strip leaves its page: the Scenes grid has it as not in the film
     await expect(page.locator('#spare-scenes')).toBeHidden()
 
     await page.keyboard.press('Delete')
-    await spares.getByRole('button', { name: 'Delete Scene b' }).click()
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
+    await spares.getByRole('button', { name: 'Delete clip b' }).click()
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
     await expect(confirm).toContainText('Delete b and its 2 Notes?')
     await confirm.getByRole('button', { name: 'Cancel' }).click()
     expect(existsSync(join(dir, 'b.html'))).toBe(true) // unchanged
-    await spares.getByRole('button', { name: 'Delete Scene b' }).click()
+    await spares.getByRole('button', { name: 'Delete clip b' }).click()
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
     await expect(confirm).toBeHidden()
     await expect(page.locator('#spare-scenes')).toBeHidden()
     expect(existsSync(join(dir, 'b.html'))).toBe(false)
     await expect.poll(() => JSON.parse(readFileSync(join(dir, 'notes.json'), 'utf8')).notes.map((n: { n: number }) => n.n)).toEqual([1])
     await open(page, 'Edit')
-    await expect(item(page, 'Cannot undo Delete Scene')).toBeVisible()
+    await expect(item(page, 'Cannot undo Delete clip')).toBeVisible()
   }, {}, notes))
 
 test('deleting a Scene the film shows in another place too keeps its page and Notes, says so, and can be undone', () =>
@@ -434,13 +434,13 @@ test('a sound dragged while the Agent saves the list in another order is the one
 
 test('the Scene menu lists the Scenes that are not in the film and puts one back', () =>
   withFilm(async (page, dir) => {
-    await open(page, 'Scene')
-    await expect(item(page, 'Put a removed Scene back')).toHaveAttribute('aria-disabled', 'true')
+    await open(page, 'Clip')
+    await expect(item(page, 'Put a removed clip back')).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     await strip(page, 2).click()
     await page.keyboard.press('Delete')
     await expect(page.locator('#spare-list li')).toHaveCount(1)
     await seek(page, 0)
-    await pick(page, 'Scene', 'Put a removed Scene back', 'c.html')
+    await pick(page, 'Clip', 'Put a removed clip back', 'c.html')
     await expect.poll(() => read(dir).scenes).toEqual(['c.html', 'a.html', CUT, 'd.html'])
   }))

@@ -116,7 +116,7 @@ test("KapeCut's own saves move nothing: a Note, its done, a Scene moved, a file 
     await page.keyboard.press('Enter')
     await page.locator('#note-list .done').click()
     await expect(page.locator('#note-list li.done')).toBeVisible()
-    await pick(page, 'Scene', 'Move Scene later')
+    await pick(page, 'Clip', 'Move clip later')
     await expect.poll(() => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).scenes).toEqual(['two.html', 'one.html'])
     // A handshake is no work either. Saved after all of them, this one is reported after them: it is the only line.
     mkdirSync(join(dir, '.kapecut'))

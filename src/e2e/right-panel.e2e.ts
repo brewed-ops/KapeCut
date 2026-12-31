@@ -70,7 +70,7 @@ test('a clip has four pages, and stays on the page in front when another clip is
     const pages = panel(page).getByRole('tablist', { name: 'Controls of the clip' }).getByRole('tab')
     await expect(pages).toHaveText(['Picture', 'Speed', 'Colour', 'Effects'])
     await pages.nth(2).click()
-    await expect(panel(page).getByRole('button', { name: 'Same on all Scenes' })).toBeVisible()
+    await expect(panel(page).getByRole('button', { name: 'Same on all clips' })).toBeVisible()
     const at = (await page.locator('#frame-no').textContent())!
     await page.keyboard.press('ArrowRight') // between the pages, not a Frame on
     await expect(pages.nth(3)).toBeFocused()

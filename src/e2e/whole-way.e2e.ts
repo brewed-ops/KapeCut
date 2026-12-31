@@ -31,7 +31,7 @@ const words = (page: Page) =>
 
 // got.json is what the stand-in noted: no AI writes that.
 async function plain(app: ElectronApplication, page: Page, where: string) {
-  const menus = (await Promise.all(['File', 'Edit', 'Scene', 'Sound', 'Crew'].map((m) => native(app, m)))).flat().map((i) => i.label)
+  const menus = (await Promise.all(['File', 'Edit', 'Clip', 'Sound', 'Crew'].map((m) => native(app, m)))).flat().map((i) => i.label)
   expect([...(await words(page)), ...menus].filter((t) => HARD.test(t.replaceAll(/\bg?o?t\.json\b/g, ''))), where).toEqual([])
 }
 

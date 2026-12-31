@@ -95,7 +95,7 @@ test('a long thought, with words and without, a page as it is written, a picture
     // The page is made anew for the first Scene, and hears the run again
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(now(page)).toBeVisible()
-    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote Scene 1', 'Put the film together'])
+    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote clip 1', 'Put the film together'])
     await expect(page.locator('#crew-list').getByText('saved one.html')).toHaveCount(0) // the step says it
     // In a small window too
     await page.setViewportSize({ width: 1000, height: 600 })

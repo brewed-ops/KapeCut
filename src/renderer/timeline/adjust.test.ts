@@ -42,8 +42,8 @@ describe('roll', () => {
   })
   test('the start of a Scene is the end of the one before; the ends of the film are no cut', () => {
     expect(can('roll', [A, B], 1, 'start').to(3)).toEqual(can('roll', [A, B], 0, 'end').to(3))
-    expect(of('roll', [A, B], 0, 'start')).toMatch(/a\.html is the first Scene/)
-    expect(of('roll', [A, B], 1, 'end')).toMatch(/b\.html is the last Scene/)
+    expect(of('roll', [A, B], 0, 'start')).toMatch(/a\.html is the first clip/)
+    expect(of('roll', [A, B], 1, 'end')).toMatch(/b\.html is the last clip/)
   })
 })
 
@@ -81,8 +81,8 @@ describe('slide', () => {
     expect(is.slice(96)).toEqual(was.slice(96))
   })
   test('the first and the last Scene have only one neighbour, so they stay', () => {
-    expect(of('slide', [A, B], 0)).toMatch(/a\.html is the first Scene/)
-    expect(of('slide', [A, B], 1)).toMatch(/b\.html is the last Scene/)
+    expect(of('slide', [A, B], 0)).toMatch(/a\.html is the first clip/)
+    expect(of('slide', [A, B], 1)).toMatch(/b\.html is the last clip/)
   })
 })
 
@@ -115,7 +115,7 @@ test('a neighbour that is off is passed over and stays as it is; one that is off
   const off = { file: 'b.html', off: true }
   expect(can('roll', [A, off, C], 0).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, { ...C, from: 0.7 }])
   expect(can('slide', [A, off, 'd.html', off, C], 2).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, 'd.html', off, { ...C, from: 0.7 }])
-  expect(of('slide', [off, A, C], 1)).toMatch(/first Scene/)
+  expect(of('slide', [off, A, C], 1)).toMatch(/first clip/)
   for (const how of ['roll', 'slip', 'slide'] as const) expect(of(how, [A, off, C], 1)).toMatch(/^b is turned off/)
 })
 

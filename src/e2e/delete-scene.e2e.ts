@@ -80,12 +80,12 @@ test('the trash icon deletes a Scene, its page goes to the trash, its Notes go, 
   try {
     await expect(page.locator('#note-list li')).toHaveCount(4)
     const forwarded = await recordForwarded(app)
-    const del = rows(page).nth(1).getByRole('button', { name: 'Delete Scene b' })
+    const del = rows(page).nth(1).getByRole('button', { name: 'Delete clip b' })
     await expect(del).toBeHidden()
     await rows(page).nth(1).hover()
     await expect(del).toBeVisible()
     await del.click()
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
     await expect(confirm).toBeVisible()
     await expect(confirm).toContainText('Delete b and its 2 Notes?')
     // Cancel changes nothing.
@@ -121,7 +121,7 @@ test('Delete or Backspace on the selected Scene opens the confirm; a Scene with 
   const trash = mkdtempSync(join(tmpdir(), 'kapecut-trash-'))
   const { app, page } = await launch({ project: dir, onLaunch: fakeTrash(trash, true) })
   try {
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
     // A focused row: Backspace, the Mac keyboard's delete key.
     await seekButton(page, 1).click()
     await page.keyboard.press('Backspace')
@@ -167,19 +167,19 @@ test('the last Scene cannot be deleted: its button is off with a tooltip, and ma
   const trash = mkdtempSync(join(tmpdir(), 'kapecut-trash-'))
   const { app, page } = await launch({ project: dir, onLaunch: fakeTrash(trash) })
   try {
-    const del = rows(page).nth(0).getByRole('button', { name: 'Delete Scene a' })
+    const del = rows(page).nth(0).getByRole('button', { name: 'Delete clip a' })
     await rows(page).nth(0).hover()
     await expect(del).toBeDisabled()
-    await expect(del).toHaveAttribute('title', 'The last Scene of a Project cannot be deleted')
+    await expect(del).toHaveAttribute('title', 'The last clip of a Project cannot be deleted')
     // The key does nothing either.
     await seekButton(page, 0).click()
     await page.keyboard.press('Delete')
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
     await expect(confirm).toBeHidden()
     // A page that skips its own check (forced on here) still meets main's.
     await del.evaluate((b: HTMLButtonElement) => ((b.disabled = false), b.click()))
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
-    await expect(confirm).toContainText('The last Scene of a Project cannot be deleted')
+    await expect(confirm).toContainText('The last clip of a Project cannot be deleted')
     expect(readJson(dir, 'project.json').scenes).toEqual(['a.html'])
     expect(await trashed(app)).toEqual([])
     expect(existsSync(join(dir, 'a.html'))).toBe(true)
@@ -193,14 +193,14 @@ test('the last Scene that is on cannot be deleted, by its trash, key or menu, an
   writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes: ['a.html', { file: 'b.html', off: true }] }))
   const { app, page } = await launch({ project: dir })
   try {
-    const why = 'A film needs at least one Scene that is on. Turn another one on first'
+    const why = 'A film needs at least one clip that is on. Turn another one on first'
     const del = rows(page).nth(0).locator('.del')
     await rows(page).nth(0).hover()
     await expect(del).toBeDisabled()
     await expect(del).toHaveAttribute('title', why)
     await seekButton(page, 0).click()
     await page.keyboard.press('Delete')
-    await expect(page.getByRole('dialog', { name: 'Delete Scene' })).toBeHidden()
+    await expect(page.getByRole('dialog', { name: 'Delete clip' })).toBeHidden()
     await expect(page.locator('#scenes-status')).toHaveText(why)
     // The one that is off may go, and once it is on so may this one.
     await expect(rows(page).nth(1).locator('.del')).toBeEnabled()
@@ -217,10 +217,10 @@ test('a delete that could not finish is refused up front: unreadable Notes, then
   writeFileSync(join(dir, 'notes.json'), '{ broken')
   const { app, page } = await launch({ project: dir })
   try {
-    const confirm = page.getByRole('dialog', { name: 'Delete Scene' })
+    const confirm = page.getByRole('dialog', { name: 'Delete clip' })
     const ok = confirm.getByRole('button', { name: 'Delete', exact: true })
     await rows(page).nth(1).hover()
-    await page.getByRole('button', { name: 'Delete Scene b' }).click()
+    await page.getByRole('button', { name: 'Delete clip b' }).click()
     await expect(confirm).toContainText('notes.json could not be read')
     await expect(ok).toBeDisabled()
     await page.keyboard.press('Escape')
@@ -229,7 +229,7 @@ test('a delete that could not finish is refused up front: unreadable Notes, then
     writeFileSync(join(dir, 'project.json'), '{ nope')
     await expect(page.locator('.error')).toBeVisible()
     await rows(page).nth(1).hover()
-    await page.getByRole('button', { name: 'Delete Scene b' }).click()
+    await page.getByRole('button', { name: 'Delete clip b' }).click()
     await expect(confirm).toContainText('project.json has an error')
     await expect(ok).toBeDisabled()
     expect(existsSync(join(dir, 'b.html'))).toBe(true)

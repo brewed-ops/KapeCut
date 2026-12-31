@@ -136,8 +136,8 @@ test('the Timeline and the Scenes grid say what each Strip is, with a picture of
     expect(await page.locator('#moves i').evaluateAll((els) => els.map((el) => (el as HTMLElement).title))).toEqual(['word, 1.10s', 'hit, 1.25s'])
     // Next Scene goes past the one that is off, and back.
     await page.locator('#scene-list li > button:first-child').nth(2).click()
-    for (const [name, frame] of [['Next Scene', 48], ['Previous Scene', 42]] as const) {
-      await pick(page, 'Scene', name)
+    for (const [name, frame] of [['Next clip', 48], ['Previous clip', 42]] as const) {
+      await pick(page, 'Clip', name)
       await expect(page.locator('#frame-no')).toHaveText(`F ${frame}`)
     }
   } finally {
@@ -165,7 +165,7 @@ test('a Note stays on its moment while the film is cut, and says so once that mo
     cut({ file: 'a.html', to: 0.5 }, 'b.html', { file: 'a.html', from: 1.5 })
     await expect(row).toContainText('this moment is cut out')
     cut({ file: 'a.html', off: true }, 'b.html')
-    await expect(row).toContainText('its Scene is turned off')
+    await expect(row).toContainText('its clip is turned off')
     cut('b.html', 'a.html')
     await expect(row).not.toHaveClass(/flagged/)
     await jump(60)

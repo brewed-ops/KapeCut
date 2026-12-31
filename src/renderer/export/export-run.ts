@@ -66,7 +66,7 @@ export async function runExport({ film: { name, fps, audio, strips, design, effe
     const { scenes } = pages
     // Checked before the save dialog, so the user never picks a file for nothing. The lengths are the pages' own.
     const layout = sceneLayout(strips.map((s) => ({ ...s, total: scenes.get(s.file)?.total })), fps, effects)
-    if (!files.length) throw new Error('Every Scene is turned off, so there is nothing to export')
+    if (!files.length) throw new Error('Every clip is turned off, so there is nothing to export')
     if (!layout.frames) throw new Error('The video has no length. Set window.TOTAL in a Scene, save, then Export')
     if (range && range.from >= layout.frames) throw new Error('The range is past the end of the film')
     step({ is: 'asks' })

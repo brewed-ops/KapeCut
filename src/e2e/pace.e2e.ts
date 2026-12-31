@@ -125,7 +125,7 @@ test('a speed is typed: a picked Scene shows a button for it, the menu and Shift
     await expect.poll(() => read(dir)).toEqual(START)
 
     // Escape sets nothing. A common speed is one press, and the window stays to try another.
-    await pick(page, 'Scene', 'Speed...')
+    await pick(page, 'Clip', 'Speed...')
     await field.fill('3')
     await field.press('Escape')
     await expect(pop).toBeHidden()
@@ -141,7 +141,7 @@ test('a speed is typed: a picked Scene shows a button for it, the menu and Shift
     await strip(page, 0).click({ position: { x: 40, y: 8 } })
     await strip(page, 2).click({ position: { x: 40, y: 8 }, modifiers: ['ControlOrMeta'] })
     await page.keyboard.press('Shift+F')
-    await expect(pop).toContainText('Speed of 2 Scenes')
+    await expect(pop).toContainText('Speed of 2 clips')
     await field.fill('4')
     await page.mouse.click(700, 200) // a press outside keeps what was typed
     await expect.poll(() => read(dir).scenes).toEqual([{ file: 'a.html', speed: 4 }, 'b.html', { file: 'c.html', speed: 4 }])
@@ -184,7 +184,7 @@ test('a hold goes in at the playhead, is picked, and gets longer by its end; one
     // On the first Frame of a Scene it goes before it.
     await total(page, 6)
     await seek(page, 2)
-    await pick(page, 'Scene', 'Hold the picture at the playhead')
+    await pick(page, 'Clip', 'Hold the picture at the playhead')
     await expect.poll(() => read(dir).scenes).toEqual(['a.html', { file: 'b.html', hold: 0, length: 1 }, 'b.html', 'c.html'])
   }))
 
@@ -201,8 +201,8 @@ test('turned off, a Scene is a dimmed tab that takes no time, with a button besi
     await page.keyboard.press('Escape')
     await expect(button).toBeHidden()
     await strip(page, 1).click()
-    await open(page, 'Scene')
-    await expect(item(page, 'Turn Scene on')).toBeVisible()
+    await open(page, 'Clip')
+    await expect(item(page, 'Turn clip on')).toBeVisible()
     await page.keyboard.press('Escape')
     await button.click()
     await expect.poll(() => read(dir)).toEqual(START)
@@ -219,7 +219,7 @@ test('turned off, a Scene is a dimmed tab that takes no time, with a button besi
     await strip(page, 1).click({ position: { x: 40, y: 8 }, modifiers: ['Shift'] })
     await page.keyboard.press('v')
     await total(page, 2)
-    await expect(button).toHaveText('Turn 2 Scenes on')
+    await expect(button).toHaveText('Turn 2 clips on')
     await page.locator('#scene-list').getByRole('button', { name: 'Turn on a' }).click()
     await expect.poll(() => read(dir).scenes).toEqual(['a.html', { file: 'b.html', off: true }, 'c.html'])
     await total(page, 4)
@@ -232,7 +232,7 @@ test('turned off, a Scene is a dimmed tab that takes no time, with a button besi
     await page.keyboard.press('Escape')
     for (const i of [0, 1, 2]) await strip(page, i).click({ position: { x: 40, y: 8 }, modifiers: i ? ['ControlOrMeta'] : [] })
     await page.keyboard.press('v')
-    await says(page, 'A film needs at least one Scene that is on')
+    await says(page, 'A film needs at least one clip that is on')
     expect(read(dir)).toEqual(START)
     // Nor taking out the last one that is on.
     await strip(page, 0).click({ position: { x: 40, y: 8 } })
@@ -241,7 +241,7 @@ test('turned off, a Scene is a dimmed tab that takes no time, with a button besi
     await total(page, 2)
     await strip(page, 2).click({ position: { x: 40, y: 8 } })
     await page.keyboard.press('Delete')
-    await says(page, 'A film needs at least one Scene that is on')
+    await says(page, 'A film needs at least one clip that is on')
   }))
 
 test('with Sound follows on, sounds and markers after it go along with a speed, a hold and a Scene turned off', () =>

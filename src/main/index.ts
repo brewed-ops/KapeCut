@@ -358,7 +358,7 @@ function handleProjectFiles() {
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
-    if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the Scenes once the Export is done')
+    if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the clips once the Export is done')
     return saveEdit(await dir(), edit)
   })
   handle('project:putIn', async (_e, given: unknown) => {
@@ -390,15 +390,15 @@ function handleProjectFiles() {
   })
   // Not while an Export writes its file. The page turns the trash off for the whole Export, from the click on.
   handle('project:deleteScene', async (_e, index: unknown, file: unknown, cut: unknown) => {
-    if (exporting()) throw new Error('Delete Scenes once the Export is done')
+    if (exporting()) throw new Error('Delete clips once the Export is done')
     return deleteScene(await dir(), index, file, (p) => shell.trashItem(p), cut)
   })
   handle('project:trashPage', async (_e, file: unknown) => {
-    if (exporting()) throw new Error('Delete Scenes once the Export is done')
+    if (exporting()) throw new Error('Delete clips once the Export is done')
     return trashPage(await dir(), file, (p) => shell.trashItem(p))
   })
   handle('project:moveScene', async (_e, from: unknown, to: unknown) => {
-    if (exporting()) throw new Error('Move Scenes once the Export is done')
+    if (exporting()) throw new Error('Move clips once the Export is done')
     return moveScene(await dir(), from, to)
   })
 }

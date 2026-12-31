@@ -9,10 +9,10 @@ const BY_HAND: { label: string; items: { label: string; keys: string[] }[] }[] =
   {
     label: 'Held in a drag',
     items: [
-      { label: 'Drag an end of a Scene to change its speed', keys: ['F'] },
-      { label: 'Drag an end of a Scene to roll the cut', keys: ['T'] },
-      { label: 'Drag a Scene to slip it', keys: ['Y'] },
-      { label: 'Drag a Scene to slide it', keys: ['U'] },
+      { label: 'Drag an end of a clip to change its speed', keys: ['F'] },
+      { label: 'Drag an end of a clip to roll the cut', keys: ['T'] },
+      { label: 'Drag a clip to slip it', keys: ['Y'] },
+      { label: 'Drag a clip to slide it', keys: ['U'] },
       { label: 'Drag with no snapping', keys: [ALT] },
       { label: 'Drop a clip or a photo on another one to swap them', keys: [ALT] },
       { label: 'Put it back while you drag', keys: ['Escape'] },
@@ -22,9 +22,9 @@ const BY_HAND: { label: string; items: { label: string; keys: string[] }[] }[] =
   {
     label: 'On what you clicked',
     items: [
-      { label: 'Go along the Scenes, a Frame at a time for a sound, a marker, a point or an end of the range', keys: ['\u2190', '\u2192'] },
+      { label: 'Go along the clips, a Frame at a time for a sound, a marker, a point or an end of the range', keys: ['\u2190', '\u2192'] },
       { label: 'Move a Part on the Stage, ten times as far with Shift', keys: ['\u2190', '\u2192', '\u2191', '\u2193'] },
-      { label: 'Select a Scene, a sound or a Part, type the words of a Part on the Stage', keys: ['Enter'] },
+      { label: 'Select a clip, a sound or a Part, type the words of a Part on the Stage', keys: ['Enter'] },
       { label: 'Put a file of the Library into the film: at the end with Shift, over the film with ' + ALT, keys: ['Enter'] },
       { label: 'Name a marker', keys: ['F2'] },
       { label: 'Take a marker or a point out', keys: ['Delete', 'Backspace'] },

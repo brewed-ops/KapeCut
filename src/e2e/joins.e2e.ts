@@ -139,7 +139,7 @@ test('the menu, the keys: a join is put at the cut nearest to the playhead, chan
     await expect.poll(() => joinsOf(dir)).toEqual([null, FADE, null])
     await expect(page.locator('#tl-selected')).toContainText('Cross fade into b, 0.50s')
     await expect(page.locator('#joins > .picked')).toHaveCount(1)
-    await pick(page, 'Scene', 'Join at the cut', 'Wipe from the left')
+    await pick(page, 'Clip', 'Join at the cut', 'Wipe from the left')
     await expect.poll(() => joinsOf(dir)).toEqual([null, { kind: 'wipe', side: 'left', length: 0.5 }, null])
     await page.keyboard.press('.')
     await expect.poll(() => joinsOf(dir)[1].length).toBeCloseTo(16 / 30, 5)
@@ -319,10 +319,10 @@ test('a click on free room lets go of a picked join, so Delete does not remove i
 test('the menu makes a join longer and shorter by a Frame', async () => {
   const dir = project([HAND[0], { file: 'b.html', join: { kind: 'fade', length: 0.4 } }])
   await withFilm(dir, async (page) => {
-    await pick(page, 'Scene', 'Join at the cut', 'A Frame longer')
+    await pick(page, 'Clip', 'Join at the cut', 'A Frame longer')
     await expect.poll(() => joinsOf(dir)[1].length).toBeCloseTo(13 / 30, 5)
-    await pick(page, 'Scene', 'Join at the cut', 'A Frame shorter')
-    await pick(page, 'Scene', 'Join at the cut', 'A Frame shorter')
+    await pick(page, 'Clip', 'Join at the cut', 'A Frame shorter')
+    await pick(page, 'Clip', 'Join at the cut', 'A Frame shorter')
     await expect.poll(() => joinsOf(dir)[1].length).toBeCloseTo(11 / 30, 5)
     expect(joinsOf(dir)[1].kind).toBe('fade')
   })

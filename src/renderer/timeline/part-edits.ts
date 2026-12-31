@@ -90,7 +90,7 @@ export function wirePartEdits(o: {
   }
   const mayEdit = () => !o.paused() || (o.say('Change the Parts once the Export is done'), false)
   /** Its times are its voice's too, which only goes with the Scene: says so. */
-  const stays = (id: string) => (o.say(`"${id}" shows a clip with its voice, so it stays at its time. Trim or move its Scene, and both come along`), true)
+  const stays = (id: string) => (o.say(`"${id}" shows a clip with its voice, so it stays at its time. Trim or move its clip, and both come along`), true)
   const voiced = (places: readonly number[]) => {
     const part = places.map((at) => clips(at)[0]).find((p) => p && o.voiced(editKey(p.file), p.id!))
     return !!part && stays(part.id!)
@@ -99,7 +99,7 @@ export function wirePartEdits(o: {
     const file = Object.keys(changes).find((f) => o.strips(f) > 1)
     if (file) tell(`${file} is in the film ${o.strips(file)} times. This changes all of them.`)
   }
-  const still = () => o.say('The Scene holds one moment here, so no time passes in which to move a Part')
+  const still = () => o.say('The clip holds one moment here, so no time passes in which to move a Part')
   /** Where the playhead is in a Part, in seconds from its start; on: it is there then. near: half a Frame, so a point that close is the one here. */
   const momentOf = (file: string, id: string) => {
     const [values, here] = [o.values(file, id), o.here(file)]
@@ -153,7 +153,7 @@ export function wirePartEdits(o: {
     const t = pointNear(values, s, near, kind)
     if (t !== undefined) return removePoint(part, t, kind)
     const given = kindsOf(values)
-    if (!given.length) return o.say('Its Scene gives this Part no place, size, turn or opacity, so there is nothing to put a point on')
+    if (!given.length) return o.say('Its clip gives this Part no place, size, turn or opacity, so there is nothing to put a point on')
     const moving = given.filter((k) => pointTimes(values, k).length)
     const kinds = kind ? [kind] : moving.length ? moving : [given[0]]
     // Beside a point of another kind it is at that very time, so both are one dot.
@@ -201,7 +201,7 @@ export function wirePartEdits(o: {
       const all = clips(placeOf(part)).sort((a, b) => Number(b.scene === part.scene) - Number(a.scene === part.scene))
       const point = all.flatMap((p) => p.points ?? []).find((p) => Math.abs(p.t - t) < 1e-6)
       if (point) o.seek(point.time)
-      else o.say('This point is not on screen: that moment is cut off. Pull the end of the Part or its Scene out to see it')
+      else o.say('This point is not on screen: that moment is cut off. Pull the end of the Part or its clip out to see it')
     },
     /** False while an Export runs, and why is said. */
     mayEdit,

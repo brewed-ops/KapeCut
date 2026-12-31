@@ -66,9 +66,9 @@
           <li><span class="eyebrow">02</span><p><b>Pick how to begin.</b> <span class="button-name">Follow a video</span> to drop in a video you like and your own files. <span class="button-name">From scratch</span> to say in your own words what it is about.</p></li>
           <li><span class="eyebrow">03</span><p><b>Add your files if you have some:</b> photos, logo, music, clips. Add notes too: your shop's name, your colours, how it should end. When you talk in your clips, KapeCut asks once if you want captions. Only after <span class="button-name">Yes</span> does it get what that needs, once, almost 600 MB.</p></li>
           <li><span class="eyebrow">04</span><p><b>Let it look at the video you follow.</b> KapeCut finds its cuts, moves and colours, and shows you what it found. Nothing of that video goes into yours.</p></li>
-          <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The AI that will do the work is named beside it, and you can change it there. The first time you sign in, in your browser. Then the Crew builds your film: each Scene shows up as soon as it is done.</p></li>
+          <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The AI that will do the work is named beside it, and you can change it there. The first time you sign in, in your browser. Then the Crew builds your film: each clip shows up as soon as it is done.</p></li>
           <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
-          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag sounds and Parts by their middle, and make them longer or shorter by their ends. A Scene gets shorter by its ends too. To put Scenes in another order, drag their pictures under Scenes at the left. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
+          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag sounds and Parts by their middle, and make them longer or shorter by their ends. A clip gets shorter by its ends too. To put clips in another order, drag their pictures under clips at the left. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
           <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> <span class="button-name">Post to</span> above the picture says which app. Turn on <span class="button-name">Safe zone</span> beside it to see what that app's own buttons cover, and keep words out of there. It is never in your video.</p></li>
           <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right. The button beside its name then shows you the file.</p></li>
         </ol>
@@ -76,7 +76,7 @@
         <ul class="tips">
           <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Library. <span class="button-name">Effects</span> is there too.</li>
           <li><span class="button-name">Replay build</span> shows the Crew putting your finished film together again, then plays it large. Nice to record. <span class="button-name">Crew sounds</span> in the Crew menu turns its sounds off.</li>
-          <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each Scene once. It usually finishes sooner, but the first picture comes later.</li>
+          <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each clip once. It usually finishes sooner, but the first picture comes later.</li>
           <li>You use another AI program beside KapeCut? <span class="button-name">Connect my AI program</span> in the Crew menu.</li>
         </ul>
         </section>
@@ -114,7 +114,7 @@
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
               <div class="row">
-                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each Scene once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. It counts from the next time your AI starts. The named arrows that move over the film are not part of it: Live cursors in the Crew menu shows or hides them at once.</p></div>
+                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each clip once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. It counts from the next time your AI starts. The named arrows that move over the film are not part of it: Live cursors in the Crew menu shows or hides them at once.</p></div>
                 <button id="live-build" role="switch" aria-checked="true" aria-labelledby="live-build-label" aria-describedby="live-build-hint"><i aria-hidden="true"></i></button>
               </div>
             </div>
@@ -205,10 +205,10 @@
         <!-- The Effects tab (ADR 0032): effects/effects-ui.ts fills it, effects/effects.css -->
         <section id="effects" aria-label="Effects" hidden><div class="titlebar"><span class="title" id="effects-title">Effects</span></div></section>
         <section class="scenes">
-          <div class="titlebar"><span class="title">Scenes</span></div>
-          <p class="waiting" id="scenes-waiting" hidden>Your AI puts the Scenes here once you connect it.</p>
+          <div class="titlebar"><span class="title">Clips</span></div>
+          <p class="waiting" id="scenes-waiting" hidden>Your AI puts the clips here once you connect it.</p>
           <p id="scenes-status" role="status"></p>
-          <ol id="scene-list" aria-label="Scenes"></ol>
+          <ol id="scene-list" aria-label="Clips"></ol>
           <div id="spare-scenes" hidden>
             <h3 class="eyebrow" id="spare-title">Not in the film</h3>
             <ul id="spare-list" aria-labelledby="spare-title"></ul>
@@ -389,7 +389,7 @@
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>
             <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead, and a Part on the Stage on its middle, its edges and the safe zone. Hold Alt (Option on a Mac) to skip it">Snap</button>
-            <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a Scene, the sounds, markers, effects and things on top after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
+            <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a clip, the sounds, markers, effects and things on top after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
             <input id="zoom-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Zoom" title="How close you see the Timeline. The mouse wheel with Ctrl or Cmd does it too" />
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
@@ -397,9 +397,9 @@
           </span>
           <span id="spec"></span>
         </div>
-        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your AI makes the first Scene.</p>
+        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your AI makes the first clip.</p>
         <!-- The Scenes that are still to come (#118): timeline/to-come.ts; before the first one they stand here -->
-        <ol id="to-come-first" aria-label="Scenes to come" hidden></ol>
+        <ol id="to-come-first" aria-label="Clips to come" hidden></ol>
         <p id="tl-selected" role="status"></p>
         <!-- Hand edits a save from outside changed (#105): timeline/hand-lost-ui.ts, timeline/hand-lost.css -->
         <div role="status"><div id="hand-lost" hidden><span id="hand-lost-text"></span><button id="hand-lost-keep" title="Leaves the film as it was saved">Keep it</button><button id="hand-lost-back" title="Your own values again; everything else that was saved stays. Undo takes it back">Put mine back</button></div></div>
@@ -423,8 +423,8 @@
               <!-- The effects over the film (ADR 0032): timeline/stretch-lane.ts, effects/effects.css -->
               <div class="stretch-lane" id="stretch-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
-              <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
-              <ol id="to-come" aria-label="Scenes to come" hidden></ol>
+              <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Clips on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <ol id="to-come" aria-label="Clips to come" hidden></ol>
               <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
               <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
@@ -461,7 +461,7 @@
       <span class="eyebrow" id="speed-title"></span>
       <div class="row"><input type="number" min="0.25" max="4" step="0.05" aria-label="Speed" aria-describedby="speed-says" autocomplete="off" /><span>x</span><span id="speed-says" role="status"></span><button class="primary">Set</button></div>
       <div class="row" role="group" aria-label="Common speeds"><button type="button" data-speed="0.25">0.25x</button><button type="button" data-speed="0.5">0.5x</button><button type="button" data-speed="1">1x</button><button type="button" data-speed="2">2x</button><button type="button" data-speed="4">4x</button></div>
-      <p>Under 1 is slower, over 1 is faster. Or hold F and drag an end of the Scene.</p>
+      <p>Under 1 is slower, over 1 is faster. Or hold F and drag an end of the clip.</p>
     </form>
     <!-- What a slip shows of its Scene (#97), over it while it is dragged: timeline/adjust-ui.ts, timeline/adjust.css -->
     <div id="slip-ends" popover="manual" aria-hidden="true"><figure><img alt="" hidden /><figcaption></figcaption></figure><figure><img alt="" hidden /><figcaption></figcaption></figure></div>
@@ -479,7 +479,7 @@
     <canvas id="crew-layer" aria-hidden="true" hidden></canvas>
     <!-- The confirm before a Scene is deleted (#17): its trash icon or the Delete key opens it. Cancel comes first, so it takes the focus. main.ts -->
     <dialog class="confirm" id="delete-scene" aria-labelledby="delete-scene-title" closedby="any">
-      <h2 class="eyebrow" id="delete-scene-title">Delete Scene</h2>
+      <h2 class="eyebrow" id="delete-scene-title">Delete clip</h2>
       <p id="delete-scene-text"></p>
       <p class="detail">Its page moves to the trash.</p>
       <p id="delete-scene-status" role="status"></p>

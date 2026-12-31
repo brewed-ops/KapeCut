@@ -94,7 +94,7 @@ export function wireControls(o: {
       ...(takes(join().kind, 'color') ? [f.colour(() => colourOf(join()), (color) => joins.change(cut(), joinColour(join(), color)))] : []),
       f.says(() => {
         const c = cut()
-        if (c.end <= c.start) return 'No room: one of the two Scenes has a single Frame there.'
+        if (c.end <= c.start) return 'No room: one of the two clips has a single Frame there.'
         return c.still.length ? `${c.still.join(' and ')} ${c.still.length > 1 ? 'have' : 'has'} no more picture past the cut, so it stands still there. Trim a little off to give it some.` : ''
       }),
       buttons(
@@ -188,7 +188,7 @@ export function wireControls(o: {
     for (const end of ['pointerup', 'pointercancel', 'blur']) before.addEventListener(end, () => before.classList.contains('held') && hold(false)())
     before.addEventListener('keydown', (e) => [' ', 'Enter'].includes(e.key) && (e.preventDefault(), e.repeat || hold(true)()))
     before.addEventListener('keyup', (e) => [' ', 'Enter'].includes(e.key) && hold(false)())
-    const all = button('Same on all Scenes', () => film.keep('Same colour on all Scenes', { scenes: dressed(film.scenes(), [...film.scenes().keys()], () => ({ color: now() })) }), { title: 'Copies this look and these sliders to every Scene' })
+    const all = button('Same on all clips', () => film.keep('Same colour on all clips', { scenes: dressed(film.scenes(), [...film.scenes().keys()], () => ({ color: now() })) }), { title: 'Copies this look and these sliders to every clip' })
     const reset = button('Reset', () => film.keep('Reset colour', { scenes: dressed(film.scenes(), [...at], () => ({ color: undefined })) }))
     f.also(() => void (reset.disabled = !hasColour(now())))
     // Folded away until asked for: a look is enough for most.
