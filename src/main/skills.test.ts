@@ -146,7 +146,7 @@ test('the AI is told of them with how to use them, can read them by API key too,
   expect(await skillsSay(film, async () => 'Rules')).toBe('')
   await addSkill(film, put(join(temp('from'), 'ink'), { 'SKILL.md': card('Ink "x"') }))
   expect(await skillsSay(film, async () => 'Rules')).toBe('\n\nRules\nThe skills of this film: [{"name":"Ink \\"x\\"","read":".kapecut/skills/ink-x/SKILL.md"}]')
-  const use = fileTools({ project: realpathSync(film), reads: [], sees: () => false })
+  const use = fileTools({ project: realpathSync.native(film), reads: [], sees: () => false })
   expect((await use('Read', { file_path: '.kapecut/skills/ink-x/SKILL.md' })).text).toContain('# Moves')
   expect((await use('Glob', { pattern: '**' })).text.split('\n')).toEqual(['one.html', '.kapecut/skills/ink-x/SKILL.md'])
   expect(savedNews('.kapecut/skills/ink-x/SKILL.md', 'ai')).toBeNull()
