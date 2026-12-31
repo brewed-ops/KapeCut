@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>It laughs</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../paper.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { mix, e, out, keys, held, box, at, picture } = motion
+      const { steps, figure, envelope, snow } = paper
+      window.TOTAL = 2.5
+      window.EVENTS = [{ name: 'the letter is back', t: 0.55 }, { name: 'it waves', t: 1.75 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'one', lane: 'layout', label: 'the paper figure', from: 0, ...box(622, 800, 280, 740) },
+          { id: 'letter', lane: 'layout', label: 'the empty letter', from: 0, ...box(1322, 578, 230, 160) },
+          { id: 'snow', lane: 'light', label: 'the snow', from: 0 },
+        ],
+        film((t, p) => {
+          picture('window', -4, -330, 2102)
+          const q = steps(t)
+          if (p.snow.on) snow(q + 12.4)
+          const [px, py, pk] = at(p.one, 280)
+          const [lx, ly, lk] = at(p.letter, 230)
+          // it falls out of the window and stays on the box
+          const l = keys(q, [0, [lx - 20, ly - 260, 0.5]], [0.3, [lx - 34, ly - 120, 0.1]], [0.6, [lx, ly + 4, -0.16]], [0.75, [lx, ly - 4, -0.08]], [0.95, [lx, ly, -0.12]])
+          envelope(l[0], l[1], 0.9 * lk, l[2], { dim: 1 })
+          const [x, y] = [px + 4, py - 70 + 5 * Math.abs(Math.sin(q * 11)) * (q > 1.2)]
+          const wave = e(q, 1.6, 1.85)
+          const hand = [x + 192 + 24 * Math.sin(q * 13) * wave, y - 172]
+          figure(x, y, pk * 0.97, { hip: [8, 200], feet: [[-22, 420], [40, 420]], near: [x - 58, y + 200], far: mix([x + 80, y + 196], hand, wave), sides: [1, -1], arm: mix(112, 142, wave), tilt: keys(q, [0, 0], [1.2, 0.02], [1.6, 0.08], [2.5, 0.03]), turn: held(q, [0, 0.3], [0.42, 0.34], [0.6, 0.55], [0.75, 0.8], [0.92, 1]), face: { mood: held(q, [0, 'happy'], [1.6, 'laugh']), blink: q > 1.1 && q < 1.6, look: [8, 0] } })
+        }),
+      )
+      window.ready = motion.ready(motion.load('door', 'window'))
+    </script>
+  </body>
+</html>
