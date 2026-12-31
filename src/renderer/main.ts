@@ -35,6 +35,7 @@ import { fileKind } from './files/kind'
 import { onSaved } from './files/saves'
 import { kapecut, type Editable } from './bridge'
 import { $, errorText, lockConfirm, toast } from './dom'
+import { aboutOf } from './agent/about'
 import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
 import { connectPrompt, editablePrompt, filmPrompt, fixPrompt, partsPrompt, referencePrompt, restylePrompt, sceneFixPrompt, stylePrompt } from './agent/connect-prompt'
@@ -77,7 +78,9 @@ import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
 import { wireReference } from './style/reference-ui'
+import { wireControls } from './controls/controls-ui'
 import { wireEffects } from './effects/effects-ui'
+import { onFilm } from './effects/on-film'
 import { wireTabs } from './panels/tabs'
 import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
 import type { Brief } from './new-project/brief'
@@ -820,17 +823,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }, hand, dir, putting, swapClip)
   pages.onShow(({ t, scene }) => (tl.at(t, scene), captionsTab.at(t), void over.draw(t)))
   // Transitions, effects and colour by hand (ADR 0032). What a slider tries is laid over the film as it is, and saved when it lets go.
-  const effects = wireEffects({
-    fps: project.fps,
+  const dress = onFilm({
     select,
-    joins: tl.joins,
     scenes: () => project.scenes,
     over: () => project.effects ?? [],
-    total: (file) => slots.get(file)?.total,
-    duration: () => pages.layout.duration,
-    range: () => ((r) => r && { start: r.from / project.fps, end: r.to / project.fps })(tl.range.now()),
-    thumb: (i) => thumbOf(i),
-    scale: tl.scale,
     edit: (name, effects, hold) => void saveEdit(name, { effects }, hold),
     try(change) {
       if (change && (!may.work() || pages.loading)) return
@@ -838,17 +834,26 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       trying = change?.effects
       void pages.dress(change?.scenes ?? project.scenes)
     },
-    bare: (on) => void pages.bare(on),
+  })
+  const effects = wireEffects({
+    fps: project.fps,
+    select,
+    joins: tl.joins,
+    film: dress,
+    duration: () => pages.layout.duration,
+    range: () => ((r) => r && { start: r.from / project.fps, end: r.to / project.fps })(tl.range.now()),
+    thumb: (i) => thumbOf(i),
+    scale: tl.scale,
     goTo: (t) => (tr.pause(), tr.seek(t)),
-    playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
     flashesFrom: () => pages.layout.flashesFrom(),
     free: () => may.work(),
     missing: noCard,
+    put: (page, effect) => controls.show(page, effect),
     show: (page) => panels.show(page),
   })
   provide({ effects: { run: effects.focus } })
   let drawnIn = -1 // the Scene the Effects tab was drawn for
-  pages.onShow(({ scene }) => scene === drawnIn || tr.playing || ((drawnIn = scene), effects.draw()))
+  pages.onShow(({ scene }) => scene === drawnIn || tr.playing || ((drawnIn = scene), effects.draw(), controls.draw()))
   // The picked Part (#103): its controls in the Motion panel, and its frame on the Stage. Both change it through `hand`.
   const ownOf = (part: FilmPart) => (part.id && pageOf(part.file) ? ownValues(pageOf(part.file)!.page.win)[part.id] : undefined)
   const allOf = (part: FilmPart) => (part.id ? givenOf(pageOf(part.file), part.id, handEdits.of(part.file)) : undefined)
@@ -858,16 +863,19 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     return values && valuesAt(values, at.file === part.file ? at.sceneTime - values.from! : 0)
   }
   const isPicked = (part: FilmPart) => !!part.id && select.has('part', hand.at(part))
-  const around = wireNow(project.fps, project.size.h > project.size.w, isPicked, {
+  const clipOf = (part: FilmPart) => {
+    const own = (slots.get(part.file)?.page.win as { CLIP?: { w?: unknown; h?: unknown } } | undefined)?.CLIP
+    return own && [own.w, own.h].every((n) => Number.isFinite(n) && Number(n) > 0) ? { w: Number(own.w), h: Number(own.h), photo: part.id === 'photo' } : undefined
+  }
+  /** A clip of the user's own that is picked on the Timeline has the controls of its picture. */
+  const isClip = (part: FilmPart) => ((strip) => strip.length === 1 && strip[0] === part.scene)(select.now().strip) && ['clip', 'photo'].includes(part.id ?? '') && !!clipOf(part)
+  const around = wireNow(project.fps, project.size.h > project.size.w, isPicked, (part) => isPicked(part) || isClip(part), {
     size: project.size,
     hand,
     values: valuesOf,
     given: allOf,
     own: ownOf,
-    clip: (part) => {
-      const own = (slots.get(part.file)?.page.win as { CLIP?: { w?: unknown; h?: unknown } } | undefined)?.CLIP
-      return own && [own.w, own.h].every((n) => Number.isFinite(n) && Number(n) > 0) ? { w: Number(own.w), h: Number(own.h), photo: part.id === 'photo' } : undefined
-    },
+    clip: clipOf,
     swap: (part) => {
       const here = select.under()
       const index = here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)
@@ -880,6 +888,23 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     goTo: (part) => (tr.pause(), tr.seek(Math.floor((part.firstFrame + part.endFrame) / 2) / project.fps)),
   })
   pages.onShow(({ t, scene, sceneTime }) => around.at(t, scene, sceneTime))
+  const controls = wireControls({
+    fps: project.fps,
+    select,
+    joins: tl.joins,
+    film: dress,
+    total: (file) => slots.get(file)?.total,
+    lengthOf: (file) => lengthOfSound(file),
+    duration: () => pages.layout.duration,
+    bare: (on) => void pages.bare(on),
+    playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
+    part: around.box,
+    partNow: around.part,
+    name: () => project.name,
+    about: () => `${project.size.w} x ${project.size.h}, ${project.fps} fps, ${tr.end.toFixed(2)}s`, // as the clock has it
+    captions: () => (project.captions ? 'On' : 'Off'),
+    toCaptions: () => panels.show('captions'),
+  })
   $('words').hidden = false
   const captionsTab = wireCaptionsTab({
     captions: () => project.captions,
@@ -976,7 +1001,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   select.watch(() => {
     around.again()
     lookPast()
-    if (select.now().part.length && !replay.running()) (givePanels(), panels.controls())
+    controls.draw()
+    if (select.what() && !replay.running()) (givePanels(), panels.controls())
   })
   // A Note finds its Frame by Scene + Scene time, so it stays put when Claude re-orders the Scenes; a span by its start.
   const notes = wireNotes({
@@ -1140,6 +1166,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     size: project.size,
     platforms: () => project.platforms ?? [],
     pick: (platforms) => void saveEdit('Change platforms', { platforms }),
+    show: () => (select.clear(), givePanels(), panels.controls()),
     // One that goes along a path is marked where it is now, not all it goes over.
     film: () => whole.map((p) => {
       const v = p.moves && p.box && valuesOf(p)
@@ -1365,6 +1392,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
           filmBeats(pages.layout, (file) => slots.get(file)!.beats ?? []),
         )
         effects.draw()
+        controls.draw()
         $('effects').hidden = !pages.layout.frames
         if (before) carried.after(before)
         making.saw()
@@ -1488,6 +1516,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   run.where(() => {
     const { slot, sceneTime } = pages.at(tr.time)
     return { scene: slot.file, sceneTime }
+  })
+  select.watch(() => {
+    const parts = hand.list()
+    run.about(aboutOf(select.what(), { ...project, parts, lanes: parts.map((_, at) => whole.find((p) => hand.at(p) === at)?.lane) }))
   })
   const showPlan = wirePlan(run, () => [...pages.files(), pages.layout.duration], (plan) => {
     planned = plan

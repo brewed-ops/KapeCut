@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
 
-// The tall window's switch and the small windows (#70, docs/design/editor-layout.md): under 1200 px the side panels are tabs
-// of one column. The full-size grids are in layout.e2e.ts.
+// The tall window's switch and the small windows (#70, docs/design/editor-layout.md): what Your Crew opens, and the picture
+// and the Timeline at 1000 x 600. The full-size grids are in layout.e2e.ts.
 
 const PARTS = ['layout', 'type', 'camera', 'light'].map((lane) => ({ lane, label: `${lane} part`, from: 0, to: 1 }))
 // Each Scene fits its canvas to the Project's size, so one page serves every film shape.
@@ -54,55 +54,72 @@ test('a new size in project.json switches the window and keeps the current time'
   })
 })
 
-test('in the smallest window a long Scene name is cut short and "Post to" stays on one line', async () => {
+test('in the smallest window a long Scene name is cut short and the Safe zone switch stays on one line', async () => {
   await withFilm(108, 192, SMALL, async (page, dir) => {
     writeFileSync(join(dir, 'a-very-long-opening-title.html'), scene(108, 192))
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Small', size: { w: 108, h: 192 }, fps: 30, scenes: ['a-very-long-opening-title.html'] }))
     await expect(page.locator('#scene-name')).toHaveText('a-very-long-opening-title.html', { timeout: 15_000 })
-    const lines = await page.locator('#post-to .short').evaluate((el) => el.getClientRects().length)
+    const lines = await page.locator('#safe-zone > span').evaluate((el) => el.getClientRects().length)
     expect(lines).toBe(1)
-    const [tools, bar] = [await box(page, '#post-to'), await box(page, '#view .titlebar')]
+    const [tools, bar] = [await box(page, '#safe-zone'), await box(page, '#view .titlebar')]
     expect(tools.x + tools.width).toBeLessThanOrEqual(bar.x + bar.width)
   })
 })
 
 for (const [shape, w, h] of FILMS) {
-  test(`${shape}: under 1200 px the side panels are tabs of one column`, async () => {
+  test(`${shape}: Your Crew opens Code, Motion, the Crew log and Notes as tabs in the place of the controls, at every size`, async () => {
     await withFilm(w, h, { width: 1200, height: 700 }, async (page) => {
-      const [code, notes] = [page.locator('#code'), page.locator('.notes')]
-      await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Crew log', 'Notes']) // those that share a place in every window
-      await page.getByRole('tab', { name: 'Notes' }).click()
-      for (const panel of [code, notes]) await expect(panel).toBeVisible()
-      await page.getByRole('tab', { name: 'Crew log' }).click()
-      await expect(notes).toBeHidden()
+      const names = shape === 'tall' ? ['Parts', 'Code', 'Motion', 'Log', 'Notes'] : ['Code', 'Motion', 'Log', 'Notes']
+      const crew = page.locator('#your-crew')
+      const [controls, code, notes] = [page.locator('#controls'), page.locator('#code'), page.locator('.notes')]
+      await expect(controls).toBeVisible()
+      await expect(tabs(page)).toHaveCount(0)
+      for (const [width, height] of [[1200, 700], [1000, 600]]) {
+        await page.setViewportSize({ width, height })
+        const place = await box(page, '#controls')
+        await crew.click()
+        await expect(crew).toHaveAttribute('aria-pressed', 'true')
+        await expect(controls).toBeHidden()
+        await expect(tabs(page).filter({ visible: true })).toHaveText(names)
+        await page.getByRole('tab', { name: 'Code' }).click()
+        await expect(code).toBeVisible()
+        await expect(notes).toBeHidden()
+        expect(await box(page, '#code')).toEqual(place)
+        await page.getByRole('tab', { name: 'Notes' }).click()
+        await expect(notes).toBeVisible()
+        await expect(code).toBeHidden()
+        expect(await box(page, '.notes')).toEqual(place)
+        await expect(page.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
+        await expect(page.getByRole('tab', { name: 'Notes' })).toBeFocused()
 
-      await page.setViewportSize({ width: 1199, height: 700 })
-      await expect(tabs(page)).toHaveText(shape === 'tall' ? ['Parts', 'Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'] : ['Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
-      await page.getByRole('tab', { name: 'Code' }).click()
-      await expect(code).toBeVisible()
-      await expect(notes).toBeHidden()
-      const place = await box(page, '#code')
-      await page.getByRole('tab', { name: 'Notes' }).click()
-      await expect(notes).toBeVisible()
-      await expect(code).toBeHidden()
-      expect(await box(page, '.notes')).toEqual(place)
-      await expect(page.getByRole('tab', { name: 'Notes' })).toHaveAttribute('aria-selected', 'true')
-      await expect(page.getByRole('tab', { name: 'Notes' })).toBeFocused()
+        // The arrows move between the tabs, not the film.
+        const time = await page.locator('#time').textContent()
+        for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft') // past the Crew log and Motion
+        await expect(code).toBeVisible()
+        await expect(page.getByRole('tab', { name: 'Code' })).toBeFocused()
+        expect(await page.locator('#time').textContent()).toBe(time)
 
-      // The arrows move between the tabs, not the film.
-      const time = await page.locator('#time').textContent()
-      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowLeft') // past the Crew log, Motion, Captions and Words
-      await expect(code).toBeVisible()
-      await expect(page.getByRole('tab', { name: 'Code' })).toBeFocused()
-      expect(await page.locator('#time').textContent()).toBe(time)
+        // N brings the Notes up, so the Note is seen landing.
+        await page.keyboard.press('n')
+        await expect(notes).toBeVisible()
+        await page.keyboard.press('Escape')
 
-      // N brings the Notes up, so the Note is seen landing.
-      await page.keyboard.press('n')
-      await expect(notes).toBeVisible()
-
-      await page.setViewportSize({ width: 1200, height: 700 })
-      await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Crew log', 'Notes'])
-      for (const panel of [code, notes]) await expect(panel).toBeVisible()
+        // All names fit in the column, whichever is in front.
+        for (const [i, panel] of (shape === 'tall' ? ['#parts', '#code', '#motion', '#crew-log', '.notes'] : ['#code', '#motion', '#crew-log', '.notes']).entries()) {
+          await tabs(page).filter({ visible: true }).nth(i).click()
+          await expect(page.locator(panel)).toBeVisible()
+          expect(await page.locator(`${panel} .titlebar`).evaluate((el) => el.scrollWidth <= el.clientWidth), `${width} ${panel}`).toBe(true)
+        }
+        // Pressed again, or with something picked, the controls are back.
+        await crew.click()
+        await expect(controls).toBeVisible()
+        await crew.click()
+        await expect(controls).toBeHidden()
+        await page.locator('#strips > div').nth(1).click({ position: { x: 30, y: 10 } })
+        await expect(controls).toBeVisible()
+        await expect(crew).toHaveAttribute('aria-pressed', 'false')
+        await page.keyboard.press('Escape')
+      }
     })
   })
 
@@ -143,45 +160,39 @@ for (const [shape, w, h] of FILMS) {
   })
 }
 
-// The places of the panels that come later (#73 Motion and Parts), and how one joins the tabs.
-test('Motion, Parts and a second tab beside Notes have their place in both windows', async () => {
-  const fill = (page: Page, ids: string[]) =>
-    page.evaluate((ids) => {
-      for (const id of ids) document.getElementById(id)!.hidden = false
-    }, ids)
-  await withFilm(108, 192, { width: 1440, height: 900 }, async (page) => {
-    await fill(page, ['parts', 'motion'])
-    await expect(async () => {
-      const [parts, notes, code, motion, view] = await Promise.all(['#parts', '.notes', '#code', '#motion', '#view'].map((s) => box(page, s)))
-      near(notes.x, parts.x)
-      near(notes.y, parts.y + parts.height + 5)
-      near(notes.height / parts.height, 1.2, 0.02)
-      near(motion.width, 224)
-      near(motion.x, code.x + code.width + 5)
-      near(view.x, motion.x + motion.width + 5)
-      near(motion.height, code.height)
-    }).toPass({ timeout: 5000 })
-    await page.setViewportSize(SMALL)
-    await expect(tabs(page)).toHaveText(['Parts', 'Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
-  })
-  await withFilm(192, 108, { width: 1440, height: 900 }, async (page) => {
-    await fill(page, ['motion'])
-    await expect(async () => {
-      const [code, motion, notes] = await Promise.all(['#code', '#motion', '.notes'].map((s) => box(page, s)))
-      near(motion.x, code.x)
-      near(motion.y, code.y + code.height + 5)
-      near(code.height / motion.height, 1.18 / 0.92, 0.02)
-      near(notes.y, motion.y + motion.height + 5)
-    }).toPass({ timeout: 5000 })
-    // All names fit in the small window's column, in two rows if they must, whichever is in front.
-    await page.setViewportSize(SMALL)
-    await expect(tabs(page)).toHaveText(['Code', 'Words', 'Captions', 'Motion', 'Crew log', 'Notes'])
-    for (const [i, panel] of ['#code', '#words', '#captions', '#motion', '#crew-log', '.notes'].entries()) {
-      await tabs(page).nth(i).click()
-      await expect(page.locator(panel)).toBeVisible()
-      expect(await page.locator(`${panel} .titlebar`).evaluate((el) => el.scrollWidth <= el.clientWidth), panel).toBe(true)
-    }
-  })
+// While the Crew builds the film all it works at is in sight at once, and after it all is as it was.
+test('Replay build shows Code, Motion, the Crew log and the Parts at once in both windows, then puts the panels back', async () => {
+  for (const [shape, w, h] of FILMS)
+    await withFilm(w, h, { width: 1440, height: 900 }, async (page) => {
+      const was = await box(page, '#view')
+      await page.keyboard.press('r')
+      await expect(page.locator('#main')).toHaveAttribute('data-crew', 'all')
+      await expect(async () => {
+        const [code, motion, log, view] = await Promise.all(['#code', '#motion', '#crew-log', '#view'].map((s) => box(page, s)))
+        near(log.x, motion.x)
+        near(log.y, motion.y + motion.height + 5)
+        if (shape === 'wide') {
+          near(motion.x, code.x)
+          near(motion.y, code.y + code.height + 5)
+          near(code.height / motion.height, 1.18 / 0.92, 0.02)
+          near(view.x + view.width, code.x - 5)
+          return
+        }
+        // Beside each other: the room is the Crew's, not the Media's.
+        const [side, parts, timeline] = await Promise.all(['.side', '#parts', '#timeline'].map((s) => box(page, s)))
+        near(side.width, 252)
+        near(parts.x, side.x + side.width + 5)
+        near(code.x, parts.x + parts.width + 5)
+        near(motion.x, code.x + code.width + 5)
+        near(view.x, motion.x + motion.width + 5)
+        near(timeline.x + timeline.width, view.x - 5)
+        near(view.x + view.width, 1440 - 8)
+      }).toPass({ timeout: 5000 })
+      await page.keyboard.press('Escape')
+      await expect(page.locator('#controls')).toBeVisible()
+      for (const panel of ['#code', '#motion', '#crew-log']) await expect(page.locator(panel)).toBeHidden()
+      expect(await box(page, '#view')).toEqual(was)
+    })
 })
 
 test('a long message stays in the window, and can be read to its end', async () => {

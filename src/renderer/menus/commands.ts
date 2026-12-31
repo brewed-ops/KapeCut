@@ -164,6 +164,7 @@ const LIST = [
     label: 'Crew',
     items: [
       { id: 'connect', label: 'Connect my AI program' },
+      { id: 'your-crew', label: 'Your Crew' },
       { id: 'live-cursors', label: 'Live cursors' },
       { id: 'crew-sounds', label: 'Crew sounds' },
       { id: 'replay-build', label: 'Replay build', keys: ['R'] },
@@ -317,6 +318,12 @@ let changed = () => {}
 /** What the menus show may have changed. Cheap to call often: watchers hear once per batch, and only of a real change. */
 export const menusChanged = () => changed()
 
+/** A command as a button beside a menu has it. */
+export const commandNow = (id: CommandId) => ({ label: commands[id]?.label?.() ?? rows.find((r) => r.id === id)!.label, enabled: can(commands[id]) && !commands[id]?.gone?.(), checked: commands[id]?.checked?.() })
+const also: (() => void)[] = []
+/** Called when what the menus show has changed. */
+export const watchCommands = (f: () => void) => void also.push(f)
+
 let behind = (_el: HTMLElement) => false
 /** Focuses what a screen starts with. Under an open menu it waits: the menu stays, and the focus goes there after it. */
 export const focusFirst = (el: HTMLElement) => void (behind(el) || el.focus())
@@ -336,6 +343,7 @@ export function watchMenus(mac: boolean, seen: (model: MenuModel) => void, typin
       if (now === last) return
       last = now
       seen(model)
+      for (const f of also) f()
     })
   }
   changed()

@@ -1,0 +1,53 @@
+/* The panel at the right: controls-ui.ts. What does not fit scrolls. */
+#controls p { margin: 0; color: var(--muted); font-size: 12px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+#controls > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
+#controls #controls-about { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; padding: 2px 10px 8px; }
+#controls-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 600 12px/var(--lead-dense) var(--sans); }
+#controls-meta { flex: none; font: 500 11px/var(--lead-dense) var(--mono); }
+#controls-pages { flex: none; display: flex; gap: 2px; margin: 0 5px 8px; border-bottom: 1px solid var(--frame); }
+#controls-pages button { position: relative; height: var(--control-h); padding: 0 6px; border: 0; background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); cursor: pointer; }
+#controls-pages button:is(:hover, [aria-selected='true']) { color: var(--text); }
+#controls-pages [aria-selected='true']::after { content: ''; position: absolute; inset: auto 6px -1px; height: 2px; background: var(--accent); }
+#controls-body { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; padding: 1px 10px 10px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#controls-body:empty { display: none; }
+#controls .fx-button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+/* The film, while nothing is picked */
+#controls-film { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 4px 10px 10px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#controls-film > * { flex: none; }
+#zone-pop, #zone-platforms { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+#zone-pop { gap: 6px; }
+.film-row { width: 100%; display: flex; align-items: center; gap: 8px; color: var(--text); font: 500 12px/var(--lead-label) var(--sans); }
+#film-editable { display: grid; justify-items: start; gap: 6px; }
+.film-row button { margin-left: auto; }
+
+/* A slider: its name and value over the line, which is filled from 0. */
+.fx-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-slider output { color: var(--text); font: 500 10px/var(--lead-label) var(--mono); }
+.fx-slider input { grid-column: 1 / -1; appearance: none; width: 100%; height: 14px; margin: 0; background: linear-gradient(to right, var(--frame) var(--from), var(--accent) var(--from) var(--to), var(--frame) var(--to)) center / 100% 3px no-repeat; cursor: pointer; }
+.fx-slider input::-webkit-slider-thumb { appearance: none; width: 10px; height: 14px; border: 0; border-radius: 3px; background: var(--text); }
+.fx-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-row select { min-width: 0; height: var(--control-h-small); padding: 0 4px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+.fx-row option { background: var(--panel-2); color: var(--text); }
+.fx-row input { width: 40px; height: var(--control-h-small); padding: 2px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); }
+.fx-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.fx-button { height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+.fx-button:is(:hover, .held):not(:disabled) { background: var(--panel-2); }
+.fx-button.held { border-color: var(--accent); }
+.fx-button:disabled, .fx-small:disabled { opacity: 0.45; cursor: default; }
+
+.fx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.fx-one { display: flex; align-items: center; }
+.fx-name { flex: 1; min-width: 0; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.fx-name:is(:hover, [aria-expanded='true']) { color: var(--text); }
+.fx-small { flex: none; display: grid; place-items: center; width: 18px; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.fx-small:hover:not(:disabled) { color: var(--text); }
+.fx-small svg { width: var(--control-icon-small); height: var(--control-icon-small); }
+.fx-small.up svg { rotate: 180deg; }
+.fx-sliders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 3px 0 8px; }
+#controls :is(button, input, select):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.fx-hand { display: grid; gap: 7px; }
+.fx-hand .fx-slider { margin-top: 7px; }
+.fx-hand summary { color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+.fx-hand summary:is(:hover, :focus-visible) { color: var(--text); }
+.fx-hand summary:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+

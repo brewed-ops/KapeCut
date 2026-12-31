@@ -8,7 +8,7 @@ import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
 import type { Left } from './film'
-import { isOurs, onOurs } from './ours'
+import { onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, mendAsk, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
 import { tellings } from './telling-ui'
@@ -32,7 +32,7 @@ export type RunOf = ReturnType<typeof wireRun>
  * The one Start (#119), for a film from scratch and one that follows a video: the user's AI is made ready when it is not (connect),
  * then main runs it on the open Project with the film prompt (ADR 0016). While it works the header has Stop in Export's place, and
  * a line under the Stage says what it does (telling-ui.ts) and how a Run ended. A page that reloads hears the Run again, so all of it
- * comes back. prompt: read at each start. film: whether there is a Scene to see. In a film begun here (ours.ts) a change can be asked for at any time.
+ * comes back. prompt: read at each start. film: whether there is a Scene to see. Once there is a film, a change can be asked for at any time.
  */
 export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean; broken: () => boolean }) {
   const [bar, text, did, faults, buttons, stop, shut] = ['run-bar', 'run-text', 'run-did', 'run-faults', 'run-next', 'run-stop', 'run-shut'].map($)
@@ -57,7 +57,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     if (did.textContent !== says) did.textContent = says
   }
   const draw = () => {
-    asking.show(working() || (o.film() && (isOurs() || !!view)))
+    asking.show(working() || o.film())
     if (!view) return drawLeft()
     bar.hidden = !!view.end && !wrong && (closed() || (view.end.kind === 'done' && view.end.about !== 'ask' && o.broken())) // no "ready" under a film that does not open
     bar.classList.toggle('on', !bar.hidden)
@@ -202,7 +202,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
-    writing: asking.writing, where: asking.where, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
+    writing: asking.writing, where: asking.where, about: asking.about, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),
     /** The user goes on without an AI. */
     onByHand: (cb: () => void) => void (handed = cb),
   }

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { launch } from './launch'
-import { fromScratch, item, open, pick, startWithoutStyle, toEditor } from './menu'
+import { connectRow, fromScratch, item, open, pick, startWithoutStyle, toEditor } from './menu'
 // @ts-expect-error plain JS, shared with the shot script
 import { manyTemplates } from '../../scripts/many-templates.mjs'
 
@@ -25,9 +25,10 @@ const wall = (page: Page) => page.getByRole('listbox', { name: 'Templates' })
 const tile = (page: Page, name: string) => wall(page).getByRole('option', { name })
 const picked = (page: Page) => wall(page).locator('[aria-selected="true"] .name')
 const playing = (page: Page) => page.locator('#pick video').evaluateAll((all) => all.filter((v) => !(v as HTMLVideoElement).paused && (v as HTMLVideoElement).currentTime > 0).map((v) => v.closest('[role="option"]')!.querySelector('.name')!.textContent))
+/** From the large button before the first Scene, and from the list of AIs in the ask box after it. */
 const connectPrompt = async (app: ElectronApplication, page: Page) => {
   await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-  await page.getByRole('button', { name: 'Connect my AI program' }).click()
+  await ((await page.locator('.set-up').isVisible()) ? page.getByRole('button', { name: 'Connect my AI program' }) : await connectRow(page)).click()
   await expect.poll(() => app.evaluate(({ clipboard }) => clipboard.readText())).toContain('Project folder')
   return app.evaluate(({ clipboard }) => clipboard.readText())
 }
@@ -135,6 +136,7 @@ test('a folder of the user\'s called style is never written into', async () => {
     expect(readFileSync(join(dir, 'style', 'motion.js'), 'utf8')).toBe('mine')
     expect(existsSync(join(dir, 'style', 'style.md'))).toBe(false)
     await startWithoutStyle(page)
+    await page.locator('#files-all').click() // no clip, picture or sound, so it is among all the files
     await expect(page.locator('#file-list > li[data-file="style/motion.js"]')).toBeVisible() // not a Style: listed as it is
   } finally {
     await app.close()
@@ -179,11 +181,11 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
   const [root, dir, bin] = [twoTemplates(), film(), temp('bin')]
   const { app, page } = await launch({ project: dir, env: { KAPECUT_TEMPLATES: root }, onLaunch: (app) => trashInto(app, bin) })
   try {
-    await expect(page.locator('#file-list')).toBeVisible() // the Library is in front
+    await expect(page.locator('#file-list')).toBeVisible() // Media is in front
     await expect(page.locator('#templates')).not.toBeVisible()
     const row = await boxOf(page.locator('#files .titlebar'))
     await tab(page, 'Templates').click()
-    expect(await boxOf(page.locator('#templates .titlebar'))).toEqual(row) // in the Library's place, not under it
+    expect(await boxOf(page.locator('#templates .titlebar'))).toEqual(row) // in the place of Media, not under it
     await expect(page.locator('#file-list')).not.toBeVisible()
     await expect(page.locator('#templates-now')).toHaveText('Look: Stand-in')
     await expect(inUse(page)).toHaveText('Stand-in')
@@ -203,13 +205,15 @@ test('the Templates tab marks the Style, changes it, leaves the Scenes alone and
     expect(JSON.parse(readFileSync(join(dir, 'style', 'template.json'), 'utf8')).name).toBe('Neon')
     expect(readFileSync(join(bin, 'style-old', 'motion.js'), 'utf8')).toBe(readFileSync('src/e2e/fixtures/templates/stand-in/motion.js', 'utf8'))
     expect(filesOf(dir)).toEqual(before) // KapeCut redraws nothing
-    // The Scene that used the old helper is loaded again, so the Stage says the truth about it.
-    await expect(page.locator('#scene-list > li').first().locator('.badge')).toBeVisible()
+    // The Scene that used the old helper is loaded again, so its clip says the truth about it.
+    await expect(page.locator('#strips > div').first().locator('.badge')).toHaveText('Error')
+    await expect(page.locator('#strips > div').first().locator('.badge')).toBeVisible()
 
     await page.getByRole('button', { name: 'Restyle prompt' }).click()
     await expect.poll(() => clip(app)).toContain('new Style, "Neon", in `style/style.md`. Redraw these Scenes in it: a.html, b.html.')
     await app.evaluate(({ clipboard }) => clipboard.writeText(''))
-    await tab(page, 'Library').click()
+    await tab(page, 'Media').click()
+    await expect(page.locator('#scene-list > li').first().locator('.badge')).toBeVisible()
     await pick(page, 'Scene', 'Copy Restyle prompt')
     await expect.poll(() => clip(app)).toContain('"Neon"')
     await expect(page.locator('#templates video')).toHaveCount(0) // unseen, nothing plays
@@ -261,8 +265,8 @@ test('a film without a Style picks one in the tab by keyboard; a style folder th
     await open(page, 'Scene')
     await expect(item(page, 'Copy Restyle prompt')).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
-    await tab(page, 'Library').focus()
-    await page.keyboard.press('ArrowRight')
+    await tab(page, 'Colour').focus()
+    await page.keyboard.press('ArrowDown')
     await expect(tab(page, 'Templates')).toBeFocused()
     await expect(page.locator('#templates-now')).toHaveText('No look yet')
     await expect(inUse(page)).toHaveCount(0)

@@ -32,12 +32,13 @@ const CHECKS: [string, string, string][] = [
   ['#menus > .menu > button', 'height', H],
   ['#menus > .menu > button', 'paddingLeft', PAD_S],
   // the Stage's large button and its title row (26 px, so its buttons are the in-row size)
-  ['#connect', 'height', 'var(--control-h-export)'],
-  ['#connect', 'paddingLeft', PAD],
-  ['#connect', 'fontSize', FONT],
-  ['#connect svg', 'width', ICON],
-  ['#note', 'height', SMALL_H],
-  ['#pen', 'height', SMALL_H],
+  ['#ask-row .ai-pick > button', 'height', H],
+  ['#ask-row .ai-pick > button', 'paddingLeft', PAD_S],
+  ['#ask-row .ai-pick > button', 'fontSize', FONT],
+  ['#ask-send', 'height', H],
+  ['#ask-send svg', 'width', ICON],
+  ['#note', 'height', H],
+  ['#pen', 'height', H],
   ['#note', 'paddingLeft', PAD_S],
   ['#note', 'columnGap', GAP],
   ['#note', 'fontSize', FONT],
@@ -94,12 +95,12 @@ const CHECKS: [string, string, string][] = [
   ['#idle-minutes', 'fontSize', FONT],
 ]
 
-// The smallest window: the Agent status is only its dot, Connect is whole.
+// The smallest window: the Agent status is only its dot, the ask box is whole.
 const NARROW: [string, string, string][] = [
   ['#agent-status', 'height', H],
   ['#agent-status', 'width', H],
-  ['#connect', 'height', 'var(--control-h-export)'],
-  ['#connect', 'paddingLeft', PAD],
+  ['#ask-send', 'height', H],
+  ['#note', 'height', H],
 ]
 
 function project() {

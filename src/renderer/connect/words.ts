@@ -42,9 +42,16 @@ export function pickSays(now: Connected | null): { name: string; not?: string; a
 }
 /** The choices this computer has. */
 export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')
-/** The rows of its list. on: the one in use. */
-export const listSays = (now: Connected | null) =>
-  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] === 'unknown' ? 'Could not check' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : accountSays(now, agent) || 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
+const standsAs = (state: State) => (state === 'unknown' ? 'Could not check' : 'Connect')
+/** The rows of its list, one for each account of an AI that has more than one here. on: the one in use. */
+export const listSays = (now: Connected | null): { agent: AgentName; account?: string | null; name: string; state: string; on: boolean }[] =>
+  choices(now).flatMap(({ agent, name }) => {
+    const on = !!now && (now.picked ?? now.used) === agent
+    const its = now?.accounts.filter((a) => a.agent === agent) ?? []
+    if (its.length > 1) return its.map((a) => ({ agent, account: a.id, name, state: a.state === 'ready' ? a.name : `${a.name}, ${NOT[a.state as keyof typeof NOT]}`, on: on && a.used }))
+    if (agent === 'key' && now?.key) name = now.key.name
+    return [{ agent, name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? standsAs(now.states[agent]) : agent === 'key' ? 'With your key' : 'Signed in', on }]
+  })
 /** Another one, when it can start at once. */
 export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */

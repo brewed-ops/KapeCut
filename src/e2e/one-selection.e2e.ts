@@ -69,9 +69,7 @@ test('Enter on an effect over the film opens its sliders, a drag moves it, and E
     await expect.poll(() => starts(film())[0]).toBeGreaterThan(34)
 
     await bar(page).click()
-    await expect(page.locator('#join-pop')).toBeVisible()
-    await page.keyboard.press('Escape') // its window
-    await expect(page.locator('#join-pop')).toBeHidden()
+    await expect(page.locator('#controls-title')).toHaveText('Transition')
     expect((await picked(page))[1]).toBe(1)
     await page.keyboard.press('Escape')
     await expect.poll(async () => (await picked(page))[1]).toBe(0)
@@ -101,16 +99,13 @@ test('a click on an effect over the film lets go of the Strip, and every key is 
 test('a Strip, a join and an effect over the film let go of each other, by click, drag, key and Escape', () =>
   withFilm(async (page, film) => {
     await bar(page).click()
-    await expect(page.locator('#join-pop')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('#join-pop')).toBeHidden()
+    await expect(page.locator('#controls-title')).toHaveText('Transition')
     expect(await picked(page)).toEqual([0, 1, 0])
     await effect(page, 1).click()
     await expect.poll(() => picked(page)).toEqual([0, 0, 1])
     await bar(page).click()
     await expect.poll(() => picked(page)).toEqual([0, 1, 0])
-    await expect(page.locator('#join-pop')).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(page.locator('#controls-title')).toHaveText('Transition')
 
     await effect(page, 1).click()
     await strip(page, 1).click({ position: { x: 100, y: 10 } })
@@ -142,7 +137,7 @@ test('a Strip, a join and an effect over the film let go of each other, by click
 test('an effect put on is picked, stays picked while another list comes, and is let go when Undo takes it out', () =>
   withFilm(async (page, film) => {
     await page.keyboard.press('e')
-    await page.locator('#fx-pages').getByRole('button', { name: 'Effects', exact: true }).click()
+    await page.locator('#rail').getByRole('tab', { name: 'Effects', exact: true }).click()
     await page.getByRole('button', { name: 'Over film' }).click()
     await strip(page, 0).click({ position: { x: 30, y: 10 } })
     await page.locator('#fx-wall [data-id="glow"]').first().click()

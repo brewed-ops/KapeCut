@@ -3,7 +3,7 @@ import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS, type CursorId } from '../renderer/crew/motion'
 import { boxOf } from './box'
 import { launch, settingsIn } from './launch'
-import { fromScratch, item, open, pick, toEditor } from './menu'
+import { crewTab, fromScratch, item, open, pick, toEditor } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -71,10 +71,10 @@ test('each save sends the right cursor to the right place, with a line in the lo
   await withApp(async ({ page, save }) => {
     expect(await out(page)).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
-    await tab(page, 'Notes').click() // the review cursor goes to the Note in its list
+    await crewTab(page, 'Notes') // the review cursor goes to the Note in its list
 
-    save('one.html', scene('blue')) // on screen: code goes to the line that changed
-    await on(page, 'code', '#code .ln[data-n="4"]')
+    save('one.html', scene('blue')) // on screen: code goes to its tab, as Notes are in front of the lines
+    await on(page, 'code', '#notes [aria-controls="code"]')
     await on(page, 'timeline-scenes', '#strips > div:nth-child(1)')
     await expect(working(page)).toHaveCSS('opacity', '1')
     expect(await out(page)).toEqual(['timeline-scenes', 'code'])
@@ -93,7 +93,7 @@ test('each save sends the right cursor to the right place, with a line in the lo
     save('project.json', film(['one.html', 'three.html', 'two.html']))
     await on(page, 'timeline-scenes', '#strips > div:nth-child(2)') // the Scene it adds
 
-    await tab(page, 'Crew log').click()
+    await crewTab(page, 'Log')
     await expect.poll(() => log(page)).toEqual(['scenes saved one.html', 'scenes saved two.html', 'sound saved voice.wav', 'layout saved img/logo.svg', 'review marked Note 2 done', 'layout saved three.html', 'scenes changed the film'])
     await expect.poll(() => out(page), { timeout: 20_000 }).toEqual([])
     await expect(working(page)).toHaveCSS('opacity', '0')
@@ -108,6 +108,7 @@ test("KapeCut's own saves move nothing: a Note, its done, a Scene moved, a file 
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [file] })) as typeof dialog.showOpenDialog
     }, join(from, 'added.txt'))
     await pick(page, 'File', 'Add files...')
+    await page.locator('#files-all').click() // a text is no thing to put into a film, so it is among all the files
     await expect(page.locator('#file-list [data-file="added.txt"]')).toBeVisible()
     await page.keyboard.press('n')
     await page.locator('#marks').click()
@@ -175,8 +176,9 @@ test('many saves at once are one move per member, to the newest; a temp file tha
 
 test('the log and Notes are tabs of one panel: N opens Notes, a Project with Notes opens on them', async () => {
   await withApp(async ({ page, save }) => {
-    const [crewTab, notesTab] = [tab(page, 'Crew log'), tab(page, 'Notes')]
-    await expect(crewTab).toHaveAttribute('aria-selected', 'true')
+    const [logTab, notesTab] = [tab(page, 'Log'), tab(page, 'Notes')]
+    await crewTab(page, 'Log')
+    await expect(logTab).toHaveAttribute('aria-selected', 'true')
     await expect(page.locator('#notes')).toBeHidden()
     await page.keyboard.press('n')
     await expect(notesTab).toHaveAttribute('aria-selected', 'true')
@@ -189,7 +191,7 @@ test('the log and Notes are tabs of one panel: N opens Notes, a Project with Not
     // The arrows move between the tabs and step no Frame
     await notesTab.focus()
     await page.keyboard.press('ArrowLeft')
-    await expect(crewTab).toBeFocused()
+    await expect(logTab).toBeFocused()
     await expect(page.locator('#crew-log')).toBeVisible()
     await expect(page.locator('#frame-no')).toHaveText('F 0')
 
@@ -199,6 +201,7 @@ test('the log and Notes are tabs of one panel: N opens Notes, a Project with Not
     save('project.json', film(['one.html', 'two.html']).replace('"fps":30', '"fps":60'))
     await expect(page.locator('#project')).toContainText('60 fps', { timeout: 15_000 })
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    await page.locator('#your-crew').click()
     await expect(notesTab).toHaveAttribute('aria-selected', 'true') // it has a Note now
     expect(await log(page)).toEqual(['review marked Note 1 done', 'scenes changed the film'])
     expect(await out(page)).toEqual([])
@@ -210,16 +213,18 @@ test('the log stays on its newest line behind Notes and in a new window size; sc
     const lines = page.locator('#crew-lines')
     const gap = () => lines.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop))
     const rows = async (n: number) => expect.poll(async () => (await log(page)).length, { timeout: 10_000 }).toBe(n)
-    await tab(page, 'Notes').click()
+    await crewTab(page, 'Notes')
     for (let i = 10; i < 30; i++) save(`f${i}.txt`, 'x')
-    await rows(20)
-    await tab(page, 'Crew log').click()
-    await expect.poll(gap).toBeLessThanOrEqual(1)
-    // Every line fits in the small window's one column, so nothing is scrolled there; back in the wide one they do not
-    const over = () => lines.evaluate((el) => el.scrollHeight - el.clientHeight)
     await page.setViewportSize({ width: 1000, height: 600 })
+    await rows(20)
+    await crewTab(page, 'Log')
+    await expect.poll(gap).toBeLessThanOrEqual(1)
+    // Every line fits in the large window's column, so nothing is scrolled there; back in the small one they do not
+    const over = () => lines.evaluate((el) => el.scrollHeight - el.clientHeight)
+    await expect.poll(over).toBeGreaterThan(40)
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await expect.poll(over).toBe(0)
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1000, height: 600 })
     await expect.poll(over).toBeGreaterThan(40)
     await expect.poll(gap).toBeLessThanOrEqual(1)
     // The same between two Frames, as on a slow computer: the browser itself moved it, and tells that late
@@ -247,22 +252,23 @@ test('the log stays on its newest line behind Notes and in a new window size; sc
   })
 })
 
-test('in a small window, where the panels are tabs of one column, a cursor goes to the tab of what is behind', async () => {
+test('with the controls in front a cursor for the code goes to Your Crew, and with Your Crew open to the tab of what is behind', async () => {
   await withApp(async ({ page, save }) => {
-    await page.setViewportSize({ width: 1000, height: 600 })
-    await tab(page, 'Crew log').click()
+    save('one.html', scene('green'))
+    await on(page, 'code', '#your-crew')
+    await crewTab(page, 'Log')
     save('one.html', scene('blue'))
     await on(page, 'code', '#crew-log [aria-controls="code"]')
-    await tab(page, 'Code').click()
+    await crewTab(page, 'Code')
     await on(page, 'code', '#code .ln[data-n="4"]')
   })
 })
 
-test('with the Templates in front of the Library, a cursor for a file in it goes to the Library tab', async () => {
+test('with the Templates in front of Media, a cursor for a file in it goes to the Media tab', async () => {
   await withApp(async ({ page, save }) => {
     await tab(page, 'Templates').click()
     save('img/logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')
-    await on(page, 'stage-layout', '#templates [role="tab"][aria-controls="files"]')
+    await on(page, 'stage-layout', '#rail [data-tab="media"]')
   })
 })
 

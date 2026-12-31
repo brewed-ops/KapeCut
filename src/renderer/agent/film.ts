@@ -1,10 +1,10 @@
 // What main and the page tell each other while the user's AI makes or changes a film (#118).
 
 /**
- * A change the user asked for in plain words. scene: what was on the Stage. answer: the AI's own words once it is done. made: the AI made it, with these words, and only its
+ * A change the user asked for in plain words. scene: what was on the Stage. picked: what the user had picked, for the AI. answer: the AI's own words once it is done. made: the AI made it, with these words, and only its
  * voice is still to come; fit: the Scenes that have their new voice and not yet its times.
  */
-export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'working' | 'done'; answer?: string; made?: { said: string; fit: string[] }; scene?: string; sceneTime?: number }
+export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'working' | 'done'; answer?: string; made?: { said: string; fit: string[] }; scene?: string; sceneTime?: number; picked?: string }
 export const MAX_ASK = 2000
 
 /** What KapeCut found wrong in a Scene by drawing it. why: for the AI. */

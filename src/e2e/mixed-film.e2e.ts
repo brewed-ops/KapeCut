@@ -96,7 +96,7 @@ test('a film with everything on it is exported at 720p as it was seen, goes all 
     // A look on it, two effects, and a join to the street.
     await strip(0).click({ position: { x: 30, y: 10 } })
     await page.getByRole('tab', { name: 'Effects' }).first().click()
-    const turnTo = (name: string) => page.locator('#fx-pages').getByRole('button', { name, exact: true }).click()
+    const turnTo = (name: string) => page.locator('#rail').getByRole('tab', { name, exact: true }).click()
     const tile = (id: string) => page.locator(`#fx-wall [data-id="${id}"]`).first()
     await turnTo('Colour')
     await tile('golden').click()
@@ -121,7 +121,7 @@ test('a film with everything on it is exported at 720p as it was seen, goes all 
     await page.locator('#words-looks button[data-look="title"]').click()
     await expect.poll(() => read().over?.length).toBe(1)
     await seek(page, 6)
-    await page.getByRole('tab', { name: 'Library' }).first().click()
+    await page.getByRole('tab', { name: 'Media' }).first().click()
     await page.locator('#file-list li[data-file="footage/table.mp4"]').focus()
     await page.keyboard.press('Alt+Enter')
     await expect.poll(() => read().over?.length).toBe(2)

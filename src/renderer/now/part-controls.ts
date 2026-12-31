@@ -34,7 +34,7 @@ const svgOf = (tag: string, attributes: Record<string, string>) => {
 }
 
 /**
- * The controls of the picked Part in the Motion panel (#103): its words, place, size, colour and easing. There is one only for a value the
+ * The controls of the picked Part (#103), in the panel at the right: its words, place, size, colour and easing. There is one only for a value the
  * Scene gives this Part, as no other can be changed; whether the drawing reads it KapeCut cannot tell. A value the user
  * changed has a button that puts the Scene's own back. What is typed or picked shows on the Stage at once and is kept, as one
  * step for Undo, when the field is left. Styles: part-controls.css.
@@ -276,6 +276,7 @@ export function partControls(o: {
 
   return {
     box,
+    part: () => part,
     /** The one Part picked, as it is now, or how many are. on: it is in the Frame on screen. */
     show(next: FilmPart | undefined, count: number, on: boolean) {
       const own = next && o.own(next)

@@ -62,6 +62,6 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   })
   row('Crop', ...sliders)
   rows.at(-1)!.classList.add('crop')
-  row(clip.photo ? 'This photo' : 'This clip', button('Swap for another', `Its place, length, sound level and what you changed stay. From the Library: drag another onto it on the Timeline with ${ALT} held`, o.swap))
+  row(clip.photo ? 'This photo' : 'This clip', button('Swap for another', `Its place, length, sound level and what you changed stay. From Media: drag another onto it on the Timeline with ${ALT} held`, o.swap))
   return { rows, update: () => updates.forEach((f) => f()) }
 }

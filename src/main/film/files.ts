@@ -80,7 +80,7 @@ export async function openAsks(project: string, changed: (all: Ask[]) => void) {
   const json = existsSync(join(project, FILM)) ? await readToChange(filmPath(project, 'asks.json'), 2 ** 22) : null
   let all: Ask[] = (Array.isArray(json?.asks) ? (json.asks as Ask[]) : []).flatMap((a, i) => {
     if (typeof a?.text !== 'string' || !a.text) return []
-    return [{ id: i + 1, text: a.text.slice(0, MAX_ASK), at: Number(a.at) || 0, state: a.state === 'done' ? ('done' as const) : ('waiting' as const), ...(typeof a.answer === 'string' && { answer: a.answer }), ...(typeof a.made?.said === 'string' && { made: { said: a.made.said, fit: Array.isArray(a.made.fit) ? a.made.fit.filter((f) => typeof f === 'string') : [] } }), ...(typeof a.scene === 'string' && { scene: a.scene }), ...(Number.isFinite(a.sceneTime) && { sceneTime: a.sceneTime }) }]
+    return [{ id: i + 1, text: a.text.slice(0, MAX_ASK), at: Number(a.at) || 0, state: a.state === 'done' ? ('done' as const) : ('waiting' as const), ...(typeof a.answer === 'string' && { answer: a.answer }), ...(typeof a.made?.said === 'string' && { made: { said: a.made.said, fit: Array.isArray(a.made.fit) ? a.made.fit.filter((f) => typeof f === 'string') : [] } }), ...(typeof a.scene === 'string' && { scene: a.scene }), ...(Number.isFinite(a.sceneTime) && { sceneTime: a.sceneTime }), ...(typeof a.picked === 'string' && { picked: a.picked }) }]
   })
   let writing: Promise<unknown> = Promise.resolve()
   const save = () => {
@@ -92,7 +92,7 @@ export async function openAsks(project: string, changed: (all: Ask[]) => void) {
   return {
     all: () => all,
     next: () => all.find((a) => a.state === 'waiting'),
-    add(ask: Pick<Ask, 'text' | 'scene' | 'sceneTime'>) {
+    add(ask: Pick<Ask, 'text' | 'scene' | 'sceneTime' | 'picked'>) {
       const id = Math.max(0, ...all.map((a) => a.id)) + 1
       // The oldest that are done go first: one that waits is never lost.
       const over = all.filter((a) => a.state === 'done').slice(0, Math.max(0, all.length + 1 - KEPT))

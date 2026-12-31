@@ -297,10 +297,10 @@ async function freeOf(project: string) {
 const instructions = async (skill: string | undefined, file: string, more: string) => `${skill ? await readFile(join(skill, file), 'utf8') : ''}\n${more}`
 
 /** All of a change on standard input, so the AI can begin with the page itself. What the user wrote is JSON at the end: data, on no command line. */
-async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime'>) {
+async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime' | 'picked'>) {
   await rm(filmPath(o.project, 'hand.json'), { force: true })
   const film = await o.list()
-  const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }) }
+  const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }), ...(ask.picked && { picked: ask.picked }) }
   return instructions(o.skill, 'change.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
 }
 

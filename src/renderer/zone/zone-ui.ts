@@ -5,19 +5,19 @@ import { menusChanged, provide } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { covered, freeArea, freeOutline, isNineSixteen, nameOf, PLATFORMS, readPlatforms, type PlatformId } from './zone'
+import { covered, freeArea, freeOutline, isNineSixteen, PLATFORMS, readPlatforms, type PlatformId } from './zone'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 /**
- * Where the video will be posted (#88, ADR 0012): the picker beside the Stage and in the Scene menu, and the safe zone,
+ * Where the video will be posted (#88, ADR 0012): the picker in the film's own controls and in the Scene menu, and the safe zone,
  * a layer over the picture that shades what those apps cover and marks each type Part that reaches into it. Only the user's own
  * toggle shows it, and that is kept in the Settings. It is page
  * furniture: a Scene's canvas, so its thumbnail, a Note's picture and the Export, never has it. Styles: zone.css.
  * platforms: project.json's, as the page has it. pick: a new choice, to show and to write. film: every Part.
  */
-export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pick(ids: PlatformId[]): void; film(): readonly FilmPart[] }) {
-  const [layer, button, now, pop, list, power] = ['zone', 'post-to', 'post-to-now', 'zone-pop', 'zone-platforms', 'safe-zone'].map($)
+export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pick(ids: PlatformId[]): void; film(): readonly FilmPart[]; /** Brings the film's own controls forward, which have the picker. */ show(): void }) {
+  const [layer, box, list, power] = ['zone', 'zone-pop', 'zone-platforms', 'safe-zone'].map($)
   const { w, h } = o.size
   const fits = isNineSixteen(o.size)
   let on = false // the user's choice; with no platform there is nothing to show either way
@@ -70,8 +70,9 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
   /** With no app picked, or a film of another shape, the picker says what is missing. */
   const flip = () => {
     if (some()) return void turn(!on)
+    o.show()
     asked = fits
-    show()
+    ;(box.querySelector('input') ?? box).focus()
   }
   const showing = tick('Show safe zone (S)', flip)
   showing.label.className = 'show'
@@ -81,26 +82,9 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     $('zone-why').textContent = `This film is ${shape}. Safe zones are for 9:16 films, which these apps show full screen under their buttons and captions.`
   }
 
-  const close = (back = false) => {
-    asked = false
-    pop.hidden = true
-    button.setAttribute('aria-expanded', 'false')
-    if (back) button.focus()
-  }
-  const show = () => {
-    pop.hidden = false
-    button.setAttribute('aria-expanded', 'true')
-    ;(pop.querySelector('input') ?? pop).focus()
-  }
-  button.addEventListener('click', () => (pop.hidden ? show() : close()))
   power.addEventListener('click', flip)
-  pop.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') close(true)
-    else if (e.key !== ' ') return // Space ticks the box in focus, it does not play
-    e.stopPropagation()
-  })
-  document.addEventListener('pointerdown', (e) => !pop.contains(e.target as Node) && !button.contains(e.target as Node) && close(), true)
-  pop.addEventListener('focusout', (e) => e.relatedTarget instanceof Node && !pop.contains(e.relatedTarget) && e.relatedTarget !== button && close()) // Tab
+  box.addEventListener('focusout', (e) => box.contains(e.relatedTarget as Node | null) || (asked = false))
+  box.addEventListener('keydown', (e) => e.key === ' ' && e.stopPropagation()) // it ticks the box in focus, it does not play
 
   let marked = '' // the marks now, so a Frame that changes none of them touches nothing
   let frame = 0
@@ -129,15 +113,12 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     if (asked && some()) return void turn(true) // draws
     const ids = o.platforms()
     const any = some()
-    const names = ids.map(nameOf)
     layer.hidden = !any || !on
     const outline = any ? `M${freeOutline(ids, o.size).join('L')}Z` : ''
     shade.setAttribute('d', outline && `M0 0H${w}V${h}H0Z${outline}`) // the whole picture less the free area (evenodd)
     edge.setAttribute('d', outline)
     const top = any ? freeArea(ids, o.size)[0] : undefined
     if (top) Object.assign(says.style, { left: `${(top.x / w) * 100}%`, bottom: `${(1 - top.y / h) * 100}%` })
-    now.textContent = !names.length ? 'Post to' : names.length > 1 ? `${names.length} apps` : names[0]
-    button.setAttribute('aria-label', `Where it will be posted${names.length ? `: ${names.join(', ')}` : ''}`)
     power.setAttribute('aria-checked', String(!layer.hidden))
     for (const t of ticks) t.box.checked = ids.includes(t.id)
     showing.box.checked = any && on
@@ -145,7 +126,7 @@ export function wireZone(o: { size: Size; platforms(): readonly PlatformId[]; pi
     mark()
     menusChanged()
   }
-  for (const b of [button, power]) (b as HTMLButtonElement).disabled = false
+  ;(power as HTMLButtonElement).disabled = false
   provide({
     'post-to': { run: (id) => toggle(id as PlatformId), items: () => (fits ? PLATFORMS.map((p) => ({ arg: p.id, label: p.name, checked: o.platforms().includes(p.id) })) : []) },
     'safe-zone': { run: flip, enabled: some, checked: () => some() && on, refused: flip }, // the picker says why there is none

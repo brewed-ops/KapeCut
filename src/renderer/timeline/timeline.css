@@ -18,7 +18,8 @@
 #redo svg { transform: scaleX(-1); }
 @container timeline (width < 1000px) {
   #spec { display: none; } /* the clock's title says it, wireTransport */
-  #play-state { width: 7px; overflow: hidden; } /* the dot alone, and the button beside it says so */
+  #play-state { font-size: 0; line-height: var(--lead-label); }
+  #play-state::before { margin-right: 0; } /* the dot alone, and the button beside it says so */
 }
 @container timeline (width < 800px) {
   .timeline > .titlebar { gap: 6px; }

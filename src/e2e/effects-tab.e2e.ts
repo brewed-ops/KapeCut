@@ -19,7 +19,7 @@ function project() {
 }
 const read = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
 const tile = (page: Page, id: string) => page.locator(`#fx-wall [data-id="${id}"]`).first()
-const turnTo = (page: Page, name: string) => page.locator('#fx-pages').getByRole('button', { name, exact: true }).click()
+const turnTo = (page: Page, name: string) => page.locator('#rail').getByRole('tab', { name, exact: true }).click()
 /** Sets a slider as a drag of it does: looks on the way, one write as it lets go. */
 const slide = (page: Page, name: string, value: number) =>
   page.locator('.fx-slider', { hasText: name }).locator('input').evaluate((el, value) => {
@@ -60,7 +60,7 @@ test('a press, a drag and the sliders put on joins, effects and colour, each one
     await expect.poll(() => read(dir).scenes[2]).toEqual({ file: 'c.html', join: { kind: 'circle', length: 0.5 } })
     await slide(page, 'Length', 21)
     await expect.poll(() => read(dir).scenes[2].join.length).toBeCloseTo(0.7)
-    await page.locator('#fx-foot').getByRole('button', { name: 'On all cuts' }).click()
+    await page.locator('#controls').getByRole('button', { name: 'On all cuts' }).click()
     await expect.poll(() => read(dir).scenes[1].join).toEqual(read(dir).scenes[2].join)
     await page.locator('#fx-search').blur()
     await page.keyboard.press('ControlOrMeta+z')

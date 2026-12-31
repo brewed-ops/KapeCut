@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import { CURSORS } from '../renderer/crew/motion'
 import { answerSave, launch } from './launch'
-import { item, open, pick } from './menu'
+import { crewTab, item, open, pick } from './menu'
 import { wav } from './wav'
 
 // Replay build (#78) in the built app. What is on screen when is replay.test.ts; here: what starts it, what ends it, that
@@ -89,9 +89,9 @@ const view = (page: Page) =>
       stage: getComputedStyle(el('#replay-stage')).display,
     }
   })
-/** A view with nothing at its default: another time, zoomed in, scrolled, Lanes hidden, Notes in front, words selected. */
+/** A view with nothing at its default: another time, zoomed in, scrolled, Lanes hidden, Code in front, words selected. */
 async function arrange(page: Page) {
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await crewTab(page, 'Code')
   await page.getByRole('button', { name: 'Parts', exact: true }).click() // hides the Part Lanes
   for (let i = 0; i < 2; i++) await page.locator('#zoom-in').click()
   await page.locator('#scrub').evaluate((el) => ((el as HTMLInputElement).value = '2.5', el.dispatchEvent(new Event('input'))))

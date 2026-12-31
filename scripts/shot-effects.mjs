@@ -46,11 +46,13 @@ async function film(w, h, run) {
 }
 await film(1920, 1080, async (page, shoot) => {
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.text()))
-  const pageOf = (name) => page.locator('#fx-pages').getByRole('button', { name }).click()
+  const pageOf = (name) => page.locator('#rail').getByRole('tab', { name }).click()
   await page.keyboard.press('e')
   await shoot('transitions')
   await pageOf('Effects')
-  await page.locator('#fx-foot').getByRole('button', { name: 'Slow zoom in', exact: true }).or(page.locator('#fx-foot .fx-name').first()).first().click()
+  await page.locator('#strips > div').first().click({ position: { x: 30, y: 10 } })
+  await page.locator('#controls-pages [data-page="effects"]').click()
+  await page.locator('#controls .fx-name').first().click()
   await shoot('effects')
   await page.locator('#stretch-lane button').first().click()
   await shoot('over')

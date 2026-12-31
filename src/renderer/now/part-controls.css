@@ -1,7 +1,4 @@
-/* The controls of the picked Part in the Motion panel (#103): part-controls.ts. They take the room of the big curve; the four small
-   ones stand for it. What does not fit scrolls. */
-#motion.picked > :is(#motion-curve, #motion-none) { display: none; }
-#motion.picked > #motion-about { min-height: 24px; } /* so all rows of words show at 1440 x 900 */
+/* The controls of the picked Part (#103), in the panel at the right: part-controls.ts. What does not fit scrolls. */
 #part-controls:empty { display: none; }
 #part-controls { flex: 1 1 0; min-height: 0; overflow: auto; container-type: inline-size; display: flex; flex-direction: column; gap: 3px; padding: 1px 9px 2px; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
 #motion-pick { flex: none; margin: 0 9px 8px; color: var(--dim); font-size: 12px; line-height: var(--lead-dense); }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { boxesOf } from './box'
 import { launch } from './launch'
-import { pick } from './menu'
+import { crewTab, pick } from './menu'
 import { pngPixel } from './scene-pixel'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -137,7 +137,7 @@ test('done Notes: Claude marks one live, the user marks and undoes, a filter hid
   await expect(page.locator('#note-lane .marker')).toHaveText(['1']) // the Timeline hides it too
   await page.getByRole('button', { name: 'Set Note 1 done' }).click() // now every Note is done and hidden
   await expect(items).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await expect(page.locator('#notes-empty')).toContainText('Every Note is done')
   await page.locator('#hide-done').click()
@@ -188,7 +188,7 @@ test('point and box Notes: notes.json, PNGs, pins on their Frame, list jump, edi
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
   await page.evaluate(() => {
     ;(window as any).loads = 0
@@ -507,7 +507,7 @@ test('pencil stroke and span Notes: notes.json shapes, stroke on Frame and PNG, 
   const dir = twoScenes()
   const userData = profile()
   let { app, page } = await open(dir, userData)
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first without Notes
+  await crewTab(page, 'Notes') // beside the Crew log, which shows first without Notes
   await expect(page.locator('#notes-empty')).toBeVisible()
 
   // Pencil stroke on Frame 5 (a.html), started with P.

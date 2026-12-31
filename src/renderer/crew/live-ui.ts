@@ -79,11 +79,12 @@ const inList = (list: string, file: string) => {
   const tile = $(list).querySelector(`:scope > [data-file="${CSS.escape(file)}"]`)
   return tile ? middle(tile.getBoundingClientRect(), $(list)) : undefined
 }
-/** The tab of a panel, where what is on it now is not to be seen. */
+/** The tab of a panel, where what is on it now is not to be seen; with no tab in sight, the button that opens Your Crew. */
 const tabOf = (panel: string, behind = $(panel).classList.contains('behind')) => {
   if (!behind) return
   const tab = [...document.querySelectorAll(`[role="tab"][aria-controls="${panel}"]`)].find((t) => t.checkVisibility({ visibilityProperty: true }))
-  return tab && middle(tab.getBoundingClientRect(), tab)
+  const at = tab ?? $('your-crew')
+  return middle(at.getBoundingClientRect(), at)
 }
 /** A file's tile: in the Library, or among the Scenes. */
 const tile = (file: string) => {

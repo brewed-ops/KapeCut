@@ -71,9 +71,9 @@ test('Files sits above the Scenes with the Project folder path; Note and Pencil 
     })
     expect(cut).toEqual({ over: true, ellipsis: 'ellipsis', clipped: 'hidden' })
 
-    // The buttons whole inside the title bar, the Scene name whole beside them, no page scroll.
+    // The buttons whole inside the ask box, the Scene name whole beside them, no page scroll.
     const fits = async () => {
-      const [tools, bar] = await Promise.all([page.locator('#note-tools').boundingBox(), page.locator('#view .titlebar').boundingBox()])
+      const [tools, bar] = await Promise.all([page.locator('#mark-tools').boundingBox(), page.locator('#ask-box').boundingBox()])
       expect(tools!.x + tools!.width).toBeLessThanOrEqual(bar!.x + bar!.width)
       expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)

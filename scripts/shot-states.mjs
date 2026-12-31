@@ -250,7 +250,7 @@ try {
   await state('volume')
   await page.keyboard.press('Escape')
   await page.locator('#joins > [data-at="2"] > .bar').click()
-  await page.locator('#join-pop').waitFor()
+  await page.locator('#controls-title', { hasText: 'Transition' }).waitFor()
   await state('joins')
   await page.keyboard.press('Escape')
   await page.locator('#part-lanes button', { hasText: 'Fresh bread' }).first().click()
@@ -419,7 +419,8 @@ try {
     noteJson(2, 'Warmer background, less blue in the shadows', 'a.html', 0.5, 0.5, false, { x: 300, y: 1400 }),
     noteJson(3, 'Hold the last line longer', 'c.html', 1.5, 5.5, false, { x: 540, y: 1200 }),
   ] }))
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click() // beside the Crew log, which shows first
+  await page.locator('#your-crew').click()
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
   await page.locator('#note-list .pin.done').waitFor({ timeout: 15_000 })
   await page.locator('#note-list .jump').first().click()
   await page.waitForTimeout(300)

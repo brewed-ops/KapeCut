@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launch } from './launch'
-import { startWithoutStyle } from './menu'
+import { crewTab, startWithoutStyle } from './menu'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -8,8 +8,8 @@ import { HANDSHAKE } from '../renderer/agent/status'
 import { wav } from './wav'
 import { dragAudio } from './drag-audio'
 
-// The two windows (docs/design/editor-layout.md). Wide (#68): Library and Scenes left, the Stage in the middle, the Timeline
-// under both, Code over Notes right. Tall (#70): the Stage right at full height. Small windows: small-window.e2e.ts.
+// The two windows (docs/design/editor-by-hand.md). Wide (#68): what can be added left, the Stage in the middle, what is picked
+// right, the Timeline under all. Tall (#70): the Stage right at full height. Small windows: small-window.e2e.ts.
 
 // A one-Scene Project at Design size w x h. No Agent handshake unless a test writes one (Connect shows its amber main face).
 function project(w: number, h: number) {
@@ -29,32 +29,9 @@ const box = async (page: Page, selector: string) => {
   throw new Error(`${selector} is not on screen`)
 }
 
-async function expectWideGrid(page: Page, width: number, height: number) {
-  const [header, side, view, well, stage, timeline, code, notes] = await Promise.all(['header', '.side', '#view', '#stage-well', '#stage', '#timeline', '#code', '.notes'].map((s) => box(page, s)))
-  near(header.height, 40)
-  // Panels 8 px from the window's edge and 5 px apart.
-  near(side.x, 8)
-  near(side.y, 40)
-  near(side.width, 154)
-  near(view.x, side.x + side.width + 5)
-  near(view.y, side.y)
-  near(view.height, side.height)
-  near(notes.x, view.x + view.width + 5)
-  near(notes.x + notes.width, width - 8)
-  if (width >= 1440) near(notes.width, 312)
-  // The Timeline runs under the Library and the Stage.
-  near(timeline.x, side.x)
-  near(timeline.x + timeline.width, view.x + view.width)
-  near(timeline.y, view.y + view.height + 5)
-  near(timeline.height, 252)
-  near(timeline.y + timeline.height, height - 8)
-  // Code takes the height of the Stage, Notes the bottom row.
-  near(code.x, notes.x)
-  near(code.y, side.y)
-  near(code.width, notes.width)
-  near(code.height, view.height)
-  near(notes.y, timeline.y)
-  near(notes.y + notes.height, height - 8)
+/** clamp(least, share of the window's width, most), as the tokens have it. */
+const share = (width: number, least: number, part: number, most: number) => Math.min(most, Math.max(least, width * part))
+async function expectFit(page: Page, well: { x: number; y: number; width: number; height: number }, stage: typeof well) {
   // The picture is centred in the Stage and as big as it allows, on one axis.
   near(stage.x + stage.width / 2, well.x + well.width / 2)
   near(stage.y + stage.height / 2, well.y + well.height / 2)
@@ -62,31 +39,50 @@ async function expectWideGrid(page: Page, width: number, height: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
 }
 
-// The tall window (#70): the Stage at full height on the right, Notes and Code between it and the Library, the Timeline
-// under those three.
-async function expectTallGrid(page: Page, width: number, height: number) {
-  const [side, view, well, stage, timeline, code, notes] = await Promise.all(['.side', '#view', '#stage-well', '#stage', '#timeline', '#code', '.notes'].map((s) => box(page, s)))
+async function expectWideGrid(page: Page, width: number, height: number) {
+  const [header, side, view, well, stage, timeline, controls] = await Promise.all(['header', '.side', '#view', '#stage-well', '#stage', '#timeline', '#controls'].map((s) => box(page, s)))
+  near(header.height, 40)
+  // Panels 8 px from the window's edge and 5 px apart: what can be added, the picture, what is picked.
   near(side.x, 8)
   near(side.y, 40)
-  near(side.width, 154)
+  near(side.width, share(width, 252, 0.236, 400))
+  near(view.x, side.x + side.width + 5)
+  near(view.y, side.y)
+  near(view.height, side.height)
+  near(controls.x, view.x + view.width + 5)
+  near(controls.x + controls.width, width - 8)
+  near(controls.width, share(width, 240, 0.206, 312))
+  near(controls.height, view.height)
+  // The Timeline runs under all three.
+  near(timeline.x, 8)
+  near(timeline.x + timeline.width, width - 8)
+  near(timeline.y, view.y + view.height + 5)
+  near(timeline.height, 252)
+  near(timeline.y + timeline.height, height - 8)
+  await expectFit(page, well, stage)
+}
+
+// The tall window (#70): the Stage at full height on the right, what is picked between it and what can be added, the Timeline
+// under those two.
+async function expectTallGrid(page: Page, width: number, height: number) {
+  const [side, view, well, stage, timeline, controls] = await Promise.all(['.side', '#view', '#stage-well', '#stage', '#timeline', '#controls'].map((s) => box(page, s)))
+  near(side.x, 8)
+  near(side.y, 40)
   near(view.x + view.width, width - 8)
   near(view.y, 40)
   near(view.y + view.height, height - 8)
   expect(view.width).toBeLessThanOrEqual(width * 0.36 + 1)
-  near(notes.x, side.x + side.width + 5)
-  near(code.x, notes.x + notes.width + 5)
-  near(code.x + code.width, view.x - 5)
-  near(code.width / notes.width, 1.25 / 0.9, 0.02)
-  for (const panel of [code, notes]) (near(panel.y, 40), near(panel.height, side.height))
+  near(controls.x, side.x + side.width + 5)
+  near(controls.x + controls.width, view.x - 5)
+  near(controls.width, share(width, 240, 0.206, 312))
+  near(controls.y, 40)
+  near(controls.height, side.height)
   near(timeline.x, 8)
   near(timeline.x + timeline.width, view.x - 5)
   near(timeline.y, side.y + side.height + 5)
   near(timeline.height, 252)
   near(timeline.y + timeline.height, height - 8)
-  near(stage.x + stage.width / 2, well.x + well.width / 2)
-  near(stage.y + stage.height / 2, well.y + well.height / 2)
-  near(Math.max(stage.width / well.width, stage.height / well.height), 1, 0.01)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await expectFit(page, well, stage)
 }
 
 for (const [label, w, h, expectGrid] of [['9:16', 108, 192, expectTallGrid], ['16:9', 192, 108, expectWideGrid], ['1:1', 108, 108, expectWideGrid]] as const) {
@@ -136,8 +132,7 @@ for (const [shape, w, h, connected] of [['9:16', 108, 192, false], ['9:16', 108,
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1, 1))
       await expect.poll(() => page.evaluate(() => innerWidth <= 1000 && innerHeight <= 600)).toBe(true)
       await expect(page.locator('#agent-status')).toBeVisible() // the Agent check has reported
-      await expect(page.locator('#connect')).toBeVisible({ visible: !connected })
-      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#connect-bar', '#code .titlebar', '#crew-log .titlebar', '.notes .titlebar', '#notes-foot', '#timeline .titlebar']).filter((b) => !connected || b !== '#connect-bar')
+      const bars = (['header', '#files .titlebar', '.scenes .titlebar', '#view .titlebar', '#ask-bar', '#controls', '#timeline .titlebar'])
       await expect(async () => {
         const bad = await page.evaluate((bars) => {
           const found: string[] = []
@@ -155,7 +150,7 @@ for (const [shape, w, h, connected] of [['9:16', 108, 192, false], ['9:16', 108,
               if (r.left < 0 || r.right > innerWidth) found.push(`${name} leaves the window: ${r.left}..${r.right} of ${innerWidth}`)
               if (r.left < outer.left - 0.5 || r.right > outer.right + 0.5) found.push(`${name} leaves its bar: ${r.left}..${r.right} of ${outer.left}..${outer.right}`)
               // A label squeezed onto a second line grows its bar instead of overflowing it.
-              for (const text of el.childNodes) {
+              for (const text of el.matches('p') ? [] : el.childNodes) { // a paragraph is there to wrap
                 if (text.nodeType !== Node.TEXT_NODE || !text.textContent?.trim()) continue
                 const range = document.createRange()
                 range.selectNodeContents(text)
@@ -262,18 +257,17 @@ test('1080p, 12 Audio lanes: the Timeline stops at its cap and scrolls its lanes
   }
 })
 
-test('1280 wide, 9:16: Connect shows its full label on the Stage, clear of the picture; lists scroll in the app look', async () => {
+test('1280 wide, 9:16: the ask box is under the picture, clear of it; lists scroll in the app look', async () => {
   const dir = project(108, 192)
   const { app, page } = await launch({ project: dir })
   try {
     // The window never shrinks below the smallest size the layout is tested at (1000x600), where the transport would clip.
     expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getMinimumSize())).toEqual([1000, 600])
     await page.setViewportSize({ width: 1280, height: 800 })
-    await expect(page.locator('#connect')).toHaveText('Connect my AI program')
     await expect(async () => {
-      const [connect, picture, view] = await Promise.all([box(page, '#connect'), box(page, '#stage'), box(page, '#view')])
-      expect(connect.y).toBeGreaterThanOrEqual(picture.y + picture.height)
-      expect(connect.y + connect.height).toBeLessThanOrEqual(view.y + view.height)
+      const [ask, picture, view] = await Promise.all([box(page, '#ask-box'), box(page, '#stage'), box(page, '#view')])
+      expect(ask.y).toBeGreaterThanOrEqual(picture.y + picture.height)
+      expect(ask.y + ask.height).toBeLessThanOrEqual(view.y + view.height)
     }).toPass({ timeout: 5000 }) // fit() runs on the resize
 
     // Thin scrollbars in the frame colour, not the white platform default.
@@ -305,7 +299,7 @@ test('no Project open: the window is the first step alone, and Open folder opens
     }, dir)
     await page.getByRole('button', { name: 'Open folder' }).click()
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
-    await page.getByRole('tab', { name: 'Notes' }).click() // beside the Crew log
+    await crewTab(page, 'Notes')
     for (const panel of ['.side', '.notes', '#timeline']) await expect(page.locator(panel), panel).toBeVisible()
   } finally {
     await app.close()
@@ -339,9 +333,9 @@ test('the window buttons of either system are clear of the menus, at the smalles
 
 test('the Timeline names each Lane beside its row, zoomed and scrolled too, and its bar says whether it plays', async () => {
   const dir = project(192, 108)
-  const files = Array.from({ length: 6 }, (_, i) => `${'abcdef'[i]}.wav`)
+  const files = Array.from({ length: 9 }, (_, i) => `${'abcdefghi'[i]}.wav`)
   for (const f of files) writeFileSync(join(dir, f), wav(1))
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 192, h: 108 }, fps: 30, scenes: ['a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ name: 'Layout', size: { w: 192, h: 108 }, fps: 30, scenes: ['a.html', 'a.html', 'a.html'], audio: files.map((file) => ({ file, start: 0, volume: 1 })) }))
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize({ width: 1440, height: 900 })

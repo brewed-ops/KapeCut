@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launch } from './launch'
+import { crewTab } from './menu'
 
 // What follows the current Part (#73): the moves Lane, the Light swatches, Motion, the Parts list, the Stage's title row. 30 fps.
 const A = `
@@ -102,8 +103,9 @@ test('the swatches are the colours of the light Parts, the current one outlined'
     await expect(current(page)).toHaveAttribute('title', 'amber, #f0a726')
     await seek(page, 3.5) // a Scene with no Parts
     await expect(current(page)).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Colour', exact: true }).click()
     const [light, side] = await page.locator('#light, .side').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect)).then(([a, b]) => (a.height > b.height ? [b, a] : [a, b]))
-    expect(Math.abs(light.bottom - side.bottom)).toBeLessThan(3) // at the foot of the Library column
+    expect(Math.abs(light.bottom - side.bottom)).toBeLessThan(3) // at the foot of the Colour tab
     save('a.html', 2, '')
     save('b.html', 1, '')
     await expect(page.locator('#light')).toBeHidden()
@@ -112,6 +114,7 @@ test('the swatches are the colours of the light Parts, the current one outlined'
 
 test('Motion shows the easing of the current Part with a dot on its curve, and says so when it gives none', async () => {
   await withFilm(192, 108, FILM, async (page, save) => {
+    await crewTab(page, 'Motion')
     const [name, ease, curve, none] = ['#motion-part', '#motion-ease', '#motion-curve', '#motion-none'].map((s) => page.locator(s))
     // How far along the curve's box the dot is, and whether the drawn line runs under it.
     const dot = () =>
@@ -150,15 +153,17 @@ test('Motion shows the easing of the current Part with a dot on its curve, and s
     await expect(none).toHaveText('No Part is on now.')
     await expect(name).toBeHidden()
 
-    expect(await page.locator('#motion :is(input, button:not(#motion-editable), [role="slider"])').count()).toBe(0) // no sliders yet, only the offer to make a Part editable (#104)
+    expect(await page.locator('#motion :is(input, button:not([role="tab"]), [role="slider"])').count()).toBe(0) // it shows how a Part moves; the controls are in their own panel
     save('a.html', 2, '')
     save('b.html', 1, '')
-    await expect(page.locator('#motion')).toBeHidden() // a film without Parts has the window it had
+    await expect(page.locator('#motion-none')).toHaveText('No Part is on now.')
+    await expect(name).toBeHidden()
   })
 })
 
-test('the tall window lists the Parts of the current Scene, with the swatches under Motion', async () => {
+test('the tall window lists the Parts of the current Scene, with the swatches in the Colour tab', async () => {
   await withFilm(108, 192, FILM, async (page) => {
+    await crewTab(page, 'Parts')
     const rows = page.locator('#part-list > li')
     await expect(rows).toHaveText(['amber0.00', 'push in0.00', 'headline0.50', 'keycap1.20'])
     await seek(page, 0.6)
@@ -170,13 +175,15 @@ test('the tall window lists the Parts of the current Scene, with the swatches un
     await expect(rows).toHaveCount(0)
     await expect(page.locator('#parts-none')).toBeVisible()
     await seek(page, 0)
-    const [light, curve] = await Promise.all(['#light', '#motion-curve'].map((s) => page.locator(s).boundingBox()))
-    expect(light!.y).toBeGreaterThan(curve!.y + curve!.height)
-    expect(Math.abs(light!.x + light!.width / 2 - (curve!.x + curve!.width / 2))).toBeLessThan(3)
+    await expect(page.locator('#light')).toBeHidden()
+    await page.getByRole('tab', { name: 'Colour', exact: true }).click()
+    await expect(swatches(page)).toHaveCount(2)
+    await expect(swatches(page).first()).toBeInViewport({ ratio: 1 })
   })
   await withFilm(192, 108, FILM, async (page) => {
+    await crewTab(page, 'Motion')
     await expect(page.locator('#motion')).toBeVisible()
-    await expect(page.locator('#parts')).toBeHidden()
+    await expect(page.getByRole('tab', { name: 'Parts', exact: true })).toHaveCount(0)
   })
 })
 

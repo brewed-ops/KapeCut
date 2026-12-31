@@ -240,19 +240,11 @@
           <span class="eyebrow" id="scene-name"></span>
           <span id="on-screen"></span>
           <span class="tools" id="note-tools" hidden>
-            <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
-              <svg data-icon="location"></svg><span class="label">Note</span>
-            </button>
-            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
-              <svg data-icon="pen"></svg><span class="label">Pencil</span>
-            </button>
-            <button id="post-to" aria-haspopup="dialog" aria-expanded="false" aria-label="Where it will be posted" title="Where it will be posted" disabled><span id="post-to-now">Post to</span><span class="short">Post to</span></button>
-            <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span><span class="safe">Safe </span>zone</span></button>
+            <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span>Safe zone</span></button>
           </span>
           <span class="eyebrow" id="scene-count"></span>
         </div>
         <div id="stage-well" tabindex="-1" role="group" aria-label="Your film"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
-        <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
           <div id="run-words"><div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-did"></p></div><p id="run-faults"></p></div>
@@ -263,22 +255,33 @@
         <!-- A change in the user's own words (#118): agent/ask-ui.ts -->
         <form id="ask-bar" hidden>
           <div class="pop" id="ask-log" role="dialog" aria-label="What you asked for" tabindex="-1" hidden><ol id="ask-list"></ol></div>
-          <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
-          <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Ask for a change"></textarea>
-          <button class="primary" id="ask-send" disabled>Ask</button>
+          <div id="ask-box">
+            <div id="ask-line">
+              <button type="button" id="ask-about" title="Ask about the whole film instead"><span></span><svg data-icon="dismiss"></svg></button>
+              <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Say what to change"></textarea>
+            </div>
+            <div id="ask-row">
+              <div id="ask-ideas" role="group" aria-label="Ideas"></div>
+              <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
+              <span class="tools" id="mark-tools">
+                <button type="button" id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
+                  <svg data-icon="location"></svg><span class="label">Note</span>
+                </button>
+                <button type="button" id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
+                  <svg data-icon="pen"></svg><span class="label">Pencil</span>
+                </button>
+              </span>
+              <button id="ask-send" aria-label="Ask" title="Ask (Enter)" disabled><svg data-icon="arrow-up"></svg></button>
+            </div>
+          </div>
           <p id="ask-says" role="status"></p>
         </form>
+        <!-- Before the first Scene, until the Agent is connected (agent/status-ui.ts); from then on the list of AIs in the ask box and the Crew menu copy the prompt. -->
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies what your own AI program needs to work on this Project"><svg data-icon="plug-disconnected"></svg>Connect my AI program</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
         </div>
       </section>
-      <!-- Where it will be posted (#88): zone/zone-ui.ts, zone/zone.css -->
-      <div class="pop" id="zone-pop" role="dialog" aria-labelledby="zone-title" tabindex="-1" hidden>
-        <span class="eyebrow" id="zone-title">Where will you post it?</span>
-        <div id="zone-platforms"></div>
-        <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
-      </div>
       <!-- The words of a Part, typed beside it on the Stage (#103): stage/stage-edit.ts, stage/stage-edit.css -->
       <form class="pop" id="words-pop" aria-labelledby="words-title" hidden>
         <span class="eyebrow" id="words-title">Words</span>
@@ -298,6 +301,24 @@
         <p id="parts-none" hidden>This Scene lists no Parts.</p>
         <ol id="part-list" aria-label="Parts of this Scene"></ol>
       </section>
+      <!-- The controls of what is picked, and of the film while nothing is: controls/controls-ui.ts, controls/controls.css. The way to what the Crew has is Your Crew -->
+      <section class="window" id="controls" aria-label="Controls" data-tab="Controls">
+        <div class="titlebar"><span class="title" id="controls-title">Film</span></div>
+        <p id="controls-about"><b id="controls-name"></b><span id="controls-meta"></span></p>
+        <div id="controls-pages" role="tablist" aria-label="Controls of the clip" hidden></div>
+        <div id="controls-body" hidden></div>
+        <div id="controls-film">
+          <div class="film-row"><span class="eyebrow">Captions</span><span id="film-captions-now"></span><button type="button" class="fx-button" id="film-captions">Change</button></div>
+          <!-- Where it will be posted (#88): zone/zone-ui.ts, zone/zone.css -->
+          <div id="zone-pop" role="group" aria-labelledby="zone-title" tabindex="-1">
+            <span class="eyebrow" id="zone-title">Where will you post it?</span>
+            <div id="zone-platforms"></div>
+            <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
+          </div>
+          <div id="film-editable" hidden><p>Some Parts of this film cannot be edited by hand yet. Your AI can change that.</p><button type="button" class="fx-button" title="Your AI makes the Parts of this film editable and keeps the picture"></button></div>
+          <p>Pick a clip, words, a sound or a transition to change it here.</p>
+        </div>
+      </section>
       <!-- The Code panel (#71): code/code-ui.ts, code/code.css. -->
       <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
@@ -309,13 +330,11 @@
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
         <p id="motion-none"></p>
         <div id="motion-about"><span id="motion-time"></span></div>
-        <!-- With a Part picked its controls come here (#103): now/part-controls.ts, now/part-controls.css -->
         <p id="motion-pick" hidden>Click it on the Stage or its clip on the Timeline to change it.</p>
         <!-- A Part from before kcParts (#104) -->
-        <div id="motion-locked" hidden><span>This Part cannot be edited by hand yet. Your AI can change that.</span><button id="motion-editable" title="Your AI makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
       </section>
       <!-- The Crew log (#76): crew/live-ui.ts -->
-      <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
+      <section class="window" id="crew-log" aria-label="Crew log" data-tab="Log" data-place="log">
         <div class="titlebar"><span class="title">Crew log</span></div>
         <p id="crew-empty">What your AI does shows here, step by step.</p>
         <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
@@ -423,14 +442,6 @@
       <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
-    <!-- What a join is (#107), over it: timeline/join-ui.ts -->
-    <div class="pop" id="join-pop" popover role="dialog" aria-labelledby="join-pop-title">
-      <span class="eyebrow" id="join-pop-title"></span>
-      <select id="join-kind" aria-label="Kind of join"></select>
-      <label hidden>From<select id="join-side"></select></label>
-      <label hidden>Colour<input type="color" id="join-colour" /></label>
-      <div class="row"><button type="button" id="join-remove">Remove</button></div>
-    </div>
     <!-- How fast a Scene plays (#98), over the Scene: timeline/pace.ts, timeline/pace.css -->
     <form class="pop" id="speed-pop" popover novalidate aria-labelledby="speed-title">
       <span class="eyebrow" id="speed-title"></span>

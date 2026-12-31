@@ -125,6 +125,7 @@ test('the model warning sits on the empty editor and beside Connect my AI progra
     await expect(page.locator('#connect')).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#connect + #connect-warning')).toBeVisible()
     await expect(page.locator('#connect-warning')).toHaveText(warning)
+    await expect(page.locator('#connect')).toHaveCSS('height', '32px') // --control-h-export
     await app.close()
   } finally {
     cleanUp(root)

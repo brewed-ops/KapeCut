@@ -32,6 +32,7 @@
 @import '../effects/effects.css';
 @import '../video-tools/video-tools.css';
 @import '../panels/panels.css';
+@import '../controls/controls.css';
 @import '../zone/zone.css';
 @import '../replay/replay.css';
 @import '../connect/connect.css';
@@ -226,7 +227,7 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 header #export-status.failed { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence, to be read */
 header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/var(--lead-label) var(--sans); } /* a long name is cut, the button after it never is */
 #project:has(+ .done) { min-width: 48px; flex-shrink: 20; } /* the file is mostly named after it */
-@media (max-width: 1180px) { .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
+@media (max-width: 1180px) { header:has(> .done) { gap: 6px; } .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
 #export-show { align-self: center; height: var(--control-h); padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 12px/var(--lead-label) var(--sans); cursor: pointer; }
 #export-show:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 #export-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -238,6 +239,8 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #view > .window { min-height: 0; }
 #stage-well { flex: 1; min-height: 0; margin: 0 5px 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
 #connect-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 4px 9px 9px; }
+
+#view:not(:has(.set-up)) #connect-bar { display: none; } /* the list of AIs in the ask box has it */
 
 /* The panel: section nav on the left, a header naming the section, cards of rows
    with the label and a line about it on the left and the control on the right. */
@@ -519,7 +522,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }
 .pop .row { display: flex; justify-content: space-between; align-items: center; }
-.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable, #footage-stop {
+.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #footage-stop {
   padding: 0 var(--control-pad-x-small);
   border: 1.5px solid var(--frame);
   border-radius: 8px;
@@ -532,7 +535,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 }
 .pop .row button { height: var(--control-h); }
 .notes .acts button { height: var(--control-h-small); }
-.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .notes .titlebar .file { margin-left: auto; color: var(--dim); }
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }

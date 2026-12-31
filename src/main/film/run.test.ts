@@ -102,15 +102,15 @@ test('a fault is fixed before the film counts as done, and the AI gets no third 
 test('a change is made with the request as data, on no command line, and answered in the AI’s own words', async () => {
   await film()
   const request = 'make it bigger"; rm -rf / $(x)\nnow'
-  expect(await call('agent:ask', 'claude', request, 'first-pour.html', 1.234)).toBe('now')
+  expect(await call('agent:ask', 'claude', request, 'first-pour.html', 1.234, 'clip 1 of the film (first-pour.html)')).toBe('now')
   await until(() => news.at(-1)!.run === 2)
   await ended()
   expect(read('first-pour.html')).toContain('107px')
   const [{ args, text, effort }] = lines('changes.jsonl')
   expect(JSON.stringify(args)).not.toContain('bigger')
   expect(effort).toBe('low')
-  expect(text).toContain('"on screen":{"scene":"first-pour.html","second":1.23}')
-  expect(asks).toEqual([{ id: 1, text: request, at: expect.any(Number), state: 'done', answer: `Done: ${request}`, scene: 'first-pour.html', sceneTime: 1.23 }])
+  expect(text).toContain('"on screen":{"scene":"first-pour.html","second":1.23},"picked":"clip 1 of the film (first-pour.html)"')
+  expect(asks).toEqual([{ id: 1, text: request, at: expect.any(Number), state: 'done', answer: `Done: ${request}`, scene: 'first-pour.html', sceneTime: 1.23, picked: 'clip 1 of the film (first-pour.html)' }])
   expect(news.at(-1)).toMatchObject({ kind: 'done', about: 'ask' })
   expect(lines('looks.jsonl')).toHaveLength(1) // it broke nothing: only the film's own look
   await reopened()

@@ -16,8 +16,8 @@ main.open:has(.set-up):not([data-crew]) > [data-tab] { display: none; }
 
 /* Tall, 9:16: the Stage on the right at full height, as wide as its picture needs. */
 main.tall {
-  --stage-h: calc(100dvh - var(--header-h) - var(--gutter) - var(--title-h) - 7px); /* less its title row, border and the 5 px under the picture */
-  --stage-w: min(36vw, calc(var(--stage-h) * var(--film) + 12px));
+  --stage-h: calc(100dvh - var(--header-h) - var(--gutter) - var(--title-h) - 87px); /* less its title row, the ask box under the picture, border and the 5 px between */
+  --stage-w: max(328px, min(36vw, calc(var(--stage-h) * var(--film) + 12px)));
   grid-template-columns: minmax(0, 1fr) var(--panel-w) var(--stage-w);
 }
 main.tall > #view { grid-area: 1 / 3 / -1; }
@@ -45,6 +45,19 @@ main.tall.open[data-crew='all'] > .timeline { grid-column: 1; }
   main.tall.open[data-crew='all'] > #view { grid-column: 4; }
   main.tall.open[data-crew='all'] > .timeline { grid-column: 1 / span 2; }
   main.tall[data-crew='all']:has(> #parts[hidden]) { grid-template-columns: minmax(0, 1fr) 0 var(--panel-w) var(--stage-w); }
+}
+@media (width >= 1400px) {
+  /* Wide enough for Motion and the Crew log beside the Code: what can be added keeps its least width, and the Timeline has all under them. */
+  main.tall[data-crew='all'] { grid-template-columns: 252px 170px minmax(0, 1fr) var(--panel-w) var(--stage-w); }
+  main.tall[data-crew='all']:has(> #parts[hidden]) { grid-template-columns: 252px 0 minmax(0, 1fr) var(--panel-w) var(--stage-w); }
+  main.tall[data-crew='all'] { --panel-w: 264px; }
+  main.tall.open[data-crew='all'] > #code { grid-area: 1 / 3 / span 2; }
+  main.tall.open[data-crew='all'] > #motion { grid-area: 1 / 4; }
+  main.tall.open[data-crew='all'] > :is(#crew-log, #notes) { grid-area: 2 / 4; }
+  main.tall.open[data-crew='all']:has(> #motion[hidden]) > :is(#crew-log, #notes) { grid-row: 1 / span 2; }
+  main.tall.open[data-crew='all']:has(> #code[hidden]) > :is(#crew-log, #notes) { grid-column: 3 / span 2; }
+  main.tall.open[data-crew='all'] > #view { grid-column: 5; }
+  main.tall.open[data-crew='all'] > .timeline { grid-column: 1 / span 4; }
 }
 @media (width < 1200px) {
   main[data-crew='all'] > #parts { display: none; } /* no room for them beside the Code */
@@ -75,6 +88,7 @@ main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax
 .shelf[data-on='media'] #files:not([data-all]) :is(#files-path, [data-kind='font'], [data-kind='other']) { display: none; }
 .shelf > section > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
 @media (max-height: 700px) {
+  main { --timeline-h: 236px; } /* every Lane still shows, and the picture gets the rest */
   #rail button { flex-basis: 38px; min-height: 30px; gap: 2px; font-size: 10px; line-height: var(--lead-label); }
   #rail svg { width: 16px; height: 16px; }
 }
@@ -82,14 +96,14 @@ main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax
 /* Tabs in a panel's title row, in the place of its title. A panel behind keeps its size and its scroll, unseen. */
 .behind { visibility: hidden; }
 .tabbed > .titlebar .title, .tabs:empty { display: none; }
-.tabs { flex: none; display: flex; gap: 2px; margin-left: -6px; } /* the first name, not its button, starts where a title does */
+.tabs { flex: none; display: flex; gap: 0; margin-left: -5px; } /* the first name, not its button, starts where a title does */
 /* A narrow title row keeps the names: what is on screen on the Stage, the tabs on a panel. */
 :is(#view, .tabbed) .titlebar { container-type: inline-size; }
 .tabbed > .titlebar .eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (width < 400px) {
-  #view .title, .tools .ico, .tabbed > .titlebar .note { display: none; }
+  #view .title, .tabbed > .titlebar :is(.note, .file) { display: none; }
 }
-.tabs button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-caps); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.tabs button { height: var(--control-h-small); padding: 0 5px; border: 0; border-radius: 4px; background: none; color: var(--dim); font: 500 12px/var(--lead-label) var(--sans); white-space: nowrap; cursor: pointer; }
 /* The AI works while another panel is in front: its log's tab has the dot of the line under the Stage, which dims with each thing heard. */
 body[data-running] .tabs [aria-controls='crew-log'][aria-selected='false']::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 5px; border-radius: 50%; background: var(--accent); vertical-align: 1px; transition: opacity var(--dur-l) var(--ease-out); }
 body:has(#run-bar[data-beat]) .tabs [aria-controls='crew-log'][aria-selected='false']::after { opacity: 0.25; }

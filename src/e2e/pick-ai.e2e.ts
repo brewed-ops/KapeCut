@@ -65,7 +65,7 @@ test('never in silence: Start asks which; in the editor another one is picked wh
       await page.setViewportSize({ width, height })
       await expect(control(page)).toBeInViewport({ ratio: 1 })
       await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeInViewport({ ratio: 1 })
-      expect(await page.locator('#ask-text').evaluate((el) => el.clientWidth), `${width}`).toBeGreaterThan(150)
+      expect(await page.locator('#ask-text').evaluate((el) => el.clientWidth), `${width}`).toBeGreaterThanOrEqual(200)
     }
   })
 })

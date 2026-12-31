@@ -95,7 +95,7 @@ test('the choice is written, the editor opens in the layout for it, Change asks 
     writeFileSync(join(dir, 'project.json'), JSON.stringify({ ...saved(dir), scenes: ['a.html'] }))
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(page.locator('#new')).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Where it will be posted: YouTube' })).toBeVisible()
+    await expect(page.locator('#zone-pop')).toBeVisible()
     await expect(page.locator('#zone')).toBeHidden()
     await page.keyboard.press('s')
     await expect(page.locator('#zone-pop')).toContainText('This film is 16:9. Safe zones are for 9:16 films')

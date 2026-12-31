@@ -6,7 +6,7 @@ import { basename, delimiter, join, resolve } from 'node:path'
 import { standInSpeech } from '../main/stand-in-speech'
 import { fakeAgent } from './fake-agent'
 import { answerSave, launch } from './launch'
-import { native, pick } from './menu'
+import { crewTab, native, pick } from './menu'
 
 // Both ways in, from the first start to an exported film (#122), with the stand-ins: no account, nothing real. On every screen: no word a person who
 // never made a film cannot know. KAPECUT_WALK=<folder> keeps a picture of each.
@@ -111,7 +111,7 @@ async function film(on: On) {
   await button(page, 'Ask').click()
   await expect(page.locator('#run-text')).toHaveText('Done: Make the words bigger', { timeout: 30_000 })
   await seen('a change')
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await crewTab(page, 'Notes')
   await page.keyboard.press('n')
   await page.locator('#marks').click({ position: { x: 60, y: 60 } })
   await page.getByRole('textbox', { name: 'Note text' }).fill('Warmer')

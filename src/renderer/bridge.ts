@@ -322,8 +322,8 @@ export type Bridge = {
     start(agent: AgentName, text: string): Promise<void>
     /** Ends it and all it started. Its last news is then `failed`, reason `stopped`. Nothing at work: does nothing. */
     stop(): Promise<void>
-    /** A change of the film in the user's own words (#118), done at once or once the AI is done with what it is at. scene: what is on the Stage. */
-    ask(agent: AgentName, text: string, scene?: string, sceneTime?: number): Promise<'now' | 'waits'>
+    /** A change of the film in the user's own words (#118), done at once or once the AI is done with what it is at. scene: what is on the Stage. picked: what it is about, for the AI. */
+    ask(agent: AgentName, text: string, scene?: string, sceneTime?: number, picked?: string): Promise<'now' | 'waits'>
     /** Takes one back that is not begun. */
     dropAsk(id: number): Promise<void>
     /** What was left undone when KapeCut closed, null while a run is at work. */

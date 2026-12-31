@@ -64,5 +64,3 @@ main:not(:is([data-replay='press'], [data-replay='build'], [data-replay='back'])
 #agent-status[data-replay] .name::after { content: 'Crew'; }
 #agent-status[data-replay][data-s] .faces [data-face] { opacity: 0; }
 #agent-status[data-replay][data-s] .faces [data-face='working'] { opacity: 1; }
-/* The offer to make a Part editable (#104) is about the film, not about its building. */
-[data-replay]:not([data-replay='play']) #motion-locked { display: none; }

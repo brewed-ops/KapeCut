@@ -1,6 +1,7 @@
-import type { AgentName } from '../../main/agents'
+import type { AgentName, ProgramName } from '../../main/agents'
+import { kapecut } from '../bridge'
 import { errorText } from '../dom'
-import { icon } from '../icons'
+import { icon, type IconName } from '../icons'
 import { ais, atWork, freshAis, lookAis, onAis, useAi } from './ais'
 import { connect } from './connect-ui'
 import { accountSays, blindSays, listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
@@ -9,10 +10,10 @@ import { accountSays, blindSays, listSays, nameOf, pickSays, readsSays, switched
 
 let count = 0
 /** says: what the user is to know after a pick: from when it counts, or why it was not kept. '' for nothing. */
-type On = { says?: (text: string) => void }
+type On = { says?: (text: string) => void; /** One more row at its foot. */ last?: { label: string; title: string; press: () => void } }
 
 /** Makes a button open the list of them, over or under it. A pick there is the one of Settings. */
-export function opensAis(button: HTMLElement, { says }: On = {}) {
+export function opensAis(button: HTMLElement, { says, last }: On = {}) {
   const pop = Object.assign(document.createElement('div'), { className: 'pop ai-list', popover: 'manual', id: `ai-list-${++count}` })
   const list = document.createElement('div')
   const note = Object.assign(document.createElement('p'), { id: `${pop.id}-note` })
@@ -25,26 +26,35 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
   button.setAttribute('aria-expanded', 'false')
   button.setAttribute('aria-controls', pop.id)
 
-  const all = listSays(null).map(({ agent }) => {
+  const rowOf = (role: string, sign: IconName, press: () => unknown) => {
     const row = document.createElement('button')
-    row.dataset.ai = agent
     row.type = 'button'
     row.tabIndex = -1
-    row.setAttribute('role', 'menuitemradio')
-    row.innerHTML = `${icon('checkmark')}<b></b><em></em>`
-    row.addEventListener('click', () => void pick(agent))
+    row.setAttribute('role', role)
+    row.innerHTML = `${icon(sign)}<b></b><em></em>`
+    row.addEventListener('click', () => void press())
     return row
-  })
-  let rows = all
+  }
+  const more = rowOf('menuitem', 'add', () => (shut(true), connect({ add: ais()!.used as ProgramName }))) // one more account of the AI in use
+  const foot = last && rowOf('menuitem', 'plug-disconnected', () => (shut(true), last.press()))
+  if (foot) (foot.querySelector('b')!.textContent = last.label), (foot.title = last.title)
+  const known = new Map<string, HTMLButtonElement>()
+  let rows: HTMLButtonElement[] = []
   const draw = () => {
-    const says = listSays(ais())
-    rows = all.filter((row) => says.some((s) => s.agent === row.dataset.ai))
-    if (list.childElementCount !== rows.length) list.replaceChildren(...rows)
-    says.forEach(({ name, state, on }, i) => {
-      rows[i].querySelector('b')!.textContent = name
-      rows[i].querySelector('em')!.textContent = state
-      rows[i].setAttribute('aria-checked', String(on))
+    rows = listSays(ais()).map(({ agent, account, name, state, on }) => {
+      const key = `${agent} ${account ?? ''}`
+      const row = known.get(key) ?? rowOf('menuitemradio', 'checkmark', () => pick(agent, account))
+      known.set(key, row)
+      row.dataset.ai = agent
+      row.querySelector('b')!.textContent = name
+      row.querySelector('em')!.textContent = state
+      row.setAttribute('aria-checked', String(on))
+      return row
     })
+    const used = ais()?.used
+    if (used === 'codex' || used === 'claude') more.querySelector('b')!.textContent = `Add another ${nameOf(used)} account`, rows.push(more)
+    if (foot) rows.push(foot)
+    if (rows.length !== list.childElementCount || rows.some((row, i) => row !== list.children[i])) list.replaceChildren(...rows)
     const at = atWork()
     note.textContent = [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
     if (pop.matches(':popover-open')) place()
@@ -86,10 +96,12 @@ export function opensAis(button: HTMLElement, { says }: On = {}) {
     ;(rows.find((r) => r.getAttribute('aria-checked') === 'true') ?? rows[0]).focus()
     lookAis().catch((e) => console.error('[kapecut] Which AI is signed in could not be asked:', e))
   }
-  const pick = async (agent: AgentName) => {
+  /** account: the one of it to use, null for the first. Not there: it has one. */
+  const pick = async (agent: AgentName, account?: string | null) => {
     shut(true)
     says?.('')
     try {
+      if (account !== undefined) await kapecut.connect.useAccount(agent, account), await lookAis()
       if (ais()?.states[agent] === 'ready') await useAi(agent)
       else if ((await connect({ to: agent })) !== agent) return button.focus()
       button.focus()
@@ -121,7 +133,7 @@ export function aiControl(on: On = {}) {
   const el = Object.assign(document.createElement('div'), { className: 'ai-pick' })
   const button = document.createElement('button')
   button.type = 'button'
-  button.innerHTML = '<span><small>Your AI</small><b></b></span><u></u>'
+  button.innerHTML = '<span><small>Your AI</small><b></b></span><u></u>' + icon('chevron-down')
   el.append(button)
   const [name, act] = [button.querySelector('b')!, button.querySelector('u')!]
   const draw = () => {

@@ -1,4 +1,4 @@
-/* The Effects tab (ADR 0032) in the Library's column: tiles above, what is on the picked thing below. It takes the room as the Templates do. */
+/* The Effects tab (ADR 0032) at the left: the tiles, and what a press goes on. */
 #effects p { margin: 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 .fx-finder { flex: none; display: grid; gap: 4px; padding: 2px 9px 6px; }
 #effects .kinds button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
@@ -19,44 +19,13 @@
 .fx-tile[aria-pressed='true'] { color: var(--accent); }
 .fx-tile[aria-pressed='true'] canvas { outline: 2px solid var(--accent); }
 
-.fx-foot { flex: 0 1 auto; max-height: 56%; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
-.fx-foot b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px/var(--lead-dense) var(--sans); }
+.fx-foot { flex: none; display: grid; gap: 4px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); }
 #fx-flash { flex: none; padding: 7px 9px; border-top: 1px solid var(--frame); color: var(--accent); }
 .fx-where { display: flex; gap: 2px; margin-left: -6px; }
 #effects .fx-where button { white-space: nowrap; }
 
-/* A slider: its name and value over the line, which is filled from 0. */
-.fx-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
-.fx-slider output { color: var(--text); font: 500 10px/var(--lead-label) var(--mono); }
-.fx-slider input { grid-column: 1 / -1; appearance: none; width: 100%; height: 14px; margin: 0; background: linear-gradient(to right, var(--frame) var(--from), var(--accent) var(--from) var(--to), var(--frame) var(--to)) center / 100% 3px no-repeat; cursor: pointer; }
-.fx-slider input::-webkit-slider-thumb { appearance: none; width: 10px; height: 14px; border: 0; border-radius: 3px; background: var(--text); }
-.fx-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); }
-.fx-row select { min-width: 0; height: var(--control-h-small); padding: 0 4px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
-.fx-row option { background: var(--panel-2); color: var(--text); }
-.fx-row input { width: 40px; height: var(--control-h-small); padding: 2px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); }
-.fx-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
-.fx-button { height: var(--control-h-small); padding: 0 7px; border: 1px solid var(--frame); border-radius: var(--radius); background: none; color: var(--text); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
-.fx-button:is(:hover, .held):not(:disabled) { background: var(--panel-2); }
-.fx-button.held { border-color: var(--accent); }
-.fx-button:disabled, .fx-small:disabled { opacity: 0.45; cursor: default; }
-
-.fx-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
-.fx-one { display: flex; align-items: center; }
-.fx-name { flex: 1; min-width: 0; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); font: 500 12px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
-.fx-name:is(:hover, [aria-expanded='true']) { color: var(--text); }
-.fx-small { flex: none; display: grid; place-items: center; width: 18px; height: var(--control-h-small); padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-.fx-small:hover:not(:disabled) { color: var(--text); }
-.fx-small svg { width: var(--control-icon-small); height: var(--control-icon-small); }
-.fx-small.up svg { rotate: 180deg; }
-.fx-sliders { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 3px 0 8px; }
-#effects :is(button, input, select):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+#effects :is(button, input):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .strips > .fx-drop { outline: 2px solid var(--accent); outline-offset: -2px; }
-
-.fx-hand { display: grid; gap: 7px; }
-.fx-hand .fx-slider { margin-top: 7px; }
-.fx-hand summary { color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
-.fx-hand summary:is(:hover, :focus-visible) { color: var(--text); }
-.fx-hand summary:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 
 /* The effects over the film on the Timeline: a row there while the film has one, as the markers'. */
 .stretch-lane { flex: none; position: relative; height: calc(var(--rows, 1) * 15px - 2px); }

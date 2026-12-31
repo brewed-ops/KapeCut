@@ -34,7 +34,9 @@ async function withFilm(w: number, h: number, more: object, run: (page: Page, di
   }
 }
 const saved = (dir: string) => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
-const button = (page: Page) => page.getByRole('button', { name: /^Where it will be posted/ })
+/** Where it will be posted, in the film's own controls: at the right while nothing is picked. */
+const posting = (page: Page) => page.getByRole('group', { name: 'Where will you post it?' })
+const ticked = (page: Page) => posting(page).getByRole('checkbox', { checked: true }).evaluateAll((all) => all.map((el) => el.closest('label')!.childNodes[1].textContent))
 const zone = (page: Page) => page.locator('#zone')
 /** Whether the shade covers these Design pixels. */
 const shaded = (page: Page, ...points: [number, number][]) =>
@@ -42,23 +44,23 @@ const shaded = (page: Page, ...points: [number, number][]) =>
 const toggle = (page: Page) => page.getByRole('switch', { name: 'Safe zone' })
 const seek = (page: Page, t: number) => page.locator('#scrub').evaluate((el: HTMLInputElement, t) => ((el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
 
-test('pick where it will be posted beside the Stage or in the Scene menu: the Stage shades what is covered, project.json keeps it', async () => {
+test('pick where it will be posted in the controls of the film or in the Scene menu: the Stage shades what is covered, project.json keeps it', async () => {
   await withFilm(1080, 1920, {}, async (page, dir) => {
     await expect(zone(page)).toBeHidden() // an older Project opens as before
     await expect(toggle(page)).not.toBeChecked()
     expect(saved(dir)).not.toHaveProperty('platforms')
     // Where it is posted, picked alone, shows nothing over the film.
-    await button(page).click()
-    await page.locator('#zone-pop').getByRole('checkbox', { name: 'TikTok' }).check()
+    await posting(page).getByRole('checkbox', { name: 'TikTok' }).check()
     await expect.poll(() => saved(dir).platforms).toEqual(['tiktok'])
     await expect(zone(page)).toBeHidden()
-    await expect(page.locator('#zone-pop').getByRole('checkbox', { name: /Show safe zone/ })).not.toBeChecked()
-    await page.locator('#zone-pop').getByRole('checkbox', { name: 'TikTok' }).uncheck()
+    await expect(posting(page).getByRole('checkbox', { name: /Show safe zone/ })).not.toBeChecked()
+    await posting(page).getByRole('checkbox', { name: 'TikTok' }).uncheck()
     await expect.poll(() => saved(dir).platforms).toEqual([])
-    await page.keyboard.press('Escape')
-    // Turned on with nothing picked: it opens the choice, and shows from the first pick.
+    await page.locator('#strips > div').first().click({ position: { x: 30, y: 10 } })
+    await expect(posting(page)).toBeHidden()
+    // Turned on with no app chosen: the choice comes forward, and it shows from the first one.
     await page.keyboard.press('s')
-    const pop = page.locator('#zone-pop')
+    const pop = posting(page)
     await expect(pop).toBeVisible()
     await expect(pop).toContainText('guide')
     await expect(pop).not.toContainText(/guarantee/i)
@@ -77,10 +79,7 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
     await pop.getByRole('checkbox', { name: 'YouTube Shorts' }).check()
     expect(await shaded(page, [900, 500], [860, 500], [500, 260], [80, 500])).toEqual([true, false, true, true])
     await expect.poll(() => saved(dir).platforms).toEqual(['tiktok', 'youtube-shorts'])
-    await page.keyboard.press('Escape')
-    await expect(pop).toBeHidden()
-    await expect(button(page)).toBeFocused()
-    await expect(button(page)).toHaveAccessibleName('Where it will be posted: TikTok, YouTube Shorts')
+    expect(await ticked(page)).toEqual(['TikTok', 'YouTube Shorts', 'Show safe zone (S)'])
 
     // One key, and the menu.
     await page.keyboard.press('s')
@@ -102,10 +101,7 @@ test('pick where it will be posted beside the Stage or in the Scene menu: the St
     await page.reload()
     await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
     await expect(zone(page)).toBeVisible()
-    await button(page).click()
     await expect(pop.getByRole('checkbox', { name: 'Instagram Reels' })).toBeChecked()
-    await page.locator('#timeline .ruler').click() // a click elsewhere closes it
-    await expect(pop).toBeHidden()
   })
 })
 
@@ -115,9 +111,7 @@ test('the safe zone is off at first, a moved Part does not bring it, and what th
   const settings = () => settingsIn(userData)
   try {
     await withFilm(1080, 1920, { platforms: ['tiktok'] }, async (page) => {
-      await expect(button(page)).toHaveAccessibleName('Where it will be posted: TikTok')
-      await expect(zone(page)).toBeHidden()
-      await button(page).click()
+      expect(await ticked(page)).toEqual(['TikTok'])
       await expect(zone(page)).toBeHidden()
       await toggle(page).click()
       await expect(zone(page)).toBeVisible()
@@ -151,7 +145,7 @@ test('the Stage marks a type Part while it is on screen under what a platform co
   })
 })
 
-test('the zone lies on the picture, and its button fits the title row, at every window size', async () => {
+test('the zone lies on the picture, and its switch fits the title row, at every window size', async () => {
   await withFilm(1080, 1920, { platforms: ['instagram-reels'] }, async (page) => { // the longest name
     await toggle(page).click()
     for (const [width, height] of [[1000, 600], [1000, 1000], [1199, 700], [1440, 900], [1920, 1080]]) {
@@ -166,12 +160,11 @@ test('the zone lies on the picture, and its button fits the title row, at every 
       expect(tool.x + tool.width).toBeLessThanOrEqual(row.x + row.width)
       expect(await page.locator('#view .titlebar').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
       expect(await page.locator('#scene-name').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
-      await button(page).click()
-      const [pop, view] = [(await page.locator('#zone-pop').boundingBox())!, (await page.locator('#view').boundingBox())!]
-      expect(pop.x).toBeGreaterThanOrEqual(view.x)
-      expect(pop.x + pop.width).toBeLessThanOrEqual(view.x + view.width)
-      expect(pop.y + pop.height).toBeLessThanOrEqual(view.y + view.height)
-      await page.keyboard.press('Escape')
+      // The list of apps: whole across, and what does not fit under it can be scrolled to.
+      expect(await page.locator('#controls').evaluate((el) => el.scrollWidth <= el.clientWidth), `${width}`).toBe(true)
+      expect(await posting(page).locator('label').evaluateAll((all) => all.filter((el) => el.getClientRects().length !== 1 || el.scrollWidth > el.clientWidth).map((el) => el.textContent)), `${width}`).toEqual([])
+      await posting(page).getByRole('checkbox').last().scrollIntoViewIfNeeded()
+      await expect(posting(page).getByRole('checkbox').last()).toBeInViewport({ ratio: 1 })
     }
   })
 })
@@ -181,10 +174,9 @@ for (const [w, h, shape] of [[1920, 1080, '16:9'], [1080, 1080, '1:1']] as const
     await withFilm(w, h, { platforms: ['tiktok'] }, async (page) => {
       await expect(zone(page)).toBeHidden()
       await page.keyboard.press('s')
-      await expect(page.locator('#zone-pop')).toContainText(`This film is ${shape}`)
-      await expect(page.locator('#zone-pop').getByRole('checkbox')).toHaveCount(0)
+      await expect(posting(page)).toContainText(`This film is ${shape}`)
+      await expect(posting(page).getByRole('checkbox')).toHaveCount(0)
       await expect(zone(page)).toBeHidden()
-      await page.keyboard.press('Escape')
       await open(page, 'Scene')
       for (const name of ['Post to', 'Show safe zone']) await expect(item(page, name)).toHaveAttribute('aria-disabled', 'true')
     })

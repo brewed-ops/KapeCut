@@ -280,17 +280,18 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     go(ready(name).agent, where, text)
   })
   /** Keeps what the user asks for, then has the AI do it: now, or once it is done with what it is at. */
-  handle('agent:ask', async (_e, name: unknown, text: unknown, scene: unknown, sceneTime: unknown): Promise<'now' | 'waits'> => {
+  handle('agent:ask', async (_e, name: unknown, text: unknown, scene: unknown, sceneTime: unknown, picked: unknown): Promise<'now' | 'waits'> => {
     if (typeof text !== 'string' || !text.trim()) throw new Error('Write what you want changed first')
     if (text.length > MAX_ASK) throw new Error('That is too long. Ask for one thing at a time')
     const where = place()
     const who = now ? null : ready(name)
     const asks = await asksOf(where.open)
+    const cut = (said: unknown) => (typeof said === 'string' ? said.slice(0, 300) : '')
     // The same once more while it waits, say a button pressed twice, is one request.
-    const twin = asks.all().find((a) => a.state === 'waiting' && a.text === text.trim() && a.scene === (typeof scene === 'string' && scene ? scene.slice(0, 300) : undefined))
-    const kept = twin ? Promise.resolve() : asks.add({ text: text.trim(), ...(typeof scene === 'string' && scene && { scene: scene.slice(0, 300), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }) })
-    const picked = RUNNABLE.find((a) => a === name)
-    if (picked) now?.later?.set((twin ?? asks.all().at(-1)!).id, picked)
+    const twin = asks.all().find((a) => a.state === 'waiting' && a.text === text.trim() && a.scene === (cut(scene) || undefined) && a.picked === (cut(picked) || undefined))
+    const kept = twin ? Promise.resolve() : asks.add({ text: text.trim(), ...(cut(scene) && { scene: cut(scene), ...(Number.isFinite(sceneTime) && { sceneTime: Math.round(Number(sceneTime) * 100) / 100 }) }), ...(cut(picked) && { picked: cut(picked) }) })
+    const agent = RUNNABLE.find((a) => a === name)
+    if (agent) now?.later?.set((twin ?? asks.all().at(-1)!).id, agent)
     await kept
     if (now || !who) {
       if (!now && who === null) go(ready(name).agent, where, null) // the one it waited for ended meanwhile
