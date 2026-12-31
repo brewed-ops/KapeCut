@@ -83,7 +83,7 @@ export function jumped(last: Mask, before: Uint8Array, { a, w, h }: Mask, light:
   }
   return { near, jumps }
 }
-const ROUGH = 0.25
+const ROUGH = 0.3 // measured: calm scenes 5 to 24%, bad ones from 34%
 /** The edge jumps so much that anybody sees it. */
 export const isRough = ({ near, jumps }: Edge) => near > 0 && jumps / near > ROUGH
 

@@ -1,6 +1,6 @@
 # 0033 Cut out the speaker: which model, and which file
 
-**Status.** Measured, not built. No model wins on licence, quality and speed at once, so the owner chooses (end of this page).
+**Status.** Quick is built, with PP-MattingV2 ([how](#as-built)). Careful, with BiRefNet, is not: the owner still decides on its training data.
 
 **Why.** Words and things should be able to go behind a person. So a video of a person becomes a second video without its background, on the user's own
 computer, offline and without AI usage. The first video stays as it is.
@@ -93,3 +93,27 @@ cleared before each picture, or the Frames before show through. The user's sound
 1. **Two speeds (proposed).** Quick is PP-MattingV2, and is what the button does. Careful is BiRefNet at 512, fetched only when it is asked for, for busy grounds, held things and drawn characters. It needs the owner's yes to its training data.
 2. **Quick only.** One download of 36 MB and no open question, and it stays weak at held things and busy grounds.
 3. **Careful only.** One result, better on hard clips, at half an hour for a minute of video on a fast Mac.
+
+Built on 2026-12-31: Quick alone. Careful can be added later, see below.
+
+## As built
+
+- **One button**, "Cut out the speaker", for a picked clip. A still of the first good Frame comes first, with how long it will take on this computer. Go on works out the rest while the user edits.
+- **What is fetched**: engine and model, 65 MB in all, once, into KapeCut's own folder (`src/main/cut-out-tools.ts`), checked by size and SHA-256.
+- **Another model** is one entry: `MODEL` in `src/renderer/cut-out/job.ts` (file, working size), its file in `cut-out-tools.ts` and its notice. One that takes or gives other numbers also changes `given` and `find` in `cut-out-page.ts`. The rest knows no model.
+- **The graphics chip is checked** on one Frame against the processor each time. Over 3 of 255 apart on average, the processor does it.
+- **Pieces of 5 seconds** on disk, so a crash or a closed Project costs one piece at most. They are joined as they are, without working anything out again.
+- **The file** has the clip's own seconds, only those the film uses and one more at both ends. The film gets a new page for that Strip alone; the clip's voice and every hand edit are copied to it, and Undo brings the old page back. Outside its seconds the page draws the clip.
+- **The final check** holds a voice to the cut-out as it does to the clip.
+
+**Working size 512 stays.** At 384 it is 40% faster with the same clean edge, but loses more of the hands in the dark room (jumps 19.3 instead of 15.6%).
+
+**Cleaning up the mask** is taken, as it helps a little and hurts nothing: loose pieces under 1% of the person go, holes under 0.2% are filled. Jumps fell on the curly hair from 38.6 to 34.0%, in the dark room from 15.6 to 14.5%,
+with the held camera from 40.5 to 39.4%, on the man from 4.70 to 4.62%; the man's edge stayed at 5.03%. With a limit of 10% a hand was lost, and clearing faint pixels made the edge worse, so neither is done.
+
+**A poor cut is said, never hidden.** "Rough" is more than 30% of the still pixels at the edge jumping. In the app the dark room, which looks good, has 21%, the curly hair 38%, the held camera 47%. The first look takes 4 Frames at 5 places: over all the places it could have looked at, that gave 19 to 24% for
+the dark room and at least 34% for the other two. With 2 Frames a place it warned wrongly. No person in most of these places, as with KAPE, and nothing is made.
+
+**Time**, on the same Mac: 58 seconds for 9 seconds of 1080 x 1920 at 30 a second, so about 6 and a half minutes for a minute; 10 seconds for 3 seconds of 720 x 1280 at 24. The file has 66 MB a minute at 1080p.
+
+**Not built:** the button for a clip that lies on top of the film, and Careful. **Not measured:** Windows, weak computers, clips over 9 seconds, several people.

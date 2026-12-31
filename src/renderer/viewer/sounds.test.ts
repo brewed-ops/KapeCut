@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sceneLayout } from './scene-layout'
-import { gainAt, gainPoints, pacedFile, placedSounds, playSound, readCut } from './sounds'
+import { gainAt, gainPoints, outOfStep, pacedFile, placedSounds, playSound, readCut } from './sounds'
 import { stripOf, type SceneEntry } from './strips'
 
 const sound = (more = {}) => ({ file: 'a.wav', volume: 1, ...more })
@@ -148,4 +148,14 @@ it('two sounds never share one file at another speed, and its name is no longer 
   expect(new Set(files).size).toBe(files.length)
   for (const f of files) expect(new TextEncoder().encode(f.split('/').pop()).length).toBeLessThan(210) // and the name of the half-made one is 41 more
   expect(pacedFile('./footage//a.wav', 2)).toBe(pacedFile('footage/a.wav', 2))
+})
+
+it('holds a voice to its clip, and to the cut-out of its speaker', () => {
+  const voice = { file: 'footage/talk.voice.flac', scene: 'talk.html', start: 0, volume: 1 }
+  const at = (name: string, second: number) => outOfStep(voice, 2, [[`http://x/project/footage/${name}`, second]], 30)
+  for (const name of ['talk.mp4', 'talk.cut-out.webm', 'talk.cut-out-2.webm']) {
+    expect(at(name, 2)).toBeUndefined()
+    expect(at(name, 2.5)).toContain('not in step')
+  }
+  expect(at('other.cut-out.webm', 2.5)).toBeUndefined()
 })

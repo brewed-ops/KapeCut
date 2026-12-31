@@ -8,6 +8,7 @@ const { cut: bridge } = (window as unknown as { kapecutLook: { take(): { cut: Cu
 
 const LARGEST = 1080 // px, the shorter side of what comes out
 const PLACES = [0.1, 0.3, 0.5, 0.7, 0.9] // of the clip, looked at before it begins
+const AFTER = 3 // Frames after the first one there: how the edge holds still from one to the next
 const APART = 3 // of 255, on average: the graphics card and the processor see another person
 const WRITES = 1.15 // a Frame takes longer when it is written too
 const BITS = 0.15 // a pixel: 4 Mbit a second at 720p
@@ -95,7 +96,7 @@ async function work() {
     let off = seen ? 0 : 255
     seen?.a.forEach((v, i) => (off += Math.abs(v - right[i]) / right.length))
     if (off > APART) {
-      console.warn(`[kapecut] The graphics card is off by ${off.toFixed(1)} of 255, so the processor does it`)
+      console.error(`The graphics card is off by ${off.toFixed(1)} of 255, so the processor does it`)
       await card.release()
       return processor
     }
@@ -128,16 +129,16 @@ async function work() {
     const [found, times]: [Done[], number[]] = [[], []]
     for (const place of PLACES) {
       let last: Done | undefined
-      let at = 0
+      let [at, n] = [0, 0]
       for await (const frame of sink.samples(from + (to - from) * place)) {
         const now = await cutOut(frame).finally(() => frame.close())
         if (last) {
           times.push(performance.now() - at)
           const more = jumped(last.mask, last.light, now.mask, now.light)
           ;(edge.near += more.near), (edge.jumps += more.jumps)
-          break
         }
         last = now
+        if (n++ === AFTER) break
         at = performance.now() // the first one of each place has the way there in it
       }
       if (last && isPerson(last.seen)) found.push(last)

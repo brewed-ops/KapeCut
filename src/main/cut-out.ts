@@ -145,8 +145,7 @@ export function cutOuts(o: {
     let go = () => {}
     const wanted = new Promise<void>((done) => (go = done))
     const mine: NonNullable<typeof run> = { stop, go, ended: Promise.resolve() }
-    if (o.tools.state().kind !== 'ready') set({ kind: 'getting', ask, tools: o.tools.state(), size: o.size })
-    else set({ kind: 'looking', ask })
+    set({ kind: 'looking', ask })
     if (!look) go()
     run = mine
     mine.ended = work(dir, ask, look, stop.signal, wanted)
@@ -165,8 +164,11 @@ export function cutOuts(o: {
   return {
     state: () => state,
     busy: () => !!run,
-    /** Tells of the download, while the user waits for it. */
-    fetching: () => void (state.kind === 'getting' && set({ ...state, tools: o.tools.state() })),
+    /** Tells of the download, while the user waits for it. With everything here already there is none to tell of. */
+    fetching() {
+      const tools = o.tools.state()
+      if (state.kind === 'getting' || (state.kind === 'looking' && tools.kind !== 'ready' && tools.kind !== 'missing')) set({ kind: 'getting', ask: state.ask, tools, size: o.size })
+    },
     /** ask: the seconds the film uses. One that is there already is used again. */
     async start(ask: unknown) {
       const dir = o.project()
