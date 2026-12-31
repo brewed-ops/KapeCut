@@ -312,11 +312,12 @@ const motion = (() => {
   const DRAWN = 0.42
   /**
    * An empty number of glass: its line draws itself in DRAWN s, then it holds light, water or coffee up to level (0 to 1).
-   * slosh: how wild the surface is; hits as in big; sink: 0 to 1, how far it is down behind the table. Gives where its middle, its top and the surface are.
+   * slosh: how wild the surface is; hits as in big; sink: 0 to 1, how far it is down behind the table;
+   * tall: how much higher than wide the letters are drawn, for a last word that has to be large in a narrow place. Gives where its middle, its top and the surface are.
    */
-  const vessel = (g, u, part, { kind = 'water', level = 0, slosh = 0, hits = [], sink = 0 } = {}) => {
+  const vessel = (g, u, part, { kind = 'water', level = 0, slosh = 0, hits = [], sink = 0, tall: high = 1 } = {}) => {
     const px = fit(part)
-    const [w, tall] = [wide(part.text, px), px * CAP]
+    const [w, tall] = [wide(part.text, px), px * CAP * high]
     let [y, r] = [foot(part), 0]
     for (const [at, hard] of hits) {
       const h = u - at
@@ -329,6 +330,13 @@ const motion = (() => {
     if (dry) return mark(g, at.x, y), at
     const c = KINDS[kind]
     const pad = px * 0.12
+    const letters = (ctx, how, dx = 0, dy = 0) => {
+      ctx.save()
+      ctx.translate(dx, tall + dy)
+      ctx.scale(1, high)
+      ctx[how](part.text, 0, 0)
+      ctx.restore()
+    }
     const [lw, lh] = [Math.ceil((w + pad * 2) * scale), Math.ceil((tall + pad * 2) * scale)]
     const layer = sheet(`vessel-${lw}-${lh}`, lw, lh)
     const p = layer.getContext('2d')
@@ -377,16 +385,16 @@ const motion = (() => {
       // the letters are the glass: what is in them is cut to their shape
       p.fillStyle = '#000'
       p.globalCompositeOperation = 'destination-in'
-      p.fillText(part.text, 0, tall)
+      letters(p, 'fillText')
       // the shine of the glass
       p.globalCompositeOperation = 'source-atop'
       p.strokeStyle = 'rgba(255,255,255,0.42)'
       p.lineWidth = px * 0.02
-      p.strokeText(part.text, px * 0.028, tall + px * 0.012)
+      letters(p, 'strokeText', px * 0.028, px * 0.012)
     }
     p.globalCompositeOperation = 'destination-over'
     p.fillStyle = 'rgba(8,13,30,0.5)' // empty glass
-    p.fillText(part.text, 0, tall)
+    letters(p, 'fillText')
     g.save()
     if (sink > 0) down(g, sink, H * TABLE - part.y + S * 0.03)
     g.translate(at.x, y)
@@ -401,7 +409,7 @@ const motion = (() => {
     g.lineWidth = px * 0.02
     g.lineJoin = 'round'
     g.setLineDash([px * 5.2 * drawn, px * 5.2])
-    g.strokeText(part.text, 0, tall)
+    letters(g, 'strokeText')
     g.restore()
     return at
   }
@@ -556,12 +564,12 @@ const motion = (() => {
     const d = Math.round(day * 24) / 24
     const v3 = (a, b) => a.map((v, i) => mix(v, b[i], d))
     return {
-      fill: v3([0.33, 0.4, 0.62], [0.74, 0.66, 0.62]),
-      lift: v3([0.012, 0.018, 0.04], [0.02, 0.012, 0.01]),
+      fill: v3([0.6, 0.62, 0.8], [0.74, 0.66, 0.62]),
+      lift: v3([0.02, 0.028, 0.05], [0.02, 0.012, 0.01]),
       lamps: [
-        { x: -1.5, y: -1.1, z: 0.25, soft: 0.1, color: v3([0.5, 0.75, 1.25], [2.1, 1.42, 0.7]) },
+        { x: -1.5, y: -1.1, z: 0.25, soft: 0.1, color: v3([0.62, 0.95, 1.5], [2.1, 1.42, 0.7]) },
         { x: 1.6, y: -0.8, z: 0.15, soft: 0.1, color: v3([0.35, 0.5, 0.85], [0.5, 0.42, 0.38]) },
-        { x: 0.5, y: 1.9, z: 1.2, soft: 0.3, color: v3([0.42, 0.24, 0.12], [0.62, 0.4, 0.24]) },
+        { x: 0.5, y: 1.9, z: 1.2, soft: 0.3, color: v3([0.6, 0.38, 0.22], [0.62, 0.4, 0.24]) },
         { x: -0.6, y: 1.3, z: 1, soft: 0.3, color: [0.95 * warm, 0.56 * warm, 0.12 * warm] },
       ],
     }
@@ -570,20 +578,22 @@ const motion = (() => {
    * The room with the speaker in it. The speaker Part's box is the head and chest in the wide shot (view.pix 4). view: { pix, x, y }: a nearer shot is a
    * cut to pix 5, moved by x, y (parts of S). day(u): 0 before sunrise, 1 morning; open: motion.curtain(...). act as kape.draw takes it.
    * knock: [[when, how hard], ...] what hits the table. cup: as mug takes it, x and y in parts of S and H; null when it is not on the table.
+   * push: how much nearer the camera is, 0.06 is a lot; at: the spot it goes to, in parts of W and H. Words left of that spot never leave the picture.
    * front(g, all) draws the words and numbers: over the speaker, the table and the mug. between: before the mug, so that it stands in front.
    */
-  const scene = (g, u, part, { view = {}, day = () => 1, open = () => 1, act = {}, knock = [], cup = null, warm = 0, between, front }) => {
+  const scene = (g, u, part, { view = {}, day = () => 1, open = () => 1, act = {}, knock = [], push = 0, at = [0.72, 0.62], cup = null, warm = 0, between, front }) => {
     const { pix: art = 4, x: vx = 0, y: vy = 0 } = view
     const pix = art * (S / 1080)
     const near = art / 4
     const breath = [Math.sin(u * 0.9) * S * 0.0022, Math.sin(u * 1.27 + 1) * S * 0.0026]
     const eye = [Math.round(part.x + part.w / 2 + vx * S), Math.round(part.y + 112 * pix + vy * S)]
     const lit = day(now)
+    const seen = mix(0.26, 1, lit) // of the room: before sunrise one still sees it
     const all = { ...act, pix, x: eye[0], y: eye[1], light: light(lit, warm) }
     const table = H * TABLE
     const bump = knock.reduce((sum, [at, hard]) => sum + ring(u - at, 44, 12) * hard * S, 0)
     const cam = shake(u, knock.map(([at, hard]) => [at, hard * 0.55]))
-    camera(g, { x: cam.x + breath[0], y: cam.y + breath[1], r: cam.r * 0.5, zoom: cam.zoom * 1.012 }, () => {
+    camera(g, { x: cam.x + breath[0], y: cam.y + breath[1], r: cam.r * 0.5, zoom: cam.zoom * 1.012 }, () => camera(g, { zoom: 1 + push }, () => {
       const film = () => {
         const f = live.frame
         const [w, h] = [f.videoWidth || f.width, f.videoHeight || f.height]
@@ -598,7 +608,7 @@ const motion = (() => {
         p.setTransform(scale, 0, 0, scale, 0, 0)
         for (const [how, draw] of [['copy', 1], ['multiply', 0], ['destination-in', 1]]) {
           p.globalCompositeOperation = how
-          p.fillStyle = blend('#4a5f8c', '#ffffff', lit)
+          p.fillStyle = blend('#7f94bd', '#ffffff', lit)
           if (draw) p.drawImage(f, ...at)
           else p.fillRect(0, 0, W, H)
         }
@@ -611,7 +621,7 @@ const motion = (() => {
           // the night lies on the film itself
           g.save()
           g.globalCompositeOperation = 'multiply'
-          g.fillStyle = blend('#33476e', '#ffffff', lit)
+          g.fillStyle = blend('#6d84b0', '#ffffff', lit)
           g.fillRect(-W, -H, W * 3, H * 3)
           g.restore()
         }
@@ -627,7 +637,7 @@ const motion = (() => {
         g.translate(W / 2, 0)
         g.scale(mix(1, near, 0.6), 1)
         g.translate(-W / 2, 0)
-        cloth(g, u, open, lit)
+        cloth(g, u, open, seen)
         g.restore()
         if (cut) film()
         else {
@@ -640,7 +650,9 @@ const motion = (() => {
         const ty = table + bump
         shadow(g, W / 2, ty, W * 1.5, S * 0.05, 0.6, '4,5,12')
         g.drawImage(t, W / 2 - tw / 2, ty, tw, th)
-        if (lit > 0) (g.globalAlpha = lit), g.drawImage(pics['table-sun'], W / 2 - tw / 2, ty, tw, th), (g.globalAlpha = 1)
+        g.globalAlpha = seen
+        g.drawImage(pics['table-sun'], W / 2 - tw / 2, ty, tw, th)
+        g.globalAlpha = 1
         // the speaker throws a shadow on it by day
         if (lit > 0) shadow(g, eye[0] + S * 0.12, ty + S * 0.05, S * 0.9, S * 0.3, 0.42 * lit, '40,16,6')
         if (!cut) {
@@ -673,7 +685,7 @@ const motion = (() => {
         }
         const v = g.createRadialGradient(W / 2, H * 0.44, S * 0.5, W / 2, H * 0.48, H * 0.68)
         v.addColorStop(0, 'rgba(6,9,20,0)')
-        v.addColorStop(1, `rgba(6,9,20,${mix(0.72, 0.36, lit)})`)
+        v.addColorStop(1, `rgba(6,9,20,${mix(0.5, 0.36, lit)})`)
         g.fillStyle = v
         g.fillRect(-W, -H, W * 3, H * 3)
       }
@@ -681,10 +693,10 @@ const motion = (() => {
       if (cup && (!live || cut)) {
         const hop = knock.reduce((sum, [at, hard]) => sum + (u > at ? Math.abs(Math.exp(-(u - at) * 7) * Math.sin((u - at) * 15)) * hard * S * 4.5 : 0), 0)
         const tilt = knock.reduce((sum, [at, hard]) => sum + ring(u - at, 19, 6) * hard * 420, 0)
-        mug(g, u, { hot: 1, ...cup, x: cup.x * S, y: cup.y * H + bump, jump: hop + (cup.jump ?? 0), tilt: tilt + (cup.tilt ?? 0), day: lit })
+        mug(g, u, { hot: 1, ...cup, x: cup.x * S, y: cup.y * H + bump, jump: hop + (cup.jump ?? 0), tilt: tilt + (cup.tilt ?? 0), day: seen })
       }
       front?.(g, all)
-    })
+    }, [at[0] * W, at[1] * H]))
     return all
   }
   /** Where KAPE's mouth is; of a video: what the Scene says, in parts of W and H. */

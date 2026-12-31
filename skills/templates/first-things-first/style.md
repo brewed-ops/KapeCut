@@ -10,7 +10,7 @@ Pictures are laid out at 1080 x 1920; sizes are parts of the short side `S`, hei
 
 | Use | Colour |
 |---|---|
-| Before sunrise: cloth, room | `#16324a` to `#2f6796`, nearly black at the edges |
+| Before sunrise: cloth, room | `#1f3d48` to `#4d8089`, darker at the edges. The face and the words read at once, also on a small phone |
 | All words and the line round a number | `#ffe6c4`; a big word comes in at `#8d6a4c` and is lit in 0.2 |
 | `#1`, light, and the one word "first" | `#ffbe2e`, rays `#fff0b0` |
 | `#2`, water | `#3aa0dc`, surface `#c9efff`, depth `#1f78bd` |
@@ -23,21 +23,21 @@ The words are pale, so the chest has to be dark: navy, black, dark green. Flat c
 
 Both in `fonts/`, loaded by `motion.js`.
 
-- `First Heavy` (Anton), capitals: one or two words, 0.186 to 0.236, the last word 0.305. A box in a Part is as high as the capitals, its foot is what they stand on.
-- `First Hand` (Delicious Handrawn), small letters: the little words between, 0.076 to 0.094, once 0.115 in yellow. Each word stands a little off the line and a little turned.
-- A number: `First Heavy` 0.324, only its line, 0.02 of its size thick.
+- `First Heavy` (Anton), capitals: one or two words, 0.168 to 0.215, the last word 0.232 and drawn 1.38 times as high as wide (`tall`). A box in a Part is as high as the capitals, its foot is what they stand on.
+- `First Hand` (Delicious Handrawn), small letters: the little words between, 0.088 to 0.094, once 0.115 in yellow. Each word stands a little off the line and a little turned.
+- A number: `First Heavy` 0.292, only its line, 0.02 of its size thick.
 
 The big word is what one would shout, the small ones are what one mumbles before and after it. Never two big words from different sentences at once.
 
 ## Layout
 
-For 9:16. The words are on the chest, never on the face.
+For 9:16. The words are on the chest, never on the face, and all end at 0.72 S: right of that the phone apps put their buttons. A word too long for that is another word.
 
 | What | Where |
 |---|---|
 | Eyes | 0.375 H in the wide shot, 0.36 H in the near one |
-| Number, left | from 0.09 to 0.45 S, its foot at 1.16 S |
-| Small words over the big word, right of the number | from 0.43 S, the big one stands on the number's foot |
+| Number, left | from 0.112 to 0.42 S, its foot at 1.16 S |
+| Small words over the big word, right of the number | from 0.39 to 0.44 S, the big one stands on the number's foot |
 | Edge of the table | 0.693 H, `motion.TABLE` |
 | The treat | on the table at the right, its foot at 0.835 H, 0.3 high, in front of the speaker |
 
@@ -53,7 +53,7 @@ Under the table's edge lies only what may be covered by an app: the treat, a pla
 - **Curtain** (`motion.curtain`): 0.34, `x ** 2.2`, past its place and back; the cloth's foot comes after its top. The light follows 0.1 later, reaches the number at 0.24, a wave of warm light with it (`motion.burst`), and the eyes last: the hand goes up at 0.42.
 - **Water** (`motion.pour`, `motion.splash`, `motion.straw`): poured for 0.84, drunk in four gulps 0.24 apart. Each gulp can be seen going up the straw.
 - **The wait** (`motion.drop`): three drops 0.6 and 0.7 apart, then 1.1 of nothing but two blinks, then the one that fills it.
-- **Camera**: it breathes by 0.0025. A new sentence is a cut to the nearer or the wider shot, a fourth nearer, never a slow zoom.
+- **Camera**: it breathes by 0.0025. A new sentence is a cut to the nearer or the wider shot, a fourth nearer. It moves (`push`) only when it wants something: 0.085 nearer to the treat with the hand, and thrown back by the words; thrown back by the light; 0.02 nearer with each gulp; 0.06 in the long silence, and let go by the last drop; 0.1 into the sip. `at` is the spot it goes to.
 - **Blur**: `motion.film` around every Scene. The speaker's pose and mouth change between two Frames and never blur.
 
 ## Pace

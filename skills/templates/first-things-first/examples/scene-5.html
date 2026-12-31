@@ -29,13 +29,13 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 17.9 },
-          { id: 'now', lane: 'type', text: 'now', from: 0.08, to: SIP - 0.1, x: S * 0.36, y: S * 0.895, w: S * 0.4, h: S * 0.2, size: S * 0.23, color: C.cream },
-          { id: 'word', lane: 'type', text: 'COFFEE', from: SIP, x: S * 0.085, y: S * 0.905, w: S * 0.83, h: S * 0.262, size: S * 0.305, color: C.cream },
-          { id: 'one', lane: 'type', text: '#1', from: THREE[0] - motion.SLAM, x: S * 0.1, y: S * 1.28, w: S * 0.21, h: S * 0.19, size: S * 0.22, color: C.cream },
-          { id: 'two', lane: 'type', text: '#2', from: THREE[1] - motion.SLAM, x: S * 0.375, y: S * 1.31, w: S * 0.24, h: S * 0.19, size: S * 0.22, color: C.cream },
-          { id: 'three', lane: 'type', text: '#3', from: THREE[2] - motion.SLAM, x: S * 0.67, y: S * 1.28, w: S * 0.24, h: S * 0.19, size: S * 0.22, color: C.cream },
-          { id: 'small', lane: 'type', text: 'same again', from: 3.88, to: SHUT + 0.36, x: S * 0.2, y: S * 0.885, w: S * 0.4, h: S * 0.09, size: S * 0.094, color: C.cream },
-          { id: 'tomorrow', lane: 'type', text: 'TOMORROW', from: 4.32, to: SHUT + 0.36, x: S * 0.15, y: S * 0.985, w: S * 0.7, h: S * 0.168, size: S * 0.194, color: C.cream },
+          { id: 'now', lane: 'type', text: 'now', from: 0.08, to: SIP - 0.1, x: S * 0.3, y: S * 0.895, w: S * 0.4, h: S * 0.2, size: S * 0.23, color: C.cream },
+          { id: 'word', lane: 'type', text: 'COFFEE', from: SIP, x: S * 0.112, y: S * 0.885, w: S * 0.608, h: S * 0.275, size: S * 0.232, color: C.cream },
+          { id: 'one', lane: 'type', text: '#1', from: THREE[0] - motion.SLAM, x: S * 0.112, y: S * 1.28, w: S * 0.17, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'two', lane: 'type', text: '#2', from: THREE[1] - motion.SLAM, x: S * 0.3, y: S * 1.31, w: S * 0.2, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'three', lane: 'type', text: '#3', from: THREE[2] - motion.SLAM, x: S * 0.515, y: S * 1.28, w: S * 0.2, h: S * 0.164, size: S * 0.19, color: C.cream },
+          { id: 'small', lane: 'type', text: 'same again', from: 3.88, to: SHUT + 0.36, x: S * 0.13, y: S * 0.885, w: S * 0.4, h: S * 0.09, size: S * 0.094, color: C.cream },
+          { id: 'tomorrow', lane: 'type', text: 'TOMORROW', from: 4.32, to: SHUT + 0.36, x: S * 0.115, y: S * 1.01, w: S * 0.605, h: S * 0.145, size: S * 0.172, color: C.cream },
         ],
         motion.film((g, u, p) => {
           const level = 0.97 * during(u, SIP + 0.2, FULL) * (1 - during(u, 3.2, 3.62))
@@ -47,10 +47,13 @@
             act: { pose: POSE, say: SAY, blink: [2.9, 3.4, 4.4] },
             knock: [...THREE.map((t) => [t, 0.004]), [SHUT + 0.34, 0.004]],
             warm: 0.5 * day(motion.now),
+            // with the sip it goes in, to the face; it comes back out for the three numbers
+            push: 0.1 * during(u, SIP, FULL) * (motion.now < 2.12 ? 1 : 0) + (motion.now >= 2.12 ? 0.05 * (1 - during(u, 2.12, 2.9)) : 0),
+            at: [0.6, 0.45],
             cup: back ? { x: 0.8, y: 0.835 } : null,
             front: (g, all) => {
               motion.small(g, u, p.now)
-              if (u < 4) motion.vessel(g, u, p.word, { sink: motion.into((u - 3.62) / 0.3, 2), kind: 'coffee', level, slosh, hits: [[FULL, 0.05], ...THREE.map((t) => [t, 0.04])] })
+              if (u < 4) motion.vessel(g, u, p.word, { tall: 1.38, sink: motion.into((u - 3.62) / 0.3, 2), kind: 'coffee', level, slosh, hits: [[FULL, 0.05], ...THREE.map((t) => [t, 0.04])] })
               ;[['one', 'light'], ['two', 'water'], ['three', 'coffee']].forEach(([id, kind]) => {
                 const part = p[id]
                 const s = u - part.from

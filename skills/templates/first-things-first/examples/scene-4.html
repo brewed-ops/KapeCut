@@ -14,7 +14,7 @@
       const { W, H, S } = motion.page()
       const { mix, during, clamp, spring, C } = motion
       motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
-      const SAY = [[0.12, 0.4, 'Three.', 1], [2.5, 2.72, 'still'], [2.74, 2.9, 'too'], [2.92, 3.3, 'hot']]
+      const SAY = [[0.12, 0.4, 'Three.', 1], [2.5, 2.76, 'still'], [2.78, 3.2, 'hot']]
       const SLAM = 0.86
       const DROPS = [1.75, 2.35, 3.05, 4.15] // what has to be waited for; the last one after the long silence
       const POSE = [[0, 'reach'], [SLAM + 0.02, 'bust-surprised'], [1.5, 'arms-crossed'], [2.46, 'whisper'], [3.42, 'arms-crossed']]
@@ -25,9 +25,9 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 12.9 },
-          { id: 'number', lane: 'type', text: '#3', from: 0.04, x: S * 0.09, y: S * 0.88, w: S * 0.36, h: S * 0.28, size: S * 0.324, color: C.cream },
-          { id: 'word', lane: 'type', text: 'WAIT', from: SLAM - motion.SLAM, x: S * 0.455, y: S * 0.96, w: S * 0.42, h: S * 0.2, size: S * 0.232, color: C.cream },
-          { id: 'small', lane: 'type', text: 'still too hot', from: 2.5, x: S * 0.47, y: S * 0.865, w: S * 0.36, h: S * 0.08, size: S * 0.08, color: C.cream },
+          { id: 'number', lane: 'type', text: '#3', from: 0.04, x: S * 0.112, y: S * 0.908, w: S * 0.3, h: S * 0.252, size: S * 0.292, color: C.cream },
+          { id: 'word', lane: 'type', text: 'WAIT', from: SLAM - motion.SLAM, x: S * 0.436, y: S * 0.982, w: S * 0.284, h: S * 0.178, size: S * 0.206, color: C.cream },
+          { id: 'small', lane: 'type', text: 'still hot', from: 2.5, x: S * 0.446, y: S * 0.89, w: S * 0.274, h: S * 0.08, size: S * 0.09, color: C.cream },
         ],
         motion.film((g, u, p) => {
           const hit = p.word.from + motion.SLAM
@@ -39,6 +39,9 @@
             view: { ...view, x: (view.x ?? 0) + creep },
             act: { pose: POSE, say: SAY, blink: [1.95, 3.62, 3.86] },
             knock: [[hit, 0.013], [hit + 0.1, 0.006]],
+            // it cannot wait either: slowly nearer through the silence, and let go by the last drop
+            push: motion.now < hit ? 0.06 * during(u, 0.1, hit) : u < DROPS[3] ? 0.075 * during(u, 3.42, 5) : 0.075 * during(DROPS[3], 3.42, 5) * (1 - spring(u - DROPS[3], 200, 15)),
+            at: motion.now < hit ? [0.76, 0.72] : [0.3, 0.58],
             cup: { x: 0.8, y: 0.835 },
             front: (g) => {
               const n = p.number
@@ -47,7 +50,7 @@
               motion.vessel(g, u, n, { kind: 'coffee', level, slosh, hits: [[hit, 0.12], ...DROPS.map((t) => [t, 0.035])] })
               DROPS.forEach((t, i) => motion.splash(g, u, t, x, n.y + n.h * (1 - level), i < 3 ? 6 : 14, i < 3 ? 0.42 : 0.8, 'coffee'))
               motion.big(g, u, p.word, { how: 'slam', hits: [[DROPS[3] + 0.34, 0.12]] })
-              motion.small(g, u, p.small, { times: [2.5, 2.74, 2.92] })
+              motion.small(g, u, p.small, { times: [2.5, 2.78] })
             },
           })
         }),

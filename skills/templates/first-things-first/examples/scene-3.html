@@ -14,7 +14,7 @@
       const { W, H, S } = motion.page()
       const { mix, during, clamp, spring, C } = motion
       motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
-      const SAY = [[0.12, 0.38, 'Two.', 1], [0.98, 1.36, 'Water.', 1], [1.66, 1.8, 'The'], [1.82, 2.1, 'whole'], [2.12, 2.5, 'glass.', 1], [4.14, 4.5, 'Good.', 1]]
+      const SAY = [[0.12, 0.38, 'Two.', 1], [0.98, 1.36, 'Water.', 1], [1.66, 1.9, 'All'], [1.92, 2.04, 'of'], [2.06, 2.4, 'it.', 1], [4.14, 4.5, 'Good.', 1]]
       const [FROM, TO] = [0.5, 1.34] // it is poured
       const [SIP, DRY] = [2.86, 3.86] // it is drunk
       const GULPS = [2.8, 3.04, 3.28, 3.52]
@@ -27,9 +27,9 @@
       window.renderAt = kcParts(
         [
           { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.255, w: S * 0.6, h: S * 0.96, startAt: 8.1 },
-          { id: 'number', lane: 'type', text: '#2', from: 0.04, x: S * 0.09, y: S * 0.88, w: S * 0.36, h: S * 0.28, size: S * 0.324, color: C.cream },
-          { id: 'word', lane: 'type', text: 'WATER', from: 0.96, x: S * 0.455, y: S * 1., w: S * 0.4, h: S * 0.16, size: S * 0.186, color: C.cream },
-          { id: 'small', lane: 'type', text: 'the whole glass', from: 1.66, x: S * 0.46, y: S * 0.905, w: S * 0.4, h: S * 0.08, size: S * 0.076, color: C.cream },
+          { id: 'number', lane: 'type', text: '#2', from: 0.04, x: S * 0.112, y: S * 0.908, w: S * 0.3, h: S * 0.252, size: S * 0.292, color: C.cream },
+          { id: 'word', lane: 'type', text: 'WATER', from: 0.96, x: S * 0.428, y: S * 1.015, w: S * 0.292, h: S * 0.145, size: S * 0.168, color: C.cream },
+          { id: 'small', lane: 'type', text: 'all of it', from: 1.66, x: S * 0.437, y: S * 0.915, w: S * 0.283, h: S * 0.08, size: S * 0.088, color: C.cream },
         ],
         motion.film((g, u, p) => {
           const drunk = GULPS.reduce((sum, t) => sum + during(u, t + 0.08, t + 0.3) / GULPS.length, 0)
@@ -39,6 +39,9 @@
           motion.scene(g, u, p.speaker, {
             view: VIEW.findLast(([t]) => motion.now >= t)[1],
             act: { pose: POSE, say: motion.now > 2.6 && motion.now < DRY ? [[2.6, DRY, 'oo']] : SAY, blink: [1.9, 3.3, 4.5] },
+            // a step nearer with each gulp, and back when the glass is empty
+            push: GULPS.reduce((sum, t) => sum + 0.02 * spring(u - t - 0.06, 200, 18), 0) * (1 - during(u, DRY + 0.05, DRY + 0.3)),
+            at: [0.5, 0.52],
             cup: { x: 0.83, y: 0.835 },
             front: (g, all) => {
               const lip = motion.mouth(all, LIP)
@@ -53,7 +56,7 @@
               motion.splash(g, u, FROM + 0.5, x, n.y + n.h * 0.3, 12, 0.6)
               motion.splash(g, u, TO + 0.06, x, n.y + S * 0.01, 14, 0.7)
               motion.big(g, u, p.word, { hits: [[TO + 0.08, 0.1], [DRY + 0.05, 0.12]] })
-              motion.small(g, u, p.small, { times: [1.66, 1.82, 2.12] })
+              motion.small(g, u, p.small, { times: [1.66, 1.92, 2.06] })
             },
           })
         }),
