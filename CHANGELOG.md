@@ -2,7 +2,7 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
-## 0.2.0 - 2026-12-31
+## 0.2.1 - 2026-12-31
 
 ### A new window, easier to find your way in
 
@@ -53,9 +53,10 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 - **Small, quiet sounds on what happens.** A tap when something lands, a page that slides, a warm note at the end. Move, mute or delete each one, or choose No sound before you start.
 
-### Stickman, a new Template
+### 18 new Templates
 
-- **Stories without a face on camera.** Stick figures walk, trip, climb, throw and catch, in wide, tall and square videos.
+- **Nine for talking to the camera.** Things circle your head, you lean out of a picture frame, twelve of you disagree, or the whole room changes while you talk.
+- **Nine with stick figures.** For stories without a face on camera: ink, crayon, pixels, warm paper and more. Each says who made the look.
 
 ### Updates inside KapeCut
 

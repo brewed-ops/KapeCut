@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "Coffee crime",
-  "line": "One line of ink leaves the speaker's cup and runs through a newspaper, a comic page and a wall of houses, until it writes the word the story is about.",
+  "line": "A line of ink leaves the speaker's cup and runs through a newspaper, a comic and a wall of houses, until it writes what the story is about.",
   "kinds": ["story", "talking", "explainer", "social"],
   "goodFor": "A true story from the past, told by one person",
   "bring": "A video of you talking, a true story with a year in it, and the one thing nobody could stop",

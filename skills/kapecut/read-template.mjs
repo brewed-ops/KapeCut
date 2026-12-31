@@ -9,7 +9,7 @@ export const MADE = ['clip.mp4', 'still.jpg']
 // The style screen may load dozens of each.
 const MAX_MB = { 'clip.mp4': 8, 'still.jpg': 1 }
 /** The longest texts, in characters. */
-export const MAX_TEXT = { name: 40, line: 140, goodFor: 80, bring: 140 }
+export const MAX_TEXT = { name: 40, line: 140, goodFor: 140, bring: 140 }
 /** Who made the look, when that was not whoever made the Template, and the licence it came under: the only text that may be left out. */
 const MAX_CREDIT = 80
 const MAX_KINDS = 6
