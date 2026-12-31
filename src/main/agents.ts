@@ -25,6 +25,7 @@ export type AgentEvent =
   | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
   /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
   | { kind: 'begins'; what: 'writes'; file: string }
+  | { kind: 'does' | 'begins'; what: 'opens' | 'searches' | 'gets' | 'sees'; file: string | null } // on the web: a page's host, nothing, a file's name; a Scene it looks at
   | { kind: 'needs-sign-in'; message: string }
   | { kind: 'plan-used-up'; message: string; resets?: string }
   | { kind: 'done' }
