@@ -81,7 +81,7 @@ const bridge: Bridge = {
     ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
-  updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine'), onStatus: (cb) => follow('updates:status', cb) },
+  updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },
   agent: {
     ...calls('agent', 'found', 'start', 'stop', 'ask', 'dropAsk', 'left', 'leave'),
     onAsks: (cb) => follow('agent:asks', cb),

@@ -47,6 +47,7 @@ import type { Brief } from '../renderer/new-project/brief'
 import { writeSession } from './session-file'
 import { servePack } from './pack-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
+import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 import { switches } from './switches'
@@ -131,6 +132,8 @@ let agent: ReturnType<typeof handleAgent> | undefined
 let studying: ReturnType<typeof handleStudy> | undefined
 // Connect your AI (#112), while it installs or signs in.
 let connecting: ReturnType<typeof handleConnect> | undefined
+// The newer version a Mac gets for itself (ADR 0006).
+let updating: ReturnType<typeof handleUpdates> | undefined
 
 // KAPECUT_TRUST=1 (the e2e tests and shots): no folder is asked about.
 const known = knownProjects(join(app.getPath('userData'), 'known-projects.json'), recent.saved)
@@ -533,7 +536,16 @@ app.whenReady().then(async () => {
   win.on('enter-full-screen', () => tell(contents, 'window:full-screen', true))
   win.on('leave-full-screen', () => tell(contents, 'window:full-screen', false))
   answerInStep('window:full-screen-now', () => win.isFullScreen())
-  handleUpdates(win.webContents)
+  updating = handleUpdates(contents, {
+    memory: updateMemory(join(app.getPath('userData'), 'updates.json'), app.getVersion(), settings.guideSeen),
+    busy: () =>
+      exporting() ? 'Your video is being exported. Update once it is done'
+      : agent?.busy() || studying?.busy() ? 'Your AI is still at work. Update once it is done'
+      : connecting?.busy() ? 'Your AI is being connected. Update once that is done'
+      : clips?.busy() ? 'Your files are being copied. Update once that is done'
+      : undefined,
+    settled: saved,
+  })
   handleAhead(win.webContents, {
     project: () => projectDir,
     serve: async (req) => withPolicy(await serve(req), switches.ELECTRON_RENDERER_URL),
@@ -640,9 +652,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || updating?.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {
