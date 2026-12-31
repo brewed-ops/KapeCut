@@ -5,7 +5,7 @@ import type { AgentName } from './agents'
 import { nextAi, orderOf, readNext, withNext } from './next-ai'
 import type { State } from './connect'
 
-const KEY: KeyInfo = { service: 'deepseek', name: 'DeepSeek', model: 'deepseek-flash', sees: true, kept: true }
+const KEY: KeyInfo = { service: 'deepseek', name: 'DeepSeek', address: 'https://api.deepseek.com', model: 'deepseek-flash', sees: true, kept: true }
 const GEMINI: KeyInfo = { ...KEY, service: 'gemini', name: 'Gemini', model: 'gemini-helium', maker: 'agy' }
 const ask = (o: { order: AgentName[]; ran: AgentName[]; out?: AgentName[]; maker?: KeyInfo['maker']; states?: Partial<Record<AgentName, State>> }) => {
   const asked: AgentName[] = []
@@ -64,6 +64,26 @@ test('an API key is in the list only for the service it was put there for, as an
   expect(orderOf(next, GEMINI)).toEqual(['claude'])
   expect(orderOf(next, null)).toEqual(['claude'])
   expect(orderOf(undefined, KEY)).toEqual([])
+})
+test('the yes to paying is for one address: the same model name at another one, or an entry that names no address, asks again', () => {
+  const own: KeyInfo = { service: 'other', name: 'my-model', address: 'https://one.test/v1', model: 'my-model', sees: false, kept: true }
+  const { next } = withNext(none, true, ['key', 'claude'], own)
+  expect(orderOf(next, own)).toEqual(['key', 'claude'])
+  expect(orderOf(next, { ...own, address: 'https://two.test/v1' })).toEqual(['claude'])
+  expect(orderOf({ on: true, order: ['key', 'claude'], key: 'other my-model' }, own)).toEqual(['claude'])
+})
+test('off always works, also once two entries became one maker; on takes one of each', () => {
+  const mine: KeyInfo = { ...KEY, service: 'openrouter', name: 'OpenRouter', address: 'https://openrouter.ai/api/v1' }
+  const on = withNext(none, true, ['claude', 'codex', 'key'], mine)
+  const became: KeyInfo = { ...mine, maker: 'claude' } // another model of the same service
+  const off = withNext(on, false, ['claude', 'codex', 'key'], became)
+  expect(off.next).toMatchObject({ order: ['claude', 'codex', 'key'] })
+  expect(off.next).not.toHaveProperty('on')
+  expect(() => withNext(off, true, ['claude', 'codex', 'key'], became)).toThrow(/same maker/)
+  // On still: another one may be moved or taken out, and a new twin is refused
+  expect(withNext(on, true, ['claude', 'key'], became).next!.order).toEqual(['claude', 'key'])
+  expect(() => withNext(withNext(none, true, ['claude'], became), true, ['claude', 'key'], became)).toThrow(/same maker/)
+  expect(withNext(on, false, ['claude', 'key'], null).next).toEqual({ order: ['claude'] }) // the key went meanwhile
 })
 test('what the file says is checked', () => {
   expect(readNext({ on: true, order: ['claude', 'claude', 'x', 'key', 'codex'], key: 'deepseek DeepSeek' })).toEqual({ on: true, order: ['claude', 'key', 'codex'], key: 'deepseek DeepSeek' })

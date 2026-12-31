@@ -8,8 +8,9 @@ so a change counts at once, also in a Run at work.
 
 - **One of each maker.** KapeCut never goes from one account to another of the same maker by itself (ADR 0035). A plan and an API key for the same maker's models are the same maker too (`makerOf` in
   `services.ts`, by address and by the name of the model), also through OpenRouter. In doubt it is the same maker. The list does not take the second one, main refuses it, and a Run passes over an AI whose maker
-  worked in it already. The Run keeps the accounts it began with. The other account stays one press away.
-- **An API key is in it only when the user puts it there**, with a line that each use costs money. That yes is for the service it was given for: another key's service takes it out of the list.
+  worked in it already. Another model of the same key can make two entries one maker later: turning the list off or taking one out always works, turning it on does not until one is out. The Run keeps the accounts it began with. The other account stays one press away.
+- **An API key is in it only when the user puts it there**, with a line that each use costs money. That yes is for the service and the address it was given for: another one takes it out of the list, and an entry
+  that names no address asks again.
 - What an AI can read beyond the film, that it sees no pictures, and that nobody can go on after it, is said before it is added.
 
 **Going on** is what "Go on" does: the next AI is started on the same files, with the brief, the finished Scenes, the hand edits and the asks that wait. Each AI has the model picked for it. The user's pick stays as it was.

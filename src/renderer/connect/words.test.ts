@@ -40,7 +40,7 @@ const now = (picked: Connected['picked'], claude: Connected['states']['claude'],
   const states = { claude, codex, agy, key: key ? ('ready' as const) : ('missing' as const) }
   return { accounts: [], picked, readsAll: null, states, used: usedOf(picked, states), key }
 }
-const KEY = { service: 'deepseek', name: 'DeepSeek', model: 'deepseek-flash', sees: true, kept: true } as const
+const KEY = { service: 'deepseek', name: 'DeepSeek', address: 'https://api.deepseek.com', model: 'deepseek-flash', sees: true, kept: true } as const
 test('beside Start: which AI will work, or that one is still to be picked', () => {
   expect(pickSays(null)).toEqual({ name: 'Your AI', act: 'Pick' })
   expect(pickSays(now(null, 'ready', 'missing'))).toEqual({ name: 'Claude', act: 'Change' })
