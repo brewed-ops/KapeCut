@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,6 +47,8 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     ff('-i', at('talk.mp4'), '-vn', '-c', 'copy', at('sound.m4a'))
     ff('-f', 'lavfi', '-i', 'color=red:s=32x32', '-frames:v', '1', at('photo.jpg'))
     ff('-i', at('talk.mp4'), '-c', 'copy', at('stream.ts'))
+    // A stream in pieces, as a site sends it: its times are those of the whole stream.
+    ff(...flashes('30', 9), ...h264, '-g', '90', '-c:a', 'aac', '-f', 'hls', '-hls_time', '3', '-hls_segment_type', 'fmp4', '-hls_playlist_type', 'vod', at('all.m3u8'))
     writeFileSync(at('text.mp4'), 'only words')
     writeFileSync(at('empty.mov'), '')
     writeFileSync(at('half.mp4'), readFileSync(at('talk.mp4')).subarray(0, 2000))
@@ -167,6 +169,82 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
       expect(heard.length, name).toBeGreaterThan(1) // some lose the very first moment of their sound
       for (const t of heard) expect(Math.min(...flash.map((f) => Math.abs(f - t))), `${name}: ${flash} and ${heard}`).toBeLessThan(1 / 30) // a stream.ts cannot say that its AAC sound starts 21 ms early
     }
+  })
+
+  /** The length of a clip as openVideo (kc-video.ts) reads it. */
+  const asOpened = (project: string) => async (file: string) => {
+    const track = await new Input({ source: new BufferSource(readFileSync(join(project, file))), formats: ALL_FORMATS }).getPrimaryVideoTrack()
+    return { width: await track!.getDisplayWidth(), height: await track!.getDisplayHeight(), seconds: await track!.computeDuration() }
+  }
+
+  test('a clip whose sound cannot be read comes in without a voice, and that is said', async () => {
+    const project = temp('project')
+    const b = readFileSync(at('talk.mp4'))
+    const esds = b.indexOf('esds', b.indexOf('soun'))
+    const kind = b.indexOf(0x40, esds + 8) // 0x40: AAC
+    expect(b[kind - 5]).toBe(4)
+    b[kind] = 0xfe // a sound nobody has a decoder for, as an older ffmpeg has none for xHE-AAC
+    b.write('zz4a', b.indexOf('mp4a', b.indexOf('soun')))
+    writeFileSync(at('odd-sound.mp4'), b)
+    const got = await run(project, [at('odd-sound.mp4')])
+    expect(got).toMatchObject({ added: [{ file: 'footage/odd-sound.mp4', voice: null }], refused: [], unheard: [{ name: 'odd-sound.mp4', part: false }] })
+    expect(inside(project)).toEqual(['odd-sound.mp4'])
+    expect(await readFootage(project)).toEqual(got.added)
+    // Unless it is the disk that is full by then.
+    let asked = 0
+    const full = await run(temp('project'), [at('odd-sound.mp4')], { room: async () => (asked++ ? 1000 : 1e12) })
+    expect(full).toMatchObject({ added: [], refused: [{ name: 'odd-sound.mp4', why: 'the disk is full. Make some room, then add it again' }] })
+  })
+
+  test('of a sound with damage in it what can be read stays, and that is said', async () => {
+    const project = temp('project')
+    ff('-i', at('quiet.mp4'), '-f', 'lavfi', '-i', 'sine=d=3', '-c:v', 'copy', '-c:a', 'aac', at('hum.mp4'))
+    ff('-i', at('hum.mp4'), '-c', 'copy', '-bsf:a', 'noise=amount=20', at('scratched.mp4'))
+    const got = await run(project, [at('scratched.mp4')])
+    expect(got).toMatchObject({ added: [{ voice: 'footage/scratched.voice.flac' }], refused: [], unheard: [{ name: 'scratched.mp4', part: true }] })
+    expect(inside(project)).toEqual(['scratched.mp4', 'scratched.voice.flac'])
+  })
+
+  test('a clip whose sound track is empty has no voice', async () => {
+    const project = temp('project')
+    const b = readFileSync(at('talk.mp4'))
+    const soun = b.indexOf('soun')
+    for (const box of ['stts', 'stsc', 'stco']) b.writeUInt32BE(0, b.indexOf(box, soun) + 8)
+    b.writeUInt32BE(0, b.indexOf('stsz', soun) + 12)
+    writeFileSync(at('hollow.mp4'), b)
+    const got = await run(project, [at('hollow.mp4')])
+    expect(got).toEqual({ added: [expect.objectContaining({ voice: null })], already: [], refused: [], stopped: false }) // nothing was lost, so nothing is said
+    expect(inside(project)).toEqual(['hollow.mp4'])
+  })
+
+  test('a clip cut out of a long recording is as long as what plays, its sound in step', async () => {
+    const project = temp('project')
+    const late = ['-c', 'copy', '-output_ts_offset']
+    ff('-i', at('talk.mp4'), ...late, '10800', at('live.mp4'))
+    ff('-i', at('talk.mp4'), ...late, '60', at('live.mkv'))
+    writeFileSync(at('piece.mp4'), Buffer.concat(['init.mp4', 'all2.m4s'].map((f) => readFileSync(at(f)))))
+    const got = await run(project, ['live.mp4', 'live.mkv', 'piece.mp4'].map(at), { check: asOpened(project) })
+    expect(got.refused).toEqual([])
+    for (const { name, file, voice, seconds } of got.added) {
+      expect(Math.abs(seconds - 3), `${name}: ${seconds}`).toBeLessThan(0.05)
+      expect((await picture(join(project, file))).times[0], name).toBeLessThan(0.05)
+      const heard = clicks(join(project, voice!)).map((t) => t % 1).map((t) => Math.min(t, 1 - t))
+      expect(heard.length, name).toBeGreaterThan(1)
+      for (const t of heard) expect(t, `${name}: ${heard}`).toBeLessThan(0.03)
+    }
+  })
+
+  test('a video by any name its first bytes may have is one: hev1 is no photo, and a piece of a stream begins its own way', async () => {
+    const names = ['hev1.mp4', 'styp.mp4']
+    for (const [name, at4, word] of [[names[0], 8, 'hev1'], [names[1], 4, 'styp']] as const) {
+      const b = readFileSync(at('talk.mp4'))
+      b.write(word, at4)
+      writeFileSync(at(name), b)
+    }
+    writeFileSync(at('bare.mp4'), readFileSync(at('all2.m4s'))) // without the head that says what is in it
+    const got = await run(temp('project'), [...names, 'bare.mp4'].map(at))
+    expect(got.added.map((c) => c.name)).toEqual(names)
+    expect(got.refused).toEqual([{ name: 'bare.mp4', why: 'it is broken or not complete' }])
   })
 
   test('one that does not play even then is refused with what the app says, and leaves nothing', async () => {
@@ -450,6 +528,18 @@ describe('a list of files that cannot be read now', () => {
     await expect(takeFootage(project, [join(project, 'new.png')], { signal: new AbortController().signal, progress: () => {}, check: async () => ({ width: 1, height: 1, seconds: 0 }), into: 'follow' })).rejects.toThrow('brief.json cannot be used')
     await expect(moveClip(project, 'footage/talk.mp4')).rejects.toThrow('brief.json cannot be used')
     expect([readFileSync(list, 'utf8'), existsSync(join(project, 'footage/talk.mp4'))]).toEqual([was, true])
+  })
+  // As a folder a cloud keeps, for a moment.
+  test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('files that cannot be looked at now stay on it when it is written', async () => {
+    const { project, list } = listed()
+    chmodSync(join(project, 'footage'), 0o000)
+    try {
+      await setVoice(project, 'footage/song.mp3', true)
+    } finally {
+      chmodSync(join(project, 'footage'), 0o755)
+    }
+    expect(JSON.parse(readFileSync(list, 'utf8')).clips).toHaveLength(1)
+    expect((await readFootage(project)).map((c) => c.name)).toEqual(['talk.mp4'])
   })
   test.skipIf(!canHold)('held by another program: a moment is waited for, longer is said', { timeout: 20_000 }, async () => {
     const { project, list, was } = listed()
