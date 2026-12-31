@@ -1,0 +1,33 @@
+# For a while only: what Google's program reaches on Windows (ADR 0028)
+name: agy on Windows
+on:
+  push:
+    branches: [feat/other-ais]
+permissions:
+  contents: read
+jobs:
+  reach:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Google's own installer
+        run: |
+          irm https://antigravity.google/cli/install.ps1 | iex
+          Get-ChildItem "$env:LOCALAPPDATA\agy\bin"
+          & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
+          & "$env:LOCALAPPDATA\agy\bin\agy.exe" login --status; "status ends with $LASTEXITCODE"; $global:LASTEXITCODE = 0
+          [Environment]::GetEnvironmentVariable('Path', 'User')
+      - name: A film
+        if: always()
+        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; node scripts/check-ai-reads.mjs agy film
+      - name: A study
+        if: always()
+        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; node scripts/check-ai-reads.mjs agy study
+      - name: Started in the Project, as KapeCut never does (what lies there is to run)
+        if: always()
+        continue-on-error: true
+        run: $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"; $env:AGY_IN_PROJECT = "1"; node scripts/check-ai-reads.mjs agy film
