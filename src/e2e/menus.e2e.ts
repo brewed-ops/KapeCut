@@ -174,6 +174,8 @@ test('menus open by click or key, move with the arrows, follow the mouse once op
     await page.keyboard.press('ArrowUp') // round to the last
     await expect(item(page, 'Fit the Timeline')).toBeFocused()
     await page.keyboard.press('ArrowRight')
+    await expect(item(page, 'Voice...')).toBeFocused()
+    await page.keyboard.press('ArrowDown')
     await expect(item(page, 'Add audio at the playhead')).toBeFocused()
     // A list opens to the right, the left arrow shuts it.
     await page.keyboard.press('ArrowRight')
@@ -302,7 +304,7 @@ test('the native menu bar holds the same items and runs the same commands', asyn
       await expect.poll(async () => (await native(app, menu)).filter((i) => !/^(close|quit)$/.test(i.role ?? '')).map((i) => i.label)).toEqual(shown)
       await page.keyboard.press('Escape')
     }
-    expect((await native(app, 'Sound'))[0].rows).toEqual(['tone.wav'])
+    expect((await native(app, 'Sound')).find((i) => i.label === 'Add audio at the playhead')?.rows).toEqual(['tone.wav'])
     await clickNative(app, 'Scene', 'Next Scene')
     await expect(frame(page)).toHaveText('F 15')
     await clickNative(app, 'Edit', 'Hide done Notes')

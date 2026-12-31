@@ -5,7 +5,8 @@ import { isDeepStrictEqual as same } from 'node:util'
 import { parseProject, parseStart, whyKept, type Audio, type SceneEntry } from '../renderer/viewer/project'
 import { editKey, withChanges } from '../renderer/viewer/edits'
 import { fileOf, plainEntry, stripOf } from '../renderer/viewer/strips'
-import { followed, withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
+import { followed, stretchesAfter, withJoins, type TimeShift } from '../renderer/timeline/strip-edits'
+import type { OverFilm } from '../renderer/viewer/effects'
 import { applyChanges, changesBetween } from './changes'
 import { EDITS, readHandEdits, readHandChange, writeHandEdits, type HandEdits } from './hand-edits'
 import { createHandWins, type HandWins, type Lost } from './hand-wins'
@@ -200,7 +201,7 @@ export function putBack(dir: string, taken = false): Promise<void> {
 export const keepOutside = (dir: string): Promise<void> => queued(async () => handOf(dir)?.keep())
 
 /** What the page may change in project.json through saveEdit. A new kind of edit adds its key here. */
-const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows', 'over', 'captions'] as const
+const EDITABLE = ['name', 'audio', 'platforms', 'markers', 'scenes', 'soundFollows', 'over', 'captions', 'effects'] as const
 type Editable = (typeof EDITABLE)[number]
 
 /**
@@ -568,7 +569,7 @@ export function deleteScene(dir: string, index: unknown, file: unknown, trash: (
   })
 }
 
-/** The sounds and markers of project.json after the film got longer or shorter before them; a locked sound stays (#100), and a clip's voice, whose start is Scene time. */
+/** The sounds, the markers and the effects over the film of project.json after the film got longer or shorter before them; a locked sound stays (#100), and a clip's voice, whose start is Scene time. */
 const follow = (json: Record<string, unknown>, cut: TimeShift) => {
   const moved = (key: 'audio' | 'markers', time: string) => {
     const list = json[key] as Record<string, unknown>[] | undefined
@@ -576,7 +577,7 @@ const follow = (json: Record<string, unknown>, cut: TimeShift) => {
     const times = followed(list.map((e) => e[time] as number), cut)
     return { [key]: list.map((e, i) => (e.locked || e.scene !== undefined ? e : { ...e, [time]: times[i] })) }
   }
-  return { ...moved('audio', 'start'), ...moved('markers', 'time') }
+  return { ...moved('audio', 'start'), ...moved('markers', 'time'), ...(json.effects !== undefined && { effects: stretchesAfter(json.effects as OverFilm[], [cut]) }) }
 }
 
 /** Moves the page `file`, which no entry of `scenes` names (one that is off counts), to the OS trash. Queued with saveEdit. */

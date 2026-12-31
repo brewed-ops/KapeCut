@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Mix } from '../viewer/joins'
-import { sceneLayout, type SceneState } from '../viewer/scene-layout'
+import { sceneLayout, type Drawn, type SceneState } from '../viewer/scene-layout'
 import { drawEachFrame } from './draw-each-frame'
 
 // Scenes that log each draw as "<name> draw <Scene time>"; add logs "add <name> <video time> <duration>".
@@ -61,7 +60,7 @@ it('draws the moments each Strip shows: trimmed, sped up, held, off, on the one 
 it('at a join asks for both moments at once, as the layout has them, also when a range begins in it', async () => {
   const r = recorder({ a: 1, b: 1 })
   const layout = sceneLayout([{ file: 'a', total: 1, to: 0.2 }, { file: 'b', total: 1, join: { kind: 'fade', length: 0.1 } }], 30)
-  const mix = async (m: Mix, page: (file: string) => (typeof r.scenes)[number]) => (r.log.push(`mix ${m.out.file} ${m.out.sceneTime.toFixed(3)} ${m.in.file} ${m.in.sceneTime.toFixed(3)} ${m.p}`), page(m.in.file))
+  const mix = async ({ mix: m }: Drawn, page: (file: string) => (typeof r.scenes)[number]) => (r.log.push(`mix ${m!.out.file} ${m!.out.sceneTime.toFixed(3)} ${m!.in.file} ${m!.in.sceneTime.toFixed(3)} ${m!.p}`), page(m!.in.file))
   const go = (range?: { from: number; to: number }) => drawEachFrame<(typeof r.scenes)[number]>({ layout, page: (file) => r.scenes.find((s) => s.name === file)!, mix, fps: 30, range, add: r.add, signal: new AbortController().signal, onProgress: () => {} })
   await go()
   const mixed = r.log.filter((l) => l.startsWith('mix'))

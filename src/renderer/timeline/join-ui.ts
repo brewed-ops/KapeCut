@@ -4,9 +4,9 @@ import { inTurn } from '../menus/turn'
 import type { SceneEntry } from '../viewer/project'
 import { frameAt, frameCount, tidyFine } from '../viewer/project-time'
 import type { SceneCut } from '../viewer/scene-layout'
-import { fileOf, stripOf, type Join } from '../viewer/strips'
+import { fileOf, plainEntry, stripOf, type Join, type JoinKind, type Side } from '../viewer/strips'
 import type { EdgeDrag } from './edge-drag'
-import { colourOf, JOIN_ROWS, POP_ROWS, rowOf } from './join-rows'
+import { colourOf, JOIN_NAMES, JOIN_ROWS, joinLike, nameOf, rowOf, SIDE_NAMES, takes, withColour, withSide } from './join-rows'
 import type { Select } from './select-ui'
 import { NONE, placeIn } from './selection'
 import { readoutOf } from './trim'
@@ -27,8 +27,10 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   const { fps, drag, select, film } = o
   const layer = $('joins')
   const pop = $('join-pop')
-  const [title, kind, colour] = [$('join-pop-title'), $('join-kind') as HTMLSelectElement, $('join-colour') as HTMLInputElement]
-  kind.replaceChildren(...POP_ROWS.map(({ id, label }) => Object.assign(document.createElement('option'), { value: id, textContent: label })))
+  const [title, kind, side, colour] = [$('join-pop-title'), $('join-kind') as HTMLSelectElement, $('join-side') as HTMLSelectElement, $('join-colour') as HTMLInputElement]
+  const options = (names: Record<string, string>) => Object.entries(names).map(([value, textContent]) => Object.assign(document.createElement('option'), { value, textContent }))
+  kind.replaceChildren(...options(JOIN_NAMES))
+  side.replaceChildren(...options(SIDE_NAMES))
 
   let cuts: SceneCut[] = [] // as drawn
   let held: { at: number; scenes: SceneEntry[] } | undefined // the join picked, by its Strip's place in that list
@@ -44,13 +46,13 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
   }
   const cutAt = (at: number) => film.cuts().find((c) => c.scene === at)
   const framesOf = (c: SceneCut) => frameCount(c.end - c.start, fps)
-  const says = (c: SceneCut, join: Join) => `${rowOf(join).label} into ${fileOf(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
+  const says = (c: SceneCut, join: Join) => `${nameOf(join)} into ${fileOf(film.scenes()[c.scene])}, ${framesOf(c) ? `${(c.end - c.start).toFixed(2)}s` : 'no room for it'}`
 
   let told: string | undefined // of the one picked, as the line under the Timeline has it
   const about = () => {
     const on = picked()
     const cut = on && cutAt(on.at)
-    return on && (cut ? `${says(cut, on.join)}. Comma and full stop change its length, Delete removes it` : `${rowOf(on.join).label}, not shown here`)
+    return on && (cut ? `${says(cut, on.join)}. Comma and full stop change its length, Delete removes it` : `${nameOf(on.join)}, not shown here`)
   }
   const changed = select.also({
     says: () => (told = about()),
@@ -108,9 +110,10 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     const cut = on && cutAt(on.at)
     if (!on || !cut) return void close()
     title.textContent = `Join, ${framesOf(cut) ? `${(cut.end - cut.start).toFixed(2)}s` : 'no room'}`
-    const { id } = rowOf(on.join)
-    kind.value = id.startsWith('dip') ? 'dip' : id
-    colour.parentElement!.hidden = on.join.kind !== 'dip'
+    kind.value = on.join.kind
+    side.parentElement!.hidden = !takes(on.join.kind, 'side')
+    side.value = on.join.side ?? 'right'
+    colour.parentElement!.hidden = !takes(on.join.kind, 'color')
     colour.value = colourOf(on.join)
   }
   const show = () => {
@@ -126,8 +129,9 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     const on = picked()
     if (on && !set(on.at, to(on.join))) fill()
   })
-  kind.addEventListener('change', () => change(({ length }) => ({ ...POP_ROWS.find((r) => r.id === kind.value)!.like, length })))
-  colour.addEventListener('change', () => change((join) => (join.kind === 'dip' ? { kind: 'dip', length: join.length, ...(colour.value !== '#000000' && { color: colour.value }) } : join)))
+  kind.addEventListener('change', () => change((join) => joinLike(kind.value as JoinKind, join)))
+  side.addEventListener('change', () => change((join) => withSide(join, side.value as Side)))
+  colour.addEventListener('change', () => change((join) => (takes(join.kind, 'color') ? withColour(join, colour.value) : join)))
   $('join-remove').addEventListener('click', () => inTurn(() => {
     const on = picked()
     if (on && select.joinTo(on.at, undefined, 'Remove join')) ((held = undefined), changed())
@@ -141,7 +145,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
         const cut = target()
         if (!cut) return []
         const { join } = cut
-        const rows = JOIN_ROWS.map((r) => ({ arg: r.id, label: r.label, checked: !!join && rowOf(join).id === r.id }))
+        const rows = JOIN_ROWS.map((r) => ({ arg: r.id, label: r.label, checked: !!join && rowOf(join) === r.id }))
         const now = framesOf(cut)
         const lengths = join ? [{ arg: 'longer', label: 'A Frame longer', enabled: now < cut.most }, { arg: 'shorter', label: 'A Frame shorter', enabled: now > 1 }] : []
         return [{ arg: 'none', label: 'No join', checked: !join }, ...rows, ...lengths]
@@ -224,7 +228,7 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     bar.setAttribute('aria-keyshortcuts', 'Enter ArrowLeft ArrowRight Delete')
     bar.title = has ? `${text}\nClick to change it, drag an end to set how long, Delete to remove it` : text
     if (has) {
-      bar.append(Object.assign(document.createElement('span'), { textContent: rowOf(c.join!).label.split(' from ')[0] })) // its side is in the title
+      bar.append(Object.assign(document.createElement('span'), { textContent: nameOf(c.join!).split(' from ')[0] })) // its side is in the title
       for (const edge of ['start', 'end']) el.append(Object.assign(document.createElement('i'), { className: edge, title: 'Drag to make the join longer or shorter' }))
     }
     el.addEventListener('mousedown', (e) => (e.preventDefault(), (document.activeElement as HTMLElement | null)?.blur())) // as on a Strip: the arrows still step a Frame
@@ -251,7 +255,27 @@ export function wireJoins(o: { fps: number; strips: HTMLElement; track: HTMLElem
     return el
   }
 
+  /** The cut nearest to x px from the track's left, for a tile that is dragged over the Timeline. */
+  const cutNear = (x: number) => film.cuts().reduce<SceneCut | undefined>((a, b) => (a && Math.abs(a.cut * o.scale() - x) <= Math.abs(b.cut * o.scale() - x) ? a : b), undefined)
   return {
+    /** The cut that a tile of the Effects tab is for, and the join there. */
+    target,
+    cutNear,
+    /** Gives that cut a join of this kind, or takes the one there out; and picks it. */
+    put(cut: SceneCut | undefined, kind: JoinKind | undefined) {
+      if (!cut) return none(), false
+      if (!kind) return !!cut.join && select.joinTo(cut.scene, undefined, 'Remove join') && ((held = undefined), changed(), true)
+      if (!cut.most && !cut.join) return noRoom(), false
+      return set(cut.scene, joinLike(kind, cut.join ?? { length: newLength(cut) }))
+    },
+    /** Changes the join there. hold: as in select-ui.ts. */
+    change: (cut: SceneCut, join: Join, hold?: string) => set(cut.scene, join, hold),
+    /** The same join on every cut that has room, as one step for Undo. */
+    putAll(join: Join) {
+      const to = new Set(film.cuts().filter((c) => c.most).map((c) => c.scene))
+      if (!to.size) return none()
+      select.change('Same join on all cuts', { scenes: film.scenes().map((s, i) => (to.has(i) ? plainEntry({ ...stripOf(s), join }) : s)) }, [], NONE)
+    },
     /** The Timeline is laid out: Project time t is t * scale() from the track's left. rows: the Strips as drawn. */
     layout(rows: readonly { start: number; end: number }[]) {
       cuts = film.cuts()

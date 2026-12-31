@@ -79,3 +79,12 @@ test('a clip\'s voice is not moved after the Scenes and not copied: it goes wher
   expect(edited(on, [{ at: 0, by: 1 }], () => ({}))).toEqual({ audio: [voice, sound('b.wav', 3)] })
   expect(copied(on, toggled(toggled(only('strip', 1), 'sound', 0), 'sound', 1), [{ start: 0, end: 1 }, { start: 1, end: 2 }])).toEqual({ scenes: ['a.html'], audio: [sound('b.wav', 1)] })
 })
+
+test('effects over the film go along with the Scenes when the sounds do, and one whose time is gone goes', () => {
+  const effects = [{ id: 'e1', kind: 'grain' as const, start: 1, end: 5 }, { id: 'e2', kind: 'blur' as const, start: 2.2, end: 2.8 }, { id: 'e3', kind: 'glow' as const, start: 6, end: 7 }]
+  const film: Film = { scenes: ['a.html'], audio: [], effects, soundFollows: true }
+  const cut = (f: Film) => edited(f, [{ at: 2, by: -1 }], () => ({ scenes: ['a.html'] })).effects
+  expect(cut(film)).toEqual([{ ...effects[0], end: 4 }, { ...effects[2], start: 5, end: 6 }])
+  expect(cut({ ...film, soundFollows: false })).toBeUndefined()
+  expect(edited(film, [{ at: 9, by: 1 }], () => ({})).effects).toBeUndefined()
+})

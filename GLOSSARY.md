@@ -43,8 +43,16 @@ Making one Strip two at the playhead, which together show what it did, Frame for
 _Avoid_: cut, blade, razor
 
 **Join**:
-How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push or a wipe, over a few Frames around the cut (ADR 0013). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
-_Avoid_: transition, effect
+How a Strip comes in from the one before, when that is not a hard cut: a cross fade, a dip to a colour, a push, a whip or another of the 21 kinds, over a few Frames around the cut (ADR 0013, 0032). The film keeps its length: both Scenes play on into what was trimmed off there, or hold their outer Frame. At most half of each Strip. It goes when either of its two Scenes is taken out.
+_Avoid_: effect. The window calls it a transition where a user looks for one (the Effects tab)
+
+**Effect**:
+What KapeCut draws over a finished picture: on one Strip, for all or a part of it, or over a stretch of the film whatever Strips are there (ADR 0032). Several lie over each other in the user's order. It is an entry of project.json, never code in a Scene.
+_Avoid_: filter, plugin
+
+**Look**:
+A ready colour for a Strip with one slider for its strength, beside the eight sliders of its colour by hand (ADR 0032).
+_Avoid_: filter, preset, LUT
 
 **Scene error**:
 Why a Scene cannot draw: it failed to open (no `renderAt`, wrong canvas size) or threw while drawing. The Stage shows either on a SCENE ERROR overlay. One that failed to open is also marked in the Scenes grid and on the Timeline, and Export refuses until it is fixed.

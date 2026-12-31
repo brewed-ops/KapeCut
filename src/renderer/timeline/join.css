@@ -27,6 +27,7 @@ main[data-replay] .joins { display: none; } /* a Replay build lays the Strips on
 #join-pop { position: fixed; inset: auto; margin: 0; width: 230px; color: var(--text); background: linear-gradient(var(--panel-2) 0 0), var(--bg); }
 #join-pop:not(:popover-open) { display: none; }
 #join-pop select { width: 100%; height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: 8px; background: var(--panel-2); color: var(--text); font: 500 13px/var(--lead-label) var(--sans); }
+#join-pop label select { width: 130px; }
 #join-pop select:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 #join-pop option { background: var(--panel-2); color: var(--text); }
 #join-pop label { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); }

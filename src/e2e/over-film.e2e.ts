@@ -135,3 +135,37 @@ test('a logo is laid on the Stage and one behind another, and the Export has eac
     await app.close()
   }
 })
+
+test('a logo keeps its colour over Scenes in black and white, across their join, on the Stage as in the Export', async () => {
+  const out = join(dir, 'out.mp4')
+  const grey = { look: 'mono', strength: 1 }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: SIZE, fps: 30, scenes: [{ file: 'a.html', color: grey }, { file: 'b.html', color: grey, join: { kind: 'whip', length: 0.4 } }], audio: [] }))
+  const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+  try {
+    const tile = page.locator('#file-list li[data-file="logo.png"]')
+    await tile.focus()
+    await page.keyboard.press('Alt+Enter')
+    await expect.poll(() => read().over?.length).toBe(1)
+    await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+    const raw = ffmpeg('-i', out, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '360x640', '-')
+    const green = ([r, g, b]: number[]) => g > 200 && g - r > 80 && g - b > 80 // a picture of the window has the colours of its screen
+    const greyed = (rgb: number[]) => Math.max(...rgb) - Math.min(...rgb) < 12
+    for (const f of [15, 28, 42]) {
+      const inFile = (x: number, y: number) => [...raw.subarray((f * 640 + Math.floor(640 * y)) * 1080 + Math.floor(360 * x) * 3).subarray(0, 3)]
+      await seek(page, f / 30)
+      // As the user sees it: a picture of the window, so what lies behind something else does not count.
+      const seen = async (x: number, y: number) => {
+        const at = await boxOf(page.locator('.stage iframe.over'))
+        const png = await page.screenshot({ clip: { x: at.x + at.width * x, y: at.y + at.height * y, width: 2, height: 2 } })
+        return [...execFileSync('ffmpeg', ['-v', 'error', '-i', '-', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1x1', '-'], { input: png })]
+      }
+      await expect.poll(async () => green(await seen(0.7, 0.16)), { message: `the logo on the Stage at Frame ${f}` }).toBe(true)
+      await expect.poll(async () => greyed(await seen(0.5, 0.6)), { message: `the Scene on the Stage at Frame ${f}` }).toBe(true)
+      expect(green(inFile(0.7, 0.16)), `the logo in the file at Frame ${f}: ${inFile(0.7, 0.16)}`).toBe(true)
+      expect(greyed(inFile(0.5, 0.6)), `the Scene in the file at Frame ${f}: ${inFile(0.5, 0.6)}`).toBe(true)
+    }
+  } finally {
+    await app.close()
+  }
+})

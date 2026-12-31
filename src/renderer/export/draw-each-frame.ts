@@ -1,6 +1,5 @@
 import type { Frames } from '../timeline/range'
-import type { Mix } from '../viewer/joins'
-import type { SceneLayout } from '../viewer/scene-layout'
+import type { Drawn, SceneLayout } from '../viewer/scene-layout'
 
 /** A Scene page open for the Export. */
 export type Scene = { renderAt: (t: number) => unknown }
@@ -10,8 +9,8 @@ type Options<S extends Scene> = {
   layout: SceneLayout
   /** The one page of a Scene, however many Strips it has. */
   page: (file: string) => S
-  /** Draws the two moments of a join as one picture (viewer/joins.ts). Left out: a film without joins. */
-  mix?: (mix: Mix, page: (file: string) => S) => Promise<S>
+  /** Draws a join, or a Scene with effects, as one picture (viewer/joins.ts). Left out: a film without any. */
+  mix?: (drawn: Drawn, page: (file: string) => S) => Promise<S>
   /** What lies over the film: ready draws it at Project time t, lay puts it over the picture of the Scenes. Left out: nothing does. */
   over?: { ready: (t: number) => unknown; lay: (scene: S) => S }
   fps: number
@@ -38,9 +37,9 @@ export async function drawEachFrame<S extends Scene>({ layout, page, mix, over, 
     signal.throwIfAborted()
     await over?.ready(n / fps) // first, as the picture of a Scene may be gone after a wait
     const { file, sceneTime } = layout.locate(n / fps)
-    const both = mix && layout.mixAt(n / fps)
-    const scene = both ? await mix(both, page) : page(file)
-    if (!both) await scene.renderAt(sceneTime)
+    const drawn = mix && layout.drawnAt(n / fps)
+    const scene = drawn ? await mix(drawn, page) : page(file)
+    if (!drawn) await scene.renderAt(sceneTime)
     await add(over ? over.lay(scene) : scene, (n - from) / fps, 1 / fps)
     onProgress((n + 1 - from) / (to - from))
   }
