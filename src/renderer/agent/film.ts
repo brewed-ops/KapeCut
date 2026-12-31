@@ -1,4 +1,5 @@
 import type { Step } from '../pauses/pauses'
+import type { BrandToKeep } from '../brand/kept'
 import type { Beat } from '../viewer/events'
 
 // What main and the page tell each other while the user's AI makes or changes a film (#118).
@@ -11,12 +12,12 @@ export type Ask = { id: number; text: string; at: number; state: 'waiting' | 'wo
 export const MAX_ASK = 2000
 
 /** What KapeCut found wrong in a Scene by drawing it. why: for the AI. */
-export const FAULTS = ['broken', 'blank', 'past', 'zone', 'over', 'voice', 'cut'] as const
+export const FAULTS = ['broken', 'blank', 'past', 'zone', 'over', 'voice', 'cut', 'brand'] as const
 export type Fault = { kind: (typeof FAULTS)[number]; scene: string; why: string }
 /** One Scene as KapeCut drew it. jumps: the Scene times asked about at which the picture really jumps. picture: Frames of it side by side, a JPEG. beats: of its Scene, said once. */
 export type Seen = { file: string; total: number | null; frames: number; faults: Fault[]; notes: string[]; jumps: number[]; picture: Uint8Array | null; beats?: Beat[] }
-/** jumps: where to look for a cut inside a Scene, by its place in the film. */
-export type Look = { jumps: number[][]; pictures: boolean }
+/** jumps: where to look for a cut inside a Scene, by its place in the film. brand: what its Scenes have to keep to (ADR 0041). */
+export type Look = { jumps: number[][]; pictures: boolean; brand?: BrandToKeep }
 
 /** What main asks the page about the film (film/page.ts). */
 export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' } | { kind: 'silences'; file: string; step: Step }

@@ -1,4 +1,5 @@
 import { clipControls, type Speaker } from '../by-hand/clip-controls'
+import { brandColours } from '../brand/film-brand'
 import { icon } from '../icons'
 import { overControls, type OverActions } from '../over/over-controls'
 import type { OverItem } from '../over/over'
@@ -198,13 +199,15 @@ export function partControls(o: {
       code.value = now()
       code.blur()
     })
+    const own = brandColours(now, pick)
+    update.push(own.update)
     let listed = ''
     const swatches = make('div', 'film')
     swatches.role = 'group'
     swatches.ariaLabel = 'Colours of the film'
     update.push(() => {
       // While one is tried out the film has it too: the row stays as it was.
-      const all = trying ? listed.split(',') : o.colours().slice(0, MAX_COLOURS)
+      const all = trying ? listed.split(',') : o.colours().filter((c) => !own.has(c)).slice(0, MAX_COLOURS)
       if (all.join() !== listed) {
         const had = swatches.contains(document.activeElement)
         listed = all.join()
@@ -225,7 +228,7 @@ export function partControls(o: {
     })
     const any = make('div', 'any') // stay together where the row wraps
     any.append(picker, code)
-    line.append(swatches, any)
+    line.append(own.el, swatches, any)
     row('Colour', ['color'], line)
   }
 
@@ -300,15 +303,16 @@ export function partControls(o: {
           box.append(away)
           times()
           if (own.text !== undefined) words()
+          const speaker: Speaker = { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }
           const clip = own.zoom !== undefined && o.clip(next!)
           if (clip) {
-            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker: { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
             box.append(...more.rows)
             update.push(more.update)
           }
           const over = o.over(next!)
           if (over) {
-            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, actions: o.overActions })
+            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, speaker, actions: o.overActions })
             box.append(...more.rows)
             update.push(more.update)
           }

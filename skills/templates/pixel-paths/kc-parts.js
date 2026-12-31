@@ -378,7 +378,8 @@ globalThis.kcParts ??= (() => {
       g.fillStyle = v.edge
       g.beginPath()
       g.roundRect(-w / 2 - edge, -h / 2 - edge, w + edge * 2, h + edge * 2, round ? round + edge : 0)
-      g.fill()
+      if (v.cut) g.roundRect(-w / 2, -h / 2, w, h, round) // the film shows through beside the speaker
+      g.fill('evenodd')
       bare(g)
     } else shade(g, k, v, Math.min(thin, 200))
     const put = (to) => {
@@ -480,18 +481,28 @@ globalThis.kcParts ??= (() => {
     }
     if (v.kind !== 'clip') return
     // Each has a reader of its own, as two of one clip may be at two moments.
-    const key = `${v.id} ${v.file}`
-    let has = files.get(key)
-    if (!has) {
-      const video = kcVideo(new URL(urlOf(v.file), location.href).href)
-      files.set(key, (has = { video }))
-      video.ready.catch(() => {})
+    const reader = (file) => {
+      const key = `${v.id} ${file}`
+      let has = files.get(key)
+      if (!has) {
+        const video = kcVideo(new URL(urlOf(file), location.href).href)
+        files.set(key, (has = { video }))
+        video.ready.catch(() => {})
+      }
+      return has.video.ready.catch(gone(file)).then(() => has.video)
     }
-    return has.video.ready.catch(gone(v.file)).then(() => has.video.frameAt(Math.min(Math.max(0, (v.start ?? 0) + (t - v.from) * (v.speed ?? 1)), Math.max(0, has.video.duration - 1e-3))))
+    return reader(v.file).then((clip) => {
+      const at = secondOf(v, t, clip.duration)
+      return isCut(v, at) ? reader(v.cut.file).then((speaker) => speaker.frameAt(at)) : clip.frameAt(at)
+    })
   }
+  /** The second of its file a clip over the film shows at t; past its end it holds the last picture. */
+  const secondOf = (v, t, duration) => Math.min(Math.max(0, (v.start ?? 0) + (t - v.from) * (v.speed ?? 1)), Math.max(0, duration - 1e-3))
+  /** Whether the speaker alone is shown then (ADR 0033). The cut-out has the seconds of the clip; where it has none the clip is shown. */
+  const isCut = (v, at) => !!v.cut && at > v.cut.from - 0.02 && at < v.cut.to + 0.02
   /** Lets go of the files nothing shows any more. */
   const keepFiles = (parts) => {
-    const used = new Set(parts.flatMap((p) => (p.file ? [p.file, `${p.id} ${p.file}`] : [])))
+    const used = new Set(parts.flatMap((p) => (p.file ? [p.file, `${p.id} ${p.file}`, ...(p.cut ? [`${p.id} ${p.cut.file}`] : [])] : [])))
     for (const [key, { video }] of files) if (!used.has(key)) (video?.close(), files.delete(key))
   }
 

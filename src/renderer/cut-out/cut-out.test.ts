@@ -20,7 +20,7 @@ test('the line says the time left, what is wrong with the result, and what was n
   expect(lineSays({ kind: 'working', ask, done: 0.4, left: 170 })).toEqual({ text: 'Cutting out the speaker of talk.mp4. About 3 minutes left.', done: 0.4, buttons: [{ says: 'Stop', does: 'stop' }] })
   const done = (seen: { seconds: number; rough: number; nobody: number }) => lineSays({ kind: 'done', ask, cut, seen })!.text
   expect(done({ seconds: 12, rough: 0, nobody: 0 })).toBe('The speaker of talk.mp4 is cut out. Undo brings the background back.')
-  expect(done({ seconds: 12, rough: 5, nobody: 3 })).toBe('The speaker of talk.mp4 is cut out, but for 10 seconds no person was found, so only the colour behind shows there, and the edge flickers for about 10 seconds. Undo brings the background back.')
+  expect(done({ seconds: 12, rough: 5, nobody: 3 })).toBe('The speaker of talk.mp4 is cut out, but for 10 seconds no person was found, so only what is behind shows there, and the edge flickers for about 10 seconds. Undo brings the background back.')
   expect(done({ seconds: 12, rough: 12, nobody: 0 })).toContain('the edge flickers for most of it')
   expect(lineSays({ kind: 'left', ask })!.buttons.map((b) => b.does)).toEqual(['go', 'stop'])
   expect(lineSays({ kind: 'none' })).toBeNull()

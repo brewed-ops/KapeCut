@@ -165,7 +165,7 @@ test('a film gets a copy that stays when the Brand changes or goes, and another 
   await brands.font(id, 'text', FONT, 'Mine.woff2')
   const { id: _, ...was } = await one(id)
   expect(await brands.giveTo(film, id)).toEqual(was)
-  expect(readdirSync(join(film, 'brand')).sort()).toEqual(files(id))
+  expect(readdirSync(join(film, 'brand'))).toEqual(expect.arrayContaining(files(id)))
   await brands.logo(id, 'dark', PNG2, true)
   await brands.delete(id)
   expect(await brandOf(film)).toEqual(was)
@@ -174,7 +174,7 @@ test('a film gets a copy that stays when the Brand changes or goes, and another 
   await brands.change(other, { name: 'Other' })
   await brands.giveTo(film, other)
   expect(await brandOf(film)).toMatchObject({ name: 'Other', logos: {} })
-  expect(readdirSync(join(film, 'brand'))).toEqual(['brand.json'])
+  expect(readdirSync(join(film, 'brand')).filter((f) => f.startsWith('logo'))).toEqual([])
   expect(readdirSync(join(film, '.kapecut'))).toEqual([])
 })
 

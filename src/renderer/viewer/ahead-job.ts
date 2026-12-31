@@ -1,8 +1,9 @@
+import type { ShippedFont } from '../over/fonts'
 import type { SceneEdits } from './edits'
 import type { Size } from './project'
 
-/** What the page around a Scene gives it (ADR 0015). ground: what shows where its canvas is clear. */
-export type Given = { edits: SceneEdits; captions: object[]; ground: string }
+/** What the page around a Scene gives it (ADR 0015). ground: what shows where its canvas is clear. fonts: the files of the film's Brand. */
+export type Given = { edits: SceneEdits; captions: object[]; ground: string; fonts?: ShippedFont[] }
 
 /** One thing the hidden window is asked for (ADR 0025), as plain data. v: another one each time the Scene's page may be different. */
 export type AheadAsk = {

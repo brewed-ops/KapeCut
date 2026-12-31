@@ -1,3 +1,4 @@
+import { brandFaults, logoMissing, watchBrand } from '../brand/kept'
 import { errorText } from '../dom'
 import { frameNear } from '../viewer/project-time'
 import { editKey } from '../viewer/edits'
@@ -42,6 +43,10 @@ export function watched<T extends { frameAt(t: number): unknown }>(video: T, url
   const own = video.frameAt.bind(video)
   return Object.assign(video, { frameAt: (t: number) => (asked.push([url, t]), own(t)) })
 }
+
+const kept = new WeakMap<object, ReturnType<typeof watchBrand>>()
+/** A Scene's page is there, and none of its scripts has run: what it draws is compared with the film's Brand. */
+export const opens = (win: Window) => void kept.set(win, watchBrand(win))
 
 const seeThrough = (style: unknown) => {
   if (typeof style !== 'string') return 0.5 // a gradient or a pattern: it may be
@@ -188,13 +193,16 @@ export async function lookAt(job: LookJob, urlOf: (file: string) => string, at: 
   const seen: Seen[] = []
   const strips = job.strips.flatMap((s, i) => (s.off ? [] : [i]))
   const film = openFilm(job, urlOf)
+  const logos = job.over.items.map((o) => o.file ?? '')
   try {
     for (const [n, i] of strips.entries()) {
       const { file } = job.strips[i]
       at({ file, n: n + 1, of: strips.length })
       film.keep(i)
-      seen.push(await lookAtOne(job, film, i, seen.every((s) => s.file !== file), !n, job.look.jumps[n] ?? []))
+      seen.push(await lookAtOne(job, film, i, seen.every((s) => s.file !== file), !n, job.look.jumps[n] ?? [], logos))
     }
+    const none = job.look.brand && !seen.some((s) => s.faults.some((f) => f.kind === 'broken')) && logoMissing(job.look.brand, logos)
+    if (none && seen.length) seen.at(-1)!.faults.push({ kind: 'brand', scene: seen.at(-1)!.file, why: none })
   } finally {
     film.close()
   }
@@ -294,9 +302,9 @@ function openFilm(job: LookJob, urlOf: (file: string) => string) {
         } catch {
           return list
         }
-        // One that hides half of the picture and more is there to hide it. Lines, arrows and ticks are drawn at the words they are about.
+        // One that hides half of the picture and more is there to hide it. Beside a speaker who is cut out the film shows (ADR 0033). Lines, arrows and ticks are drawn at the words they are about.
         const things = on.flatMap(({ o, box }): Word[] =>
-          o.kind === 'words' || (o.kind === 'shape' && !['box', 'circle'].includes(String(o.shape))) || box.w * box.h > (size.w * size.h) / 2 ? [] : [{ text: o.label ?? o.file?.split('/').pop() ?? String(o.shape), box, size: 0, by: 'over', what: o.kind }])
+          o.kind === 'words' || o.cut || (o.kind === 'shape' && !['box', 'circle'].includes(String(o.shape))) || box.w * box.h > (size.w * size.h) / 2 ? [] : [{ text: o.label ?? o.file?.split('/').pop() ?? String(o.shape), box, size: 0, by: 'over', what: o.kind }])
         const now = [...page.words.lines().filter((w) => w.by), ...things]
         if (!layout.mixAt(t)) list.push({ sceneTime: layout.locate(t).sceneTime, words: atRest(now, before) })
         before = now
@@ -331,7 +339,8 @@ function theirsIn(film: LookJob, { win, total }: Opened, file: string, parts: Pa
     })
 }
 
-async function lookAtOne(job: LookJob, film: Film, i: number, whole: boolean, first: boolean, cuts: number[]): Promise<Seen> {
+/** logos: hears which files of a logo it draws. */
+async function lookAtOne(job: LookJob, film: Film, i: number, whole: boolean, first: boolean, cuts: number[], logos: string[]): Promise<Seen> {
   const strip = job.strips[i]
   const { file } = strip
   const { size, fps } = job
@@ -395,6 +404,13 @@ async function lookAtOne(job: LookJob, film: Film, i: number, whole: boolean, fi
     const said = wordFaults(file, samples, { size, platforms: job.platforms })
     out.faults.push(...said.faults)
     out.notes.push(...said.notes)
+    const drawn = kept.get(win)?.take()
+    if (job.look.brand && drawn) {
+      const { edits, captions } = job.given[editKey(file)] ?? { edits: {}, captions: [] }
+      const theirs = [...Object.values(edits), ...(captions as { font?: unknown }[])].flatMap((v) => (typeof v.font === 'string' ? [v.font] : []))
+      logos.push(...drawn.logos.map((l) => l.file))
+      for (const why of brandFaults(job.look.brand, drawn, parts, theirs)) out.faults.push({ kind: 'brand', scene: file, why })
+    }
     const much = heavy(pictures)
     if (much) out.notes.push(much)
 

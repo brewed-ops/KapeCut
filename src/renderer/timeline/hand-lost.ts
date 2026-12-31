@@ -6,7 +6,7 @@ import type { Lost } from '../../main/hand-wins'
 const WORDS: Record<string, string> = {
   from: 'start', to: 'end', hold: 'held moment', off: 'on or off', join: 'way in',
   fadeIn: 'fades', fadeOut: 'fades', points: 'volume', down: 'volume under a voice', time: 'place',
-  amount: 'strength', effects: 'effects',
+  amount: 'strength', effects: 'effects', cut: 'cut-out of the speaker',
   x: 'place', y: 'place', w: 'size', h: 'size', color: 'colour', text: 'words', ease: 'easing', turn: 'turn', opacity: 'opacity',
 }
 /** A setting this list does not have is said by its own name, so a new one needs no line here. */

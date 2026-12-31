@@ -41,7 +41,7 @@ const calls = <G extends keyof Bridge, F extends Plain<G>>(part: G, ...names: F[
 const pathOf = (file: File) => webUtils.getPathForFile(file)
 const bridge: Bridge = {
   project: {
-    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'musicDown', 'putIn', 'swap', 'editParts', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
+    ...calls('project', 'state', 'choose', 'create', 'start', 'openRecent', 'close', 'removeRecent', 'edit', 'musicDown', 'putIn', 'swap', 'editParts', 'brand', 'giveBrand', 'takeStep', 'putBack', 'history', 'keepHistory', 'keepOutside', 'deleteScene', 'trashPage', 'moveScene'),
     drop: (files, mayOpen) => call('project:drop', files.map(pathOf), mayOpen),
     onUndoNames: (cb) => follow('project:undoNames', cb),
     onLostEdits: (cb) => follow('project:lostEdits', cb),
@@ -50,7 +50,7 @@ const bridge: Bridge = {
   templates: calls('templates', 'list', 'use', 'none', 'style', 'rename', 'delete'),
   packs: { ...calls('packs', 'look', 'share', 'choose', 'install', 'drop'), open: (file) => call('packs:open', pathOf(file)) },
   skills: { ...calls('skills', 'list', 'here', 'add', 'choose', 'remove'), is: (file) => call('skills:is', pathOf(file)), take: (file) => call('skills:take', pathOf(file)) },
-  brands: calls('brands', 'list', 'make', 'copy', 'change', 'logo', 'font', 'use', 'show', 'delete'),
+  brands: calls('brands', 'list', 'make', 'copy', 'change', 'logo', 'font', 'use', 'show', 'delete', 'ofNew', 'pick', 'begin'),
   saveTemplate: calls('saveTemplate', 'look', 'begin', 'write', 'finish', 'abort'),
   reference: {
     ...calls('reference', 'get', 'choose', 'cancel', 'use', 'remove'),

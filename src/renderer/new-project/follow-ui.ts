@@ -4,6 +4,7 @@ import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
 import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
+import { brandLine } from '../brand/brand-line'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
 import { focusFirst, menusChanged, provide } from '../menus/commands'
@@ -79,7 +80,8 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
   const begin = $('scratch-start') as HTMLButtonElement
   const captions = captionsQuestion({ wrong: (e) => ((wrong = `Your answer could not be saved: ${errorText(e)}`), draw()) })
   screen.querySelector('.tell')!.append(captions.el)
-  screen.querySelector('.look')!.before(skillsControl())
+  const brand = brandLine((e) => ((wrong = `${errorText(e)}.`), draw()))
+  screen.querySelector('.look')!.before(brand.el, skillsControl())
   const [pickLook, noLook] = [$('look-pick'), $('look-none')]
   const foot = screen.querySelector<HTMLElement>('.foot')!
   foot.querySelector('.sees')!.append(readsLine())
@@ -476,6 +478,8 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       }
       if (!(await captions.settled(foot, go)) || off()) return
       if (clips.length) await waitTools((text) => ((wrong = text), draw()), mine.signal) // the AI looks into the clips with them
+      if (off()) return
+      await kapecut.brands.begin()
       if (off() || !(await o.start())) return
       show(false)
       o.started()
@@ -494,6 +498,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       await told // the notes, before the AI is there
       await kapecut.brief.set({ sounds })
       if (!(await captions.settled(foot, go))) return
+      await kapecut.brands.begin()
       if (await o.study()) show(false)
     } catch (e) {
       wrong = errorText(e)
@@ -523,6 +528,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
       show(true)
       focusFirst(way === 'follow' ? $('follow-title') : looked ? pickLook : notes)
       if (way === 'scratch') void drawLook()
+      void brand.draw()
       notes.readOnly = true // what was written comes first: a letter before it would be all there is
       await told
       const brief: Brief | null = await refresh().catch((e) => ((wrong = errorText(e)), draw(), null))

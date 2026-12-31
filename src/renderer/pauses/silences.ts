@@ -1,12 +1,11 @@
 import type { Frames } from '../timeline/range'
 import { split, trimmed, type Edge } from '../timeline/strip-edits'
 import type { Audio } from '../viewer/project'
+import { frameAt, frameCount, frameNear } from '../viewer/project-time'
 import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 import { findPauses, TIGHTNESS, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
 
 // Cutting the silences out of a clip (#135, ADR 0040): where they are in its Strip, the Strips without them, and one of them put back. Pure.
-
-const EPS = 1e-6
 
 /**
  * The silences of one Strip, in its own Frames. voices: the sounds of its Scene that are a clip's voice. heard: what is known of each, by file. Only
@@ -28,10 +27,10 @@ export function silencesOf(o: { entry: SceneEntry; total: number; fps: number; v
   }
   const speech = voices.flatMap((v) => [...v.heard.speech, ...v.heard.words.map(([, from, to]) => ({ from, to }))].flatMap((s) => inside(v, s)))
   const { pauses, why } = findPauses({ speech, words: [], length: b - a, ...TIGHTNESS[o.step] })
-  const frame = (t: number) => ((a + t - play.from) / play.speed) * o.fps
+  const time = (t: number) => (a + t - play.from) / play.speed
   // Whole Frames inside the pause, but all of it at the two ends of the clip: a voice is often a few milliseconds shorter than its picture.
-  const first = (t: number) => (frame(t) < 1 - EPS ? 0 : Math.ceil(frame(t) - EPS))
-  const end = (t: number) => (frame(t) > play.frames - 1 - EPS || a + t >= play.end - EPS ? play.frames : Math.floor(frame(t) + EPS))
+  const first = (t: number) => (frameAt(time(t), o.fps) < 1 ? 0 : frameCount(time(t), o.fps))
+  const end = (t: number) => (frameCount(time(t), o.fps) >= play.frames ? play.frames : frameAt(time(t), o.fps))
   const silences = pauses.map(({ from, to }) => ({ from: first(from), to: end(to) })).filter(({ from, to }) => to > from)
   return { silences, ...(why && { why }) }
 }
@@ -69,7 +68,7 @@ export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: s
   const plays = strips.slice(first, last + 1).map((s) => playStrip(s, long, fps))
   const gap = (n: number, from: number, to: number, edge?: Edge): Gap[] => {
     const seconds = (to - from) / (plays[0].speed || 1)
-    const frames = Math.round(seconds * fps)
+    const frames = frameNear(seconds, fps)
     return frames > 0 ? [{ after: first + n, at: from, seconds, frames, ...(edge && { edge }) }] : []
   }
   return [

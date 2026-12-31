@@ -1,6 +1,5 @@
 /* Cut the silences (#135): the box in the panel of a picked clip, and the marks over its pauses on the Timeline. */
 #silences { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0 10px 10px; }
-#silences[hidden], .silence-marks[hidden] { display: none; }
 /* Colour and Effects have their own to say. Once it is open it stays. */
 #controls-pages:has(:is([data-page='colour'], [data-page='effects'])[aria-selected='true']) ~ #silences:not(.open) { display: none; }
 #silences.open { padding: 10px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); }

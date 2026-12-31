@@ -31,7 +31,7 @@ import type { PausesNews, Speech } from './pauses/pauses'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Added, Skill } from './skills/skills'
-import type { BrandChange, Brands, FontRole, Ground } from './brand/brand'
+import type { Brand, BrandChange, Brands, FontRole, Ground } from './brand/brand'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
@@ -84,6 +84,10 @@ export type Bridge = {
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
+    /** The film's own Brand (ADR 0041), null without one. Throws when it is damaged. */
+    brand(): Promise<Brand | null>
+    /** Gives a film without one a copy of the user's Brand `id`. Undo has it by `name`, and the edits of the same hold and name are one step with it. */
+    giveBrand(id: string, name: string, hold: string): Promise<void>
     /** Undoes the newest edit or makes the last one undone again, after every write on its way; null: there is none.
      *  Read project.json and edits.json again after. Throws during an Export. */
     takeStep(way: 'undo' | 'redo'): Promise<Taken | null>
@@ -186,6 +190,12 @@ export type Bridge = {
     show(id: string): Promise<void>
     /** Moves its folder to the OS trash. No film changes. */
     delete(id: string): Promise<void>
+    /** What the Brand of the film that is being begun is called: its own, or the one it gets by begin. */
+    ofNew(): Promise<string | null>
+    /** Gives it this one now. null: none, and it stays so. */
+    pick(id: string | null): Promise<void>
+    /** The film is about to be made: it gets the Brand for new films, unless it has one or the user wanted none. */
+    begin(): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {

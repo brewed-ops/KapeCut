@@ -11,6 +11,7 @@ vi.mock('../app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) =
 import { handleAgent, type AgentNews } from '../agent-bridge'
 import { accountIn } from '../agents'
 import { lookOutside, openUndoList } from '../project-files'
+import { brandStore } from '../brand/store'
 import { addSkill } from '../skills'
 
 // A press of Start, Go on or Ask as the page sees it, with a stand-in for the AI and one for the page that draws the film.
@@ -21,6 +22,11 @@ const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({},
 let root: string, project: string
 let news: AgentNews[], asks: Ask[], edited: number, waited: number, refused: number
 let agent: ReturnType<typeof handleAgent>
+/** Gives the film a Brand, as the start screen does. */
+const branded = async () => {
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  await brands.giveTo(project, await brands.make())
+}
 const open = () => {
   news = []
   agent = handleAgent({
@@ -36,9 +42,10 @@ const open = () => {
     edited: () => edited++,
     // Words at x 9000 are out of the picture, as the real page would find.
     page: {
-      look: async () => {
+      look: async ({ brand }) => {
         const page = readFileSync(join(project, 'first-pour.html'), 'utf8')
         const faults: Fault[] = page.includes('9000') ? [{ kind: 'past', scene: 'first-pour.html', why: '“Slow coffee” goes out of the picture' }] : []
+        if (brand && page.includes('107px')) faults.push({ kind: 'brand', scene: 'first-pour.html', why: 'Not the Brand’s font' })
         return [{ file: 'first-pour.html', total: 2, frames: 60, faults, notes: [], jumps: [], picture: new Uint8Array([255, 216]) }] satisfies Seen[]
       },
       list: async () => [{ scene: 'first-pour.html', from: 0, seconds: 2, parts: [{ id: 'title', lane: 'Text', name: 'Slow coffee', from: 0, to: 2, 'by hand': ['size'] }] }],
@@ -101,6 +108,21 @@ test('a skill of the film: every start of the AI hears of it and how to use it, 
   expect(text).toMatch(/The skills of this film: \[\{"name":"paper-moves","read":"\.kapecut\/skills\/paper-moves\/SKILL\.md"\}\]$/)
 })
 
+test('a Brand of the film: every start of the AI hears of it and how to use it; without one nothing is said', async () => {
+  await film()
+  const none = lines('looks.jsonl')[0].text
+  expect(none).not.toMatch(/Brand/)
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  const id = await brands.make()
+  await brands.change(id, { name: 'Lola', colours: [{ hex: '#ff5722', use: 'accent' }], headline: 'League Gothic', captions: 'tile' })
+  await brands.giveTo(project, id)
+  await call('agent:ask', 'claude', 'make the title bigger')
+  await ended()
+  const { text } = lines('changes.jsonl').at(-1)
+  expect(text).toContain('The request: "make the title bigger"\n\n# The Brand of this film')
+  expect(JSON.parse(/The Brand: (.+)$/.exec(text)![1])).toEqual({ name: 'Lola', logos: {}, colours: [{ hex: '#ff5722', use: 'accent' }], fonts: { headline: 'League Gothic', text: 'Geist' }, captions: { look: 'tile', font: 'Geist', accent: '#ff5722' } })
+})
+
 test('a fault is fixed before the film counts as done, and the AI gets no third look', async () => {
   put('go-on.txt')
   await call('agent:start', 'claude', 'Make the film')
@@ -138,6 +160,30 @@ test('what a change breaks is fixed; a fault from before it is left alone', asyn
   expect(lines('looks.jsonl')).toHaveLength(2)
   expect(news.at(-1)).toMatchObject({ kind: 'done', about: 'ask' })
   expect(news.at(-1)).not.toHaveProperty('faults')
+})
+test('what the user asked for wins over the Brand: a change that leaves it is not put back', async () => {
+  await film()
+  await branded()
+  await call('agent:ask', 'claude', 'make it bigger')
+  await until(() => news.at(-1)!.run === 2)
+  await ended()
+  expect(lines('looks.jsonl')).toHaveLength(1) // only the film's own: nothing was put right
+  await call('agent:ask', 'claude', 'move it away')
+  await until(() => news.at(-1)!.run === 3)
+  await ended()
+  expect(lines('looks.jsonl')).toHaveLength(2)
+  expect(lines('looks.jsonl')[1].look.scenes[0].faults).toEqual([expect.stringMatching(/^past/)]) // the other fault of that Scene
+})
+test('asked for while the film is made, before its look: the AI that looks hears what was asked', async () => {
+  await branded()
+  put('go-on.txt')
+  await call('agent:start', 'claude', 'Make the film')
+  await call('agent:ask', 'claude', 'make it bigger')
+  put('end.txt')
+  await ended()
+  const [{ text, look }] = lines('looks.jsonl')
+  expect(look.scenes[0].faults).toEqual([expect.stringMatching(/^brand/)])
+  expect(text).toContain('What the user asked for since, which wins over the Brand: ["make it bigger"]')
 })
 test('asked for while the film is made: it waits, can be taken back, and is done after the film', async () => {
   put('go-on.txt')
@@ -293,6 +339,10 @@ test('captions are on or off in the film as the user told it, and the words get 
   put('project.json', JSON.stringify({ ...JSON.parse(read('project.json')), captions: { color: '#fff' } }))
   expect([await again(), refused]).toEqual([undefined, 1]) // they asked for them in words, and are told
   expect([await again(), refused]).toEqual([undefined, 1])
+  brief(true)
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  await brands.giveTo(project, await brands.make())
+  expect(await again()).toEqual({ look: 'lit', font: 'Geist' }) // as the Brand has them
 })
 test('what the AI takes of the user’s own edits while it makes a film comes back', async () => {
   put('edits.json', JSON.stringify({ version: 1, scenes: { 'first-pour.html': { title: { size: 80 } } } }))

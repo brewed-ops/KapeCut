@@ -1,16 +1,17 @@
+import { speakerButtons, type Speaker } from '../by-hand/clip-controls'
 import type { PartEdits } from '../timeline/part-edits'
 import type { PartEdit, Way } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
 import type { Size } from '../viewer/project'
-import { FAMILIES } from './fonts'
-import { LOOKS, lookOf, restyled } from './looks'
+import { brandColours, fillFonts, filmBrand } from '../brand/film-brand'
+import { looksIn } from '../brand/in-film'
+import { canBeBold, lookOf, restyled, weightOf } from './looks'
 import type { OverItem, OverKind } from './over'
 
 const WAYS: [Way, string, OverKind[]?][] = [
   ['none', 'Nothing'], ['fade', 'Fade'], ['pop', 'Pop'], ['up', 'Slide up'], ['side', 'Slide from the side'], ['blur', 'Out of a blur'],
   ['typed', 'Typed', ['words']], ['typed', 'Drawn', ['picture', 'clip', 'shape']], ['words', 'Word by word', ['words']],
 ]
-const SAMPLE: Record<string, number> = { 'Archivo Black': 400, 'League Gothic': 400, 'Young Serif': 400, Grandstander: 400, 'Geist Mono': 500, 'Libre Caslon': 500 } // the weight each is made in; the others can be heavier
 
 export type OverActions = { duplicate(part: FilmPart): void; remove(part: FilmPart): void; order(part: FilmPart, way: 'front' | 'forward' | 'back'): void; /** Seconds the film is long. */ duration(): number }
 
@@ -18,7 +19,7 @@ export type OverActions = { duplicate(part: FilmPart): void; remove(part: FilmPa
  * What a thing over the film has more than any Part (ADR 0031): its look, font, colours, edge and shadow, how it comes and goes, and what is in front. All of
  * it is values of its Part, kept as every hand edit is.
  */
-export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; actions: OverActions }) {
+export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; speaker: Speaker; actions: OverActions }) {
   const { hand, item } = o
   const rows: HTMLElement[] = []
   const updates: (() => void)[] = []
@@ -63,7 +64,9 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   const colour = (name: string, key: 'ground' | 'accent' | 'edge', none: boolean, more: () => PartEdit = () => ({})) => {
     const label = make('label', { textContent: name })
     const el = make('input', { type: 'color', ariaLabel: name })
-    label.append(el)
+    const own = brandColours(() => String(o.values()[key] ?? ''), (hex) => save('Change colour', { ...more(), [key]: hex }))
+    updates.push(own.update)
+    label.append(own.el, el)
     el.addEventListener('input', () => hand.show(change({ ...more(), [key]: el.value })))
     el.addEventListener('change', () => save('Change colour', { ...more(), [key]: el.value }))
     updates.push(() => (el.value = String(o.values()[key] || '#141210')))
@@ -73,8 +76,8 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
 
   const words = item.kind === 'words'
   if (item.kind !== 'picture' && item.kind !== 'clip') {
-    const own = LOOKS.filter((l) => l.kind === item.kind)
-    row('Look', 'fields', select('Look', [['', 'Your own'], ...own.map((l) => [l.id, l.name] as [string, string])], () => lookOf(item.kind, o.values())?.id ?? '', (id) => {
+    const own = looksIn(filmBrand()).filter((l) => l.kind === item.kind)
+    row('Look', 'fields', select('Look', [['', 'Your own'], ...own.map((l) => [l.id, l.name] as [string, string])], () => (lookOf(item.kind, o.values(), own) ?? lookOf(item.kind, o.values()))?.id ?? '', (id) => {
       const look = own.find((l) => l.id === id)
       if (look) save('Change look', { ...restyled(look, o.size), ...(item.kind === 'shape' && { shape: look.values.shape }) })
       else updates.forEach((f) => f())
@@ -82,9 +85,14 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   }
   if (words) {
     const heavy = () => (o.values().weight ?? 400) >= 700
-    row('Font', 'fields', select('Font', FAMILIES.map((f) => [f, f]), () => String(o.values().font), (font) => save('Change font', { font, weight: SAMPLE[font] ?? 700 })))
+    const ownFile = (font: string) => Object.values(filmBrand()?.fonts ?? {}).some((f) => f.file && f.family === font)
+    const fonts = select('Font', [], () => String(o.values().font), (font) => save('Change font', { font, weight: ownFile(font) ? 400 : weightOf(font) }))
+    const fill = fillFonts(fonts)
+    fill()
+    updates.unshift(fill)
+    row('Font', 'fields', fonts)
     const bold = button('Bold', 'Heavier letters', () => save('Bold', { weight: heavy() ? 500 : 800 }), heavy)
-    updates.push(() => (bold.disabled = String(o.values().font) in SAMPLE))
+    updates.push(() => (bold.disabled = !canBeBold(String(o.values().font)) || ownFile(String(o.values().font))))
     row('Letters', 'kinds', bold, button('CAPITALS', 'All in capitals', () => save('Capitals', { caps: !o.values().caps }), () => !!o.values().caps))
     row('Side', 'kinds', ...(['left', 'center', 'right'] as const).map((align) => button({ left: 'Left', center: 'Middle', right: 'Right' }[align], 'Where the words stand in their box', () => save('Change side', { align }), () => o.values().align === align)))
     row('Box', 'fields', colour('Box', 'ground', true, () => (['box', 'rows', 'tag', 'bubble', 'card', 'step'].includes(String(o.values().form)) ? {} : { form: 'box' })), slider('Corners', 'round', 1, 'Round corners'))
@@ -97,6 +105,11 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
     const flips = (axis: 'x' | 'y') => () => String(o.values().flip ?? '').includes(axis)
     const flip = (axis: 'x' | 'y') => () => save('Mirror', { flip: (['x', 'y'] as const).filter((a) => (a === axis ? !flips(a)() : flips(a)())).join('') as '' })
     row('Turned', 'kinds', button('Mirror', 'Left and right change places', flip('x'), flips('x')), button('Upside down', 'Top and bottom change places', flip('y'), flips('y')))
+  }
+  if (item.kind === 'clip') {
+    const { buttons, update } = speakerButtons(button, o.speaker)
+    row('Speaker', 'kinds', ...buttons)
+    updates.push(update)
   }
   const line = () => ({ ...(!o.values().edgew && { edgew: words ? 0.06 : 0.03 }) })
   row('Outline', 'fields', colour('Outline', 'edge', true, line), slider('Width', 'edgew', words ? 0.2 : 0.15, 'Outline', () => (o.values().edge ? {} : { edge: '#141210' })))

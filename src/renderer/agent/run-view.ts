@@ -49,6 +49,7 @@ const FAULT: Record<Fault['kind'], (scene: string) => string> = {
   over: (s) => `Some words in ${s} lie over each other.`,
   voice: (s) => `In ${s} the voice and the picture are apart.`,
   cut: (s) => `A cut in ${s} is not where your video has it.`,
+  brand: (s) => `A font or the logo in ${s} is not as your Brand has it.`,
 }
 const told = (faults: Fault[]) => [...new Set(faults.map((f) => FAULT[f.kind](`“${titleOf(f.scene)}”`)))]
 /** What is still wrong once the AI is done, '' for nothing. The button it names is Next's 'mend'. */

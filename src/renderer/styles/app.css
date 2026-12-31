@@ -51,6 +51,7 @@
 @import '../over/over.css';
 @import '../new-project/study.css';
 @import '../brand/brand.css';
+@import '../brand/film-brand.css';
 
 /* A film's first Scene opens the window anew (main.ts, reopenOn): the picture of before stays until the film is there, 3 s at most. A reload has none of this. */
 @view-transition { navigation: auto; }
