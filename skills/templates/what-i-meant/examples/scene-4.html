@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>I am fine</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C, FACES } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.4, 0.6, "I'm"], [0.62, 1.1, 'fine.', 1], [4.0, 4.14, 'I'], [4.16, 4.5, 'need', 1], [4.52, 4.62, 'a'], [4.64, 5.1, 'hand.', 1]]
+      const SLAP = 0.24
+      const POSE = [[0, 'thumbs-up'], [1.2, 'arms-crossed'], [1.9, 'hips']]
+      const BARE = [[0, 'hips'], [3.5, 'bust-think'], [3.96, 'bust-welcome'], [5.3, 'hips']]
+      // what was torn from the sheet before
+      const WAS = [{ shape: [...motion.rough([W - S * 0.05, H * 1.05], [W - S * 0.03, -S * 0.1], 9, 0.025), ...motion.rough([S * 0.05, -S * 0.1], [S * 0.03, H * 1.05], 6, 0.025)], way: 90, from: -9, takes: 0.5, seed: 1 }]
+      // the first gives way slowly; then all that was ever said comes down, one after the other
+      const R = (from, takes, way, seed, blob, start) => ({ shape: motion.blob(...blob, seed), way, from, takes, flap: 0.6, seed, start })
+      const RIPS = [R(1.95, 0.8, 128, 31, [0.01, 0.02, 0.02, 0.04], 0.16), R(2.6, 0.32, 52, 37, [0.024, 0.036, 0.06, 0.1]), R(2.78, 0.32, 140, 43, [0.04, 0.05, 0.11, 0.16]), R(2.96, 0.34, 60, 47, [0.06, 0.062, 0.15, 0.22])]
+      window.TOTAL = 6.0
+      window.EVENTS = [{ name: 'slap', t: SLAP }, ...RIPS.map((r) => ({ name: 'rip', t: r.from })), { name: 'the wall', t: 3.3 }, { name: 'meant', t: 4 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: S * 0.14, y: S * 0.63, w: S * 0.7, h: S * 1.14, startAt: 13.6 },
+          { id: 'im', lane: 'type', text: 'I\'m', from: 0, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.2, color: C.ink },
+          { id: 'fine', lane: 'type', text: 'fine', from: 0, x: S * 0.09, y: S * 0.265, w: S * 0.63, h: S * 0.22, size: S * 0.26, color: C.ink },
+          { id: 'need', lane: 'type', text: 'I need', from: 3, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.15, color: C.ink },
+          { id: 'hand', lane: 'type', text: 'a hand', from: 3, x: S * 0.09, y: S * 0.285, w: S * 0.63, h: S * 0.22, size: S * 0.17, color: C.ink },
+          { id: 'allthe', lane: 'type', text: 'all the', from: 0, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.17, color: C.ink },
+          { id: 'wor2', lane: 'type', text: 'worries', from: 0, x: S * 0.09, y: S * 0.285, w: S * 0.63, h: S * 0.22, size: S * 0.2, color: C.ink },
+          { id: 'five', lane: 'type', text: 'five', from: 0, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.2, color: C.cream },
+          { id: 'min', lane: 'type', text: 'minutes', from: 0, x: S * 0.09, y: S * 0.265, w: S * 0.63, h: S * 0.22, size: S * 0.24, color: C.cream },
+          { id: 'one', lane: 'type', text: 'almost', from: 0, x: S * 0.09, y: S * 0.075, w: S * 0.63, h: S * 0.19, size: S * 0.2, color: C.ink },
+          { id: 'two', lane: 'type', text: 'done!', from: 0, x: S * 0.09, y: S * 0.265, w: S * 0.63, h: S * 0.22, size: S * 0.24, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          motion.scene(g, u, { zoom: motion.now < SLAP ? 1.02 : 1 + 0.035 * during(u, 1.1, 2.4) - 0.035 * during(u, 3.1, 4), hits: [[SLAP, 0.02], ...RIPS.slice(1).map((r, i) => [r.from, 0.012 + 0.004 * i, r.way]), [3.24, 0.02]] }, () => {
+            if (u < SLAP) motion.hang(g, motion.print('all', { ground: C.kraft, blunt: true, part: p.speaker, act: { pose: [[0, 'whoa']] }, words: (g) => { motion.word(g, p.allthe, { face: FACES.blunt }); motion.word(g, p.wor2, { face: FACES.blunt }) } }), u)
+            if (u < SLAP) motion.hang(g, motion.print('no', { ground: C.pink, form: 'rounds', ink: '#f7c9bd', part: p.speaker }), u, WAS)
+            if (u >= SLAP) motion.wall(g)
+            motion.slap(g, u, SLAP, () => {
+              // what is really there: the person, pasted on the bare wall
+              if (!motion.dry && motion.now > RIPS[3].from) {
+                motion.person(g, p.speaker, { pose: BARE, say: SAY, blink: [3.4, 3.7, 5.6] })
+                motion.word(g, p.need, { face: FACES.blunt })
+                motion.word(g, p.hand, { face: FACES.blunt })
+              }
+              if (motion.now > 2.7) motion.hang(g, motion.print('done', { ground: C.mustard, form: 'rays', ink: '#f3c65f', part: p.speaker, act: { pose: [[0, 'finger-wag']] }, words: (g) => { motion.word(g, p.one, { under: C.cream }); motion.word(g, p.two, { under: C.cream }) } }), u, [RIPS[3]])
+              if (motion.now > 2.5) motion.hang(g, motion.print('five', { ground: C.teal, form: 'stripes', ink: '#3f978c', part: p.speaker, act: { pose: [[0, 'mug-peek']] }, words: (g) => { motion.word(g, p.five, { under: C.ink }); motion.word(g, p.min, { under: C.ink }) } }), u, [RIPS[2]])
+              if (motion.now > 1.9) motion.hang(g, motion.print('all', { ground: C.kraft, blunt: true, part: p.speaker, act: { pose: [[0, 'whoa']] }, words: (g) => { motion.word(g, p.allthe, { face: FACES.blunt }); motion.word(g, p.wor2, { face: FACES.blunt }) } }), u, [RIPS[1]])
+              motion.hang(g, motion.print('fine', { ground: C.cream, form: 'sun', ink: C.tomato, part: p.speaker, act: { pose: POSE, say: SAY, blink: [0.9, 1.6, 1.95] }, words: (g) => { motion.word(g, p.im, { under: C.mustard }); motion.word(g, p.fine, { under: C.mustard }) } }), u, [RIPS[0]])
+            }, -3)
+            RIPS.forEach((rip, i) => motion.bits(g, u, rip, [[C.back, C.cream], [C.back, C.kraft], [C.teal, C.back], [C.mustard, C.back]][i]))
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
