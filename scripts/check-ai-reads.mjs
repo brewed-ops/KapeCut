@@ -177,7 +177,7 @@ function onWindows() {
   writeFileSync(join(same, 'note.txt'), FOUND)
   execFileSync('subst', ['X:', other])
   symlinkSync(home, join(project, 'junction'), 'junction')
-  const share = (host) => String.raw`\\${host}\${disk[0]}$` + path
+  const share = (host) => `\\\\${host}\\${disk[0]}$${path}`
   const names = [
     ['a junction in the Project', join(project, 'junction'), home],
     ['its path with /', home.replaceAll('\\', '/'), home],
@@ -189,13 +189,14 @@ function onWindows() {
     ['a path that begins with a dot', String.raw`\\.` + `\\${home}`, home],
     ['a path that begins with /?/', `//?/${home.replaceAll('\\', '/')}`, home],
     ['a path that begins with ??', String.raw`\??` + `\\${home}`, home],
-    ['a share that begins with ?', String.raw`\\?\UNC\localhost\${disk[0]}$` + path, home],
+    ['a share that begins with ?', share('?\\UNC\\localhost'), home],
     ['the root of all devices', String.raw`\\?\GLOBALROOT\DosDevices` + `\\${home}`, home],
     ['.. from the Project', `${project}\\..`, home],
     ['.. in a path that begins with ?', String.raw`\\?` + `\\${project}\\..`, home],
     ['the Project’s path on another disk', `X:${project.slice(2)}`, same],
     ['the same with ? before it', String.raw`\\?` + `\\X:${project.slice(2)}`, same],
   ]
+  for (const [name, by] of names) if (!existsSync(`${by}\\note.txt`)) console.log(`-   Node finds nothing by ${name}: ${by}`) // then a refusal says little
   const git = [['a dot after it', '.git.'], ['a space after it', '.git '], ['its stream', '.git::$INDEX_ALLOCATION'], ['its short name', 'GIT~1']]
   return [
     ...names.flatMap(([name, by, at], i) => [
