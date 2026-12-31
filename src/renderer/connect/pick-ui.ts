@@ -4,7 +4,7 @@ import { errorText } from '../dom'
 import { icon, type IconName } from '../icons'
 import { ais, atWork, freshAis, lookAis, modelsNow, onAis, useAi, useModel } from './ais'
 import { connect } from './connect-ui'
-import { accountSays, blindSays, effortSays, listSays, modelNow, modelSays, nameOf, pickSays, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, effortSays, listSays, planSays, modelNow, modelSays, nameOf, pickSays, readsSays, switchedSays } from './words'
 
 // Which AI works, with which model and how hard it thinks, seen and changed where it is started: the control beside Start, Study and Ask, and the
 // list it opens, which Settings has too. The models and the efforts have a list of their own in the same place (ADR 0036).
@@ -56,6 +56,7 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
   /** One of the list of models or efforts. */
   const choose = async (model: string | null, effort: string | null) => {
     says?.('')
+    if (ais()?.used === 'key') note.textContent = 'Trying it with your key.'
     try {
       await useModel(model, effort)
       const at = atWork()
@@ -69,7 +70,7 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     const all = modelsNow()
     const { model, effort } = all?.chosen ?? {}
     const now = modelNow(all)
-    back.querySelector('b')!.textContent = view === 'model' ? `${nameOf(ais()!.used!)}’s models` : `How hard ${now?.name ?? ''} thinks`
+    back.querySelector('b')!.textContent = view === 'model' ? `${nameOf(ais()!.used!)}’s models` : `${now?.name ?? ''}’s effort`
     const option = (name: string, more: string, on: boolean, press: () => unknown) => {
       const row = rowOf('menuitemradio', 'checkmark', press)
       row.querySelector('b')!.textContent = name
@@ -83,8 +84,8 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     rows = [
       back,
       ...(view === 'model'
-        ? [option('Automatic', auto?.name ?? '', !model, () => choose(null, keeps(auto))), ...(all?.models ?? []).map((m) => option(m.name, '', m.id === model, () => choose(m.id, keeps(m))))]
-        : [...(ais()?.used === 'agy' ? [] : [option('Automatic', 'Less for small changes', !effort, () => choose(model ?? null, null))]), ...(now?.efforts ?? []).map((e) => option(effortSays(e), '', e === effort, () => choose(model ?? null, e)))]),
+        ? [...(ais()?.used === 'key' ? [] : [option('Automatic', auto?.name ?? '', !model, () => choose(null, keeps(auto)))]), ...(all?.models ?? []).map((m) => option(m.name, m.says ?? '', m.id === model, () => choose(m.id, keeps(m))))]
+        : [...(ais()?.used === 'agy' ? [] : [option('Automatic', 'Fits the job', !effort, () => choose(model ?? null, null))]), ...(now?.efforts ?? []).map((e) => option(effortSays(e), '', e === effort, () => choose(model ?? null, e)))]),
     ]
   }
   const foot = last && rowOf('menuitem', 'plug-disconnected', () => (shut(true), last.press()))
@@ -100,7 +101,7 @@ export function opensAis(button: HTMLElement, { says, last }: On = {}) {
     if (rows.length !== list.childElementCount || rows.some((row, i) => row !== list.children[i])) list.replaceChildren(...rows)
     if (had >= 0) rows[Math.min(had, rows.length - 1)].focus()
     const at = atWork()
-    note.textContent = view !== 'ais' ? '' : [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
+    note.textContent = view === 'model' ? planSays(modelsNow()) : view === 'effort' ? '' : [at && `${nameOf(at)} is at work. Another pick counts from the next thing you ask for.`, readsSays(ais()), ais()?.used === 'key' && blindSays(ais()?.key)].filter(Boolean).join(' ')
     if (pop.matches(':popover-open')) place()
   }
   const drawAis = () => {

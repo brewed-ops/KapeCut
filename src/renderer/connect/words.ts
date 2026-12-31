@@ -18,7 +18,7 @@ export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
   { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
-  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
+  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, Qwen, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
 ]
 let keyed = 'Your AI'
 /** The service of the user's API key, which is what that AI is called. */
@@ -32,6 +32,8 @@ export const accountSays = (now: Connected | null, agent: AgentName | null | und
   return its.length > 1 ? its.find((a) => a.used)!.name : ''
 }
 
+/** What is not in Google's own list and how to have it, '' when it is there. By antigravity.google/docs/models on READ. */
+export const planSays = (all: Models | null) => (all?.agent === 'agy' && all.models.length && !all.models.some((m) => /neon/i.test(m.name)) ? 'Google gives stronger models, Gemini Neon and Carbon, with a paid plan: Google AI Pro or Ultra.' : '')
 const EFFORTS: Record<string, string> = { none: 'None', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra' }
 /** How hard it thinks, in words. One that is not known here is shown as its maker calls it. */
 export const effortSays = (effort: string) => EFFORTS[effort] ?? `${effort[0].toUpperCase()}${effort.slice(1)}`
@@ -72,7 +74,7 @@ export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.f
 export const switchedSays = (to: AgentName, atWork: AgentName | null) => (atWork && atWork !== to ? `${nameOf(to)} works from the next thing you ask for.` : '')
 
 /** What goes to the maker of the user's AI, for beside Start. By what main lays ready (film/prepare.ts) and what the AI can open. */
-export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them.`
+export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them. It can also look things up on the web.`
 
 /** What ChatGPT can read here beyond the film (ADR 0024), '' when it is kept to that. */
 export const readsSays = (now: Connected | null) =>

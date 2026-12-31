@@ -49,6 +49,7 @@ export const TAPS = [
   { name: 'Teach something', text: 'I want to show people how to ', begins: true },
   { name: 'Tell a story', text: 'This is the story of ', begins: true },
   { name: 'Announce something', text: 'I want to announce ', begins: true },
+  { name: 'Use my website', text: 'Use my website: ', begins: true },
   { name: '15 seconds long', text: 'Make it 15 seconds long.', begins: false },
   { name: 'Funny', text: 'Make it funny.', begins: false },
 ] as const

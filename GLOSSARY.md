@@ -236,7 +236,7 @@ The window that makes an Agent ready for a **Run**: it installs Claude Code, Cod
 _Avoid_: login, authenticate; the Connect prompt is another thing
 
 **API key**:
-What the user makes at a service (DeepSeek, Gemini, OpenRouter, Grok or an address of their own) so that KapeCut can work with one of its models. It is typed in a window of its own. One is kept at a time, encrypted, with the one address it may be sent to (ADR 0028). On screen the Agent then has the service's name.
+What the user makes at a service (DeepSeek, Gemini, Qwen, OpenRouter, Grok or an address of their own) so that KapeCut can work with one of its models. It is typed in a window of its own. One is kept at a time, encrypted, with the one address it may be sent to (ADR 0028). On screen the Agent then has the service's name.
 _Avoid_: token, password, credentials
 
 **Run**:

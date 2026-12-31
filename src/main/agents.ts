@@ -22,10 +22,10 @@ export type AgentName = (typeof RUNNABLE)[number]
 export type AgentEvent =
   | { kind: 'started' }
   | { kind: 'says'; text: string }
-  /** opens: a page on the web, file its host. searches: the web, never for what. gets: a file from the web, by its name. sees: a Scene as KapeCut draws it (ADR 0037). */
-  | { kind: 'does'; what: 'reads' | 'writes' | 'runs' | 'opens' | 'searches' | 'gets' | 'sees'; file: string | null; why?: string }
-  /** It has begun to write or get this file; `does` follows once all of it is there. Of what is written only Claude tells. */
-  | { kind: 'begins'; what: 'writes' | 'gets'; file: string }
+  | { kind: 'does'; what: 'reads' | 'writes' | 'runs'; file: string | null; why?: string }
+  /** It has begun to write this file; `does` follows once all of it is there. Only Claude tells. */
+  | { kind: 'begins'; what: 'writes'; file: string }
+  | { kind: 'does' | 'begins'; what: 'opens' | 'searches' | 'gets' | 'sees'; file: string | null } // on the web: a page's host, nothing (never for what), a file's name; a Scene it looks at (ADR 0037)
   | { kind: 'needs-sign-in'; message: string }
   | { kind: 'plan-used-up'; message: string; resets?: string }
   | { kind: 'done' }

@@ -45,13 +45,14 @@ const keepModels = (next: Models, of: string) => {
 /** Asks the program of the AI in use for them. */
 export async function lookModels() {
   const [agent, of] = [now?.used, accountOf(now)]
-  if (agent && agent !== 'key') keepModels(await kapecut.connect.models(agent), of)
+  if (agent) keepModels(await kapecut.connect.models(agent), of)
 }
 const wantModels = () => void lookModels().catch((e) => console.error('[kapecut] The models of the AI could not be asked:', e))
 /** null: KapeCut and the program decide. */
 export async function useModel(model: string | null, effort: string | null) {
   const [agent, of] = [now?.used, accountOf(now)]
   if (agent) keepModels(await kapecut.connect.model(agent, model, effort), of)
+  if (agent === 'key') await lookAis() // whether that one sees pictures is said beside it
 }
 const tell = (next: Connected) => {
   now = next

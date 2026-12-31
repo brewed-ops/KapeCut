@@ -9,7 +9,7 @@ import { HOST } from './terminal'
 // so a new one is there the day its maker brings it. Asking uses nothing of the plan.
 
 /** efforts: how hard it can be told to think, as its maker calls it. effort: the one it has when none was picked. auto: the one that works when no model was picked. */
-export type Model = { id: string; name: string; efforts: string[]; effort?: string; auto?: true }
+export type Model = { id: string; name: string; efforts: string[]; effort?: string; auto?: true; /** How it differs, for the services KapeCut names. */ says?: string }
 /** Of the AI in use. chosen: what the user picked, {} for nothing. */
 export type Models = { agent: AgentName | null; models: Model[]; chosen: Choice }
 
@@ -96,7 +96,7 @@ export async function modelsOf(agent: ProgramName, env: Env = process.env, folde
 
 const KEPT = 10 * 60_000 // ms
 /** What the user picked for each account, and what each may pick from. saved, save: the picks in Settings. */
-export function modelChoices(o: { saved: () => Record<string, Choice>; save: (all: Record<string, Choice>) => Promise<unknown>; folder: (agent: ProgramName) => string | null; ask?: typeof modelsOf }) {
+export function modelChoices(o: { saved: () => Record<string, Choice>; save: (all: Record<string, Choice>) => Promise<unknown>; folder: (agent: ProgramName) => string | null; ask?: typeof modelsOf; /** The model of the API key: which there are, and another one with the same key. */ key?: { all: () => Pick<Models, 'models' | 'chosen'>; use: (model: string) => Promise<void> } }) {
   const keyOf = (agent: ProgramName, folder: string | null) => (folder ? `${agent}:${basename(folder)}` : agent) // a plan has models of its own
   const known = new Map<string, { at: number; models: Promise<Model[]> }>()
   const models = (agent: ProgramName, folder: string | null) => {
@@ -113,12 +113,18 @@ export function modelChoices(o: { saved: () => Record<string, Choice>; save: (al
   return {
     chosen,
     async all(agent: AgentName | null): Promise<Models> {
+      if (agent === 'key' && o.key) return { agent, ...o.key.all() }
       if (!agent || agent === 'key') return { agent, models: [], chosen: {} }
       const folder = o.folder(agent)
       return { agent, models: await models(agent, folder), chosen: chosen(agent, folder) }
     },
     /** model, effort: null for what KapeCut and the program take by themselves. Only what the account has is kept. */
     async choose(agent: unknown, model: unknown, effort: unknown): Promise<Models> {
+      if (agent === 'key' && o.key) {
+        if (!o.key.all().models.some((m) => m.id === model)) throw new Error('KapeCut does not know that model of this service')
+        await o.key.use(model as string)
+        return this.all('key')
+      }
       const its = (['claude', 'codex', 'agy'] as const).find((a) => a === agent)
       if (!its) throw new Error('That AI has no models to pick from')
       const folder = o.folder(its)

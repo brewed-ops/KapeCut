@@ -13,5 +13,6 @@ one and did not say which.
 - **Google's** has the effort in the name of the model (`gemini-x-high`) and does not say which one it takes by itself, so there Automatic names none.
 - **Codex's `persistent`** is left out: it goes on working by itself, and a Run is to end.
 - Main takes only a model and an effort that account has. The page never writes a flag.
-- **An API key** has its model with the key (ADR 0028); the control shows it.
+- **An API key**'s model is one of those KapeCut names for its service (ADR 0028). Another one is tried with a tiny question, with the key that is kept, before it
+  takes the place of the first: the key is not typed again. A service of the user's own has the model typed with the key.
 - A Run keeps its pick. What is asked for next takes the new one.

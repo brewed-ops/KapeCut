@@ -12,7 +12,8 @@ import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
 import { Refused, tryKey, type Fetch } from './key/chat'
 import { toolsFor } from './key/files'
-import { keyStore, type Box } from './key/store'
+import { keyStore, type Box, type Service } from './key/store'
+import { keyModels } from './key/take'
 import { keyWindow } from './key/window'
 import { elevenLabs, NoVoice } from './voice/elevenlabs'
 import { filmVoice } from './voice/film-voice'
@@ -628,7 +629,8 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
-  const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)) })
+  const tries = (service: Service, sees: boolean | null) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000))
+  const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)), key: keyModels({ store: keys, try: tries }) })
   agent = handleAgent({
     // KAPECUT_WEB (the tests): the server on this computer that stands for each name, and no other name is found.
     web: () => openWeb(switches.KAPECUT_WEB ? JSON.parse(switches.KAPECUT_WEB) : undefined),
@@ -663,7 +665,7 @@ app.whenReady().then(async () => {
   const keyIn = keyWindow({
     ...typing,
     store: keys,
-    try: (service, sees) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000)),
+    try: tries,
     dropped: async () => settings.agent === 'key' && (await pick()),
   })
   connecting = handleConnect({
