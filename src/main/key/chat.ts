@@ -1,4 +1,4 @@
-import type { KeyProblem } from '../../renderer/connect/services'
+import type { KeyProblem, ServiceId } from '../../renderer/connect/services'
 import type { Service } from './store'
 
 // One question to a chat completions service, and its answer as it comes (ADR 0028). Whatever a service sends along with its answer that is not
@@ -10,9 +10,9 @@ export type Call = Any & { id: string; function: { name: string; arguments: stri
 export type Answer = { message: Message & { content: string | null; tool_calls?: Call[] }; finish: string; /** Tokens it read and wrote, 0 when it does not say. */ tokens: number }
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 
-/** why: also `long`, more than the model can hold, and `pictures`, it cannot look at any. words: the service's own. */
+/** why: also `long`, more than the model can hold, and `pictures`, it cannot look at any. words, status: the service's own. */
 export class Refused extends Error {
-  constructor(readonly why: KeyProblem | 'long' | 'pictures', readonly words = '') {
+  constructor(readonly why: KeyProblem | 'long' | 'pictures', readonly words = '', readonly status = 0) {
     super(why)
   }
 }
@@ -41,10 +41,19 @@ export function wordsOf(body: string): string {
 /** Its words name a limit of the day: waiting some minutes is no help. */
 export const ofTheDay = (words: string) => /per.?day|daily/i.test(words)
 
+const FREE_IS_OVER = /AllocationQuota\.FreeTierOnly/ // Qwen's
+/** Whether its credit or its use of the day is over for certain: only as the maker's own pages say it (ADR 0042, read on 2027-01-01). Those of SAYS_USED_UP: Grok's name no answer for it, and of a service of the user's own nobody knows. */
+export function usedUp(service: ServiceId, { why, words, status }: Refused) {
+  if (service === 'qwen') return FREE_IS_OVER.test(words) // its insufficient_quota is also too much in one minute
+  if (service === 'openrouter') return status === 402 && !/in_flight|weight_exceeds|guardrail/.test(words) // these come with credit left
+  if (service === 'gemini') return status === 402 || (why === 'limit' && ofTheDay(words))
+  return service === 'deepseek' && status === 402
+}
+
 /** Why a service said no, by its status and its words: a wrong key is a 401 at some and a 400 at others. */
 export function whyRefused(status: number, words: string): Refused['why'] {
   if (status === 401) return 'key'
-  if (status === 402 || /insufficient.{0,20}(balance|credit|quota|funds)|out of credit|credits?\b.{0,40}(deplet|exhaust|too low|used up)/i.test(words)) return 'credit'
+  if (status === 402 || FREE_IS_OVER.test(words) || /insufficient.{0,20}(balance|credit|quota|funds)|out of credit|credits?\b.{0,40}(deplet|exhaust|too low|used up)/i.test(words)) return 'credit'
   if (status === 429) return ofTheDay(words) ? 'limit' : 'busy'
   if (status >= 500 || status === 408 || status === 425) return 'busy'
   if (status === 413 || /context.{0,20}(length|window|size)|(prompt|input|request|message)s?.{0,30}too (long|large)|exceed.{0,60}(token|context)|too many tokens/i.test(words)) return 'long'
@@ -138,7 +147,7 @@ export async function ask(o: { service: Service; body: Any; fetch: Fetch; signal
       o.signal.throwIfAborted()
       const no = e instanceof Refused ? e : new Refused('offline')
       if ((no.why !== 'busy' && no.why !== 'offline') || i >= Math.min(o.tries ?? Infinity, PAUSES.length)) throw no
-      if (wait > MOST_WAIT) throw new Refused('limit', no.words)
+      if (wait > MOST_WAIT) throw new Refused('limit', no.words, no.status)
       o.waits?.(no.why)
       await pause(wait * 1000)
     }
@@ -159,7 +168,7 @@ export async function ask(o: { service: Service; body: Any; fetch: Fetch; signal
         const words = wordsOf(await r.text())
         const after = Number(r.headers.get('retry-after'))
         if (after > 0) later(after)
-        throw new Refused(whyRefused(r.status, words), words)
+        throw new Refused(whyRefused(r.status, words), words, r.status)
       }
       o.tell?.({ type: 'message_start' })
       const all = gather(o.tell ?? (() => {}))
@@ -175,7 +184,8 @@ export async function ask(o: { service: Service; body: Any; fetch: Fetch; signal
           return // not one of its answers
         }
         // Some find out too late: the answer had begun
-        if (json.error) throw new Refused(whyRefused(Number(obj(json.error).code) || 500, wordsOf(data)), wordsOf(data))
+        const late = Number(obj(json.error).code) || 500
+        if (json.error) throw new Refused(whyRefused(late, wordsOf(data)), wordsOf(data), late)
         all.chunk(json)
       }
       const reader = r.body.getReader()

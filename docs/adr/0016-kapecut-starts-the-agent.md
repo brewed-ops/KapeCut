@@ -54,6 +54,8 @@ answer; what the Agent then decides by itself is in SKILL.md, "KapeCut started y
 state of a Run: it hears the news again after a reload, and `run-view.ts` makes the words from them. It says only what the Agent did,
 once it did it. A Run may start the program several times, and KapeCut draws and checks the film for it (ADR 0021).
 
+**Since ADR 0042** the user can have the next AI of their list go on by itself when one is used up. Off, it is as written here.
+
 **Ending.** Stop, opening another Project (after a question) and quitting (without one) end the program and all it started. On a Mac it gets
 a polite end, then everything seen under it is ended, by parent and by process group, as Agents give commands a group of their
 own. On Windows it is `taskkill /t`. A Run without a word for 15 minutes is ended too. A page that reloads keeps the Run and hears it all again.

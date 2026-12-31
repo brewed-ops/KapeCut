@@ -3,6 +3,7 @@ import { PROGRAMS, RUNNABLE, type AgentName, type Choice, type ProgramName } fro
 import { IDLE_MS } from '../renderer/agent/status'
 import { readVoice, type Voice } from '../renderer/voice/voice'
 import { readChoices } from './models'
+import { readNext, type Next } from './next-ai'
 import { readNow, writeAtomic } from './owned-writes'
 
 export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
@@ -11,8 +12,8 @@ export type Theme = 'dark' | 'light' | 'coffee' | 'glass' | 'system'
 export const SWITCHES = ['cursorsOff', 'liveBuildOff', 'crewSoundsOff', 'snappingOff', 'safeZone'] as const
 export type Switch = (typeof SWITCHES)[number]
 /** The app-wide Settings, from settings.json in app data, which also has `version: 2`. agent: the AI the user picked (#112). renewed: the AI programs
- *  KapeCut installed the newest version of, so that copy is started and not an older one on PATH. voice: the last one picked, for the next film (ADR 0030). models: what the user picked for each account (ADR 0036). */
-export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: ProgramName[]; voice?: Voice; models?: Record<string, Choice> } & { [S in Switch]?: true }
+ *  KapeCut installed the newest version of, so that copy is started and not an older one on PATH. voice: the last one picked, for the next film (ADR 0030). models: what the user picked for each account (ADR 0036). next: the AIs that go on when one is used up (ADR 0042). */
+export type Settings = { idleMinutes: number; theme: Theme; guideSeen: boolean; agent?: AgentName; renewed?: ProgramName[]; voice?: Voice; models?: Record<string, Choice>; next?: Next } & { [S in Switch]?: true }
 
 /** --bg of each palette in tokens.css (settings.test.ts holds them equal): the window paints it before CSS loads. */
 export const BACKGROUND = { dark: '#12100e', light: '#eef1f6', coffee: '#f4efe6', glass: '#0d0b0a' }
@@ -49,6 +50,7 @@ export function readSettings(file: string): Settings {
     if (s?.version !== 1 && s?.version !== 2) return defaults
     const voice = readVoice(s.voice)
     const models = readChoices(s.models)
+    const next = readNext(s.next)
     const theme = s.version === 1 ? RENAMED.get(s.theme) : s.theme
     return {
       idleMinutes: validIdle(s.idleMinutes) ? s.idleMinutes : defaults.idleMinutes,
@@ -59,6 +61,7 @@ export function readSettings(file: string): Settings {
       ...(Array.isArray(s.renewed) && { renewed: PROGRAMS.filter((a) => s.renewed.includes(a)) }),
       ...(voice && { voice }),
       ...(Object.keys(models).length && { models }),
+      ...(next && { next }),
     }
   } catch {
     return defaults // broken

@@ -1,4 +1,4 @@
-import type { End } from '../../main/agents'
+import type { End, Spent } from '../../main/agents'
 import { kapecut } from '../bridge'
 import { otherAccounts } from '../connect/accounts-ui'
 import { ais, onAis, setAtWork } from '../connect/ais'
@@ -15,15 +15,15 @@ import { tellings } from './telling-ui'
 
 const LABEL: Record<Next, string> = { 'by-hand': 'Go on by hand', 'go-on': 'Go on', 'sign-in': 'Sign in', update: 'Get the new one', another: 'Use another AI', mend: 'Put it right' }
 /** The other AI by its name, when it is signed in. */
-export const labelOf = (next: Next, agent: RunView['agent']) => {
-  const other = next === 'another' && otherReady(ais(), agent)
+export const labelOf = (next: Next, agent: RunView['agent'], spent?: Spent[]) => {
+  const other = next === 'another' && otherReady(ais(), agent, spent)
   return other ? `Use ${nameOf(other)}` : next === 'sign-in' && agent === 'key' ? 'Put in a key' : LABEL[next]
 }
 /** What connect() has to ask before the user goes on after a Run that ended so. */
-export const asked = (next: Next, agent: RunView['agent'], end: End): Ask | undefined => {
+export const asked = (next: Next, agent: RunView['agent'], end: End, spent?: Spent[]): Ask | undefined => {
   if (next === 'sign-in') return { after: { agent, why: 'needs-sign-in' } }
   if (next === 'update') return { after: { agent, why: 'old' } }
-  if (next === 'another') return end.kind === 'failed' && end.reason === 'wrong-plan' ? another(agent).to ? another(agent) : { after: { agent, why: 'wrong-plan' } } : another(agent)
+  if (next === 'another') return end.kind === 'failed' && end.reason === 'wrong-plan' ? another(agent).to ? another(agent) : { after: { agent, why: 'wrong-plan' } } : another(agent, spent)
 }
 
 export type RunOf = ReturnType<typeof wireRun>
@@ -65,7 +65,8 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     document.body.toggleAttribute('data-running', working())
     setRunning(working())
     setAtWork('run', working() ? view.agent : null)
-    const other = !!otherReady(ais(), view.agent)
+    const spent = view.end?.spent
+    const other = !!otherReady(ais(), view.agent, spent)
     const says = runSays(view, o.film(), asking.answer(), other)
     const line = wrong || says.text
     if (text.textContent !== line) text.textContent = line // read out once per change
@@ -74,7 +75,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
     settle()
-    const accounts = otherAccounts(view.agent, view.end)
+    const accounts = otherAccounts(spent)
     const next = says.next.filter((n) => n !== 'another' || !accounts.length)
     const key = `${view.run} ${next} ${other} ${accounts.map((a) => a.label)}`
     if (buttons.dataset.key === key) return
@@ -86,9 +87,9 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
         return button
       }),
       ...next.map((next, i) => {
-        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i || accounts.length ? 'quiet' : 'primary' })
+        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent, spent), className: i || accounts.length ? 'quiet' : 'primary' })
         const { agent, end } = view!
-        button.addEventListener('click', () => void (next === 'by-hand' ? goByHand() : next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
+        button.addEventListener('click', () => void (next === 'by-hand' ? goByHand() : next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!, spent))))
         return button
       }),
     )

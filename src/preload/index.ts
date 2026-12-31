@@ -82,7 +82,7 @@ const bridge: Bridge = {
   videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
   settings: {
-    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen'),
+    ...calls('settings', 'get', 'setIdleMinutes', 'setSwitch', 'markGuideSeen', 'next', 'setNext'),
     setTheme: async (t) => ((theme = await call('settings:setTheme', t)), paint(), theme),
   },
   updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },
