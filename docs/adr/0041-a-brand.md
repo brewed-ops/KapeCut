@@ -29,7 +29,7 @@ and on another computer. `src/main/brand/film-fonts.ts` names the files; a test 
 - **Captions** KapeCut turns on begin with the Brand's look.
 - **The final check** is one rule in `skills/kapecut/brand.mjs`, for KapeCut and for `check-scenes.mjs` (as ADR 0009). It listens to what the page draws: words in a font that is not the Brand's or is not loaded, a logo file that
   is cut or stretched by more than 3 in 100, a Part called a logo with no file drawn, and a film that shows the logo nowhere. Fonts of captions and those the user set by hand are left alone. Each fault says to leave it when the
-  user asked for that. Colours are not checked: a drawing of a real thing needs its own.
+  user asked for that. After a change the user asked for the Brand is not checked: the AI that puts faults right does not know the request, and put a font back that the user had asked for. Colours are not checked: a drawing of a real thing needs its own.
 
 Considered: naming the files of KapeCut's fonts in `brand.json`. Then they would look like the user's own fonts, in every list.
 Considered: having the AI load the files by itself. A font in two files needs its letters named for each, and a wrong weight is not seen until somebody looks.

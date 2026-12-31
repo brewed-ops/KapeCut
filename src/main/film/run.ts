@@ -205,12 +205,15 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       const seen = await o.look({ jumps: follow ? follow.plan.map((s) => s.cuts) : [], pictures: true, ...(brand && { brand }) })
       o.stop.throwIfAborted()
       if (!seen) return 'not looked' // the page could not: it is still to be done
-      const faults = [...seen.flatMap((s) => s.faults), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]
+      // After a change, another font or logo than the Brand's is what the user asked for: the AI that would put it right does not know that
+      const faults = [...seen.flatMap((s) => (all ? s.faults : s.faults.filter((f) => f.kind !== 'brand'))), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]
       const news = all ? faults : faults.filter((f) => !known.has(same(f)))
       if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), await o.sounds?.lay(project, seen).catch(noSounds), 'looked'
       await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
       o.doing('fixes')
-      const { end, said: last } = await round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
+      const asked = asks.all().filter((a) => a.state === 'done').map((a) => a.text)
+      const wins = asked.length && faults.some((f) => f.kind === 'brand') ? `\nWhat the user asked for since, which wins over the Brand: ${JSON.stringify(asked)}` : ''
+      const { end, said: last } = await round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}${wins}`))
       if (end.kind !== 'done') return end
       if (all && last) said = last
     }

@@ -24,7 +24,7 @@ it('a picture drawn ahead has the fonts of captions with a look, as the Stage an
 })
 
 it('so has the check of the film', async () => {
-  const page = stub({ job: async () => ({ fps: 30, size: { w: 10, h: 10 }, given: { 'a.html': given } }), at() {}, done() {} })
+  const page = stub({ job: async () => ({ look: {}, fps: 30, size: { w: 10, h: 10 }, given: { 'a.html': given } }), at() {}, done() {} })
   await import('../agent/look-page')
   expect(page.kapecutEdits('kapecut://app/project/a.html')).toMatchObject({ captions: given.captions, fonts: expect.arrayContaining([expect.objectContaining({ family: 'League Gothic' })]) })
 })

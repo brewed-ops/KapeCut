@@ -22,6 +22,11 @@ const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({},
 let root: string, project: string
 let news: AgentNews[], asks: Ask[], edited: number, waited: number, refused: number
 let agent: ReturnType<typeof handleAgent>
+/** Gives the film a Brand, as the start screen does. */
+const branded = async () => {
+  const brands = brandStore(join(root, 'brands'), async () => {})
+  await brands.giveTo(project, await brands.make())
+}
 const open = () => {
   news = []
   agent = handleAgent({
@@ -37,9 +42,10 @@ const open = () => {
     edited: () => edited++,
     // Words at x 9000 are out of the picture, as the real page would find.
     page: {
-      look: async () => {
+      look: async ({ brand }) => {
         const page = readFileSync(join(project, 'first-pour.html'), 'utf8')
         const faults: Fault[] = page.includes('9000') ? [{ kind: 'past', scene: 'first-pour.html', why: '“Slow coffee” goes out of the picture' }] : []
+        if (brand && page.includes('107px')) faults.push({ kind: 'brand', scene: 'first-pour.html', why: 'Not the Brand’s font' })
         return [{ file: 'first-pour.html', total: 2, frames: 60, faults, notes: [], jumps: [], picture: new Uint8Array([255, 216]) }] satisfies Seen[]
       },
       list: async () => [{ scene: 'first-pour.html', from: 0, seconds: 2, parts: [{ id: 'title', lane: 'Text', name: 'Slow coffee', from: 0, to: 2, 'by hand': ['size'] }] }],
@@ -154,6 +160,30 @@ test('what a change breaks is fixed; a fault from before it is left alone', asyn
   expect(lines('looks.jsonl')).toHaveLength(2)
   expect(news.at(-1)).toMatchObject({ kind: 'done', about: 'ask' })
   expect(news.at(-1)).not.toHaveProperty('faults')
+})
+test('what the user asked for wins over the Brand: a change that leaves it is not put back', async () => {
+  await film()
+  await branded()
+  await call('agent:ask', 'claude', 'make it bigger')
+  await until(() => news.at(-1)!.run === 2)
+  await ended()
+  expect(lines('looks.jsonl')).toHaveLength(1) // only the film's own: nothing was put right
+  await call('agent:ask', 'claude', 'move it away')
+  await until(() => news.at(-1)!.run === 3)
+  await ended()
+  expect(lines('looks.jsonl')).toHaveLength(2)
+  expect(lines('looks.jsonl')[1].look.scenes[0].faults).toEqual([expect.stringMatching(/^past/)]) // the other fault of that Scene
+})
+test('asked for while the film is made, before its look: the AI that looks hears what was asked', async () => {
+  await branded()
+  put('go-on.txt')
+  await call('agent:start', 'claude', 'Make the film')
+  await call('agent:ask', 'claude', 'make it bigger')
+  put('end.txt')
+  await ended()
+  const [{ text, look }] = lines('looks.jsonl')
+  expect(look.scenes[0].faults).toEqual([expect.stringMatching(/^brand/)])
+  expect(text).toContain('What the user asked for since, which wins over the Brand: ["make it bigger"]')
 })
 test('asked for while the film is made: it waits, can be taken back, and is done after the film', async () => {
   put('go-on.txt')
