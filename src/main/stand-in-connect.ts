@@ -54,7 +54,7 @@ $how = if (Test-Path -LiteralPath "$home_/how-install.txt") { [IO.File]::ReadAll
 if ($how -eq 'offline') { throw "The remote name could not be resolved: 'example.com'" }
 if ($how -eq 'blocked') { return "throw 'This program is blocked by group policy.'" }
 if ($how -eq 'broken') { return "'hello'" }
-$env:STAND_IN_AGENT = if ($url -like '*claude*') { 'claude' } else { 'codex' }
+$env:STAND_IN_AGENT = if ($url -like '*claude*') { 'claude' } elseif ($url -like '*antigravity*') { 'agy' } else { 'codex' }
 [IO.File]::ReadAllText('${made}/install.ps1')
 `
   const install = `$agent = $env:STAND_IN_AGENT
@@ -65,7 +65,7 @@ $at = if ($agent -eq 'claude') { "$env:USERPROFILE/.claude/downloads/x" } else {
 [IO.File]::WriteAllBytes($at, (New-Object byte[] 3000000))
 while ((Test-Path -LiteralPath "$home_/how-install.txt") -and -not (Test-Path -LiteralPath "$home_/go-on.txt")) { Start-Sleep -Milliseconds 100 }
 Start-Sleep -Milliseconds 400
-if ($agent -eq 'claude') { 'Setting up Claude Code...' } else { '==> Installing standalone package to x' }
+if ($agent -eq 'claude') { 'Setting up Claude Code...' } elseif ($agent -eq 'agy') { 'Antigravity CLI binary placed successfully' } else { '==> Installing standalone package to x' }
 [IO.File]::WriteAllText("$home_/quiet.txt", $env:CODEX_NON_INTERACTIVE)
 Remove-Item -LiteralPath $at
 Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"

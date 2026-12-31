@@ -143,8 +143,9 @@ export function handleAgent(o: { project: () => string | null; data: string; rea
     const limited = agent === 'codex' && readsLimited(HOST, await versionOf(agent, program), can)
     if (agent === 'agy') {
       agyAgent(tmp, HOST)
-      const args = ['-p', agyWall(named, program, real(join(homedir(), AGY_SERVERS))), program, ...agentArgs(agent, HOST, settings, job, can)]
-      return runAgent({ agent, program: '/usr/bin/sandbox-exec', args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
+      const own = agentArgs(agent, HOST, settings, job, can)
+      const [file, args] = windows ? [program, own] : ['/usr/bin/sandbox-exec', ['-p', agyWall(named, program, real(join(homedir(), AGY_SERVERS))), program, ...own]] // Windows has no such wall
+      return runAgent({ agent, program: file, args, env: agentEnv(agent, process.env, tmp) as NodeJS.ProcessEnv, project: folder, cwd: tmp, text: agySays(`${await agyBegins(folder, reads)}\n\n${text}`), more: (line) => agyGoesOn(line, folder), on: (e) => (log(agent, e), on(e)), aside, alive })
     }
     if (agent === 'claude') writeFileSync(settings, JSON.stringify(claudeSettings(HOST, can, signInNames(agent, process.env)), null, 2))
     const env = { ...agentEnv(agent, process.env, tmp, windows ? [] : realFolders(programs, homedir(), real)), ...effortEnv(job) } as NodeJS.ProcessEnv

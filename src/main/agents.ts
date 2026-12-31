@@ -8,7 +8,7 @@ import { jsonStrings } from './json-strings'
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
 // events of our own. Nothing here runs anything; agent-run.ts does.
 
-/** Those with a program of their maker. agy: Google's Antigravity CLI, on a Mac only (ADR 0028). */
+/** Those with a program of their maker. agy: Google's Antigravity CLI, not on Linux (ADR 0028). */
 export const PROGRAMS = ['claude', 'codex', 'agy'] as const
 export type ProgramName = (typeof PROGRAMS)[number]
 /** key: KapeCut's own small agent, for a service the user has an API key of (ADR 0028). */

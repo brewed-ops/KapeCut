@@ -1,4 +1,4 @@
-# For a while only: what Google's program reaches on Windows (ADR 0028)
+# For a while only: Connect your AI with Google on Windows, with stand-ins (ADR 0028)
 name: agy on Windows
 on:
   push:
@@ -6,28 +6,20 @@ on:
 permissions:
   contents: read
 jobs:
-  reach:
+  connect:
     runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [film, study, film again, film a third time, in the Project]
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Google's own installer
-        run: |
-          irm https://antigravity.google/cli/install.ps1 | iex
-          & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
-      - name: Reach
-        env:
-          HOW: ${{ matrix.how }}
-          WHY: 1
-        run: |
-          $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"
-          if ($env:HOW -eq 'in the Project') { $env:AGY_IN_PROJECT = '1' }
-          $job = if ($env:HOW -eq 'study') { 'study' } else { 'film' }
-          node scripts/check-ai-reads.mjs agy $job
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run src/main/connect.test.ts src/main/agy.test.ts src/main/setup-checks.test.ts src/main/key src/main/connect-bridge.test.ts
+      - run: choco install ffmpeg -y --no-progress
+        if: always()
+      - run: npx electron-vite build
+        if: always()
+      - run: npx playwright test connect-ai key-ai pick-ai
+        if: always()

@@ -13,7 +13,7 @@ import { HOST } from './terminal'
 
 /**
  * The makers' one-line installers, unchanged. Both put the program in the user's own folders and ask for no administrator.
- * Read on 2026-12-29: https://code.claude.com/docs/en/setup and https://learn.chatgpt.com/docs/codex/cli; on 2026-12-31: https://antigravity.google/docs/install
+ * Read on 2026-12-31: https://code.claude.com/docs/en/setup, https://learn.chatgpt.com/docs/codex/cli and https://antigravity.google/docs/install
  */
 export const INSTALLERS: Record<ProgramName, { sh: string; ps1: string }> = {
   claude: { sh: 'curl -fsSL https://claude.ai/install.sh | bash', ps1: 'irm https://claude.ai/install.ps1 | iex' },
@@ -25,8 +25,8 @@ const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], code
 
 /** not-here: KapeCut does not start it on this system. */
 export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready' | 'not-here'
-/** Google's program was tried on a Mac alone, and there KapeCut puts a wall of the system round it (ADR 0028). */
-export const offered = (agent: ProgramName, os: Os = HOST) => agent !== 'agy' || os === 'mac'
+/** Google's program was tried on a Mac and on Windows alone (ADR 0028). */
+export const offered = (agent: ProgramName, os: Os = HOST) => agent !== 'agy' || os !== 'linux'
 /** Why it is not connected. blocked: this computer or network does not allow the install. full: no room on the disk. */
 export type Problem = 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan'
 /** mb: what the installer has loaded so far, counted from its files. */
@@ -168,7 +168,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     try {
       // Where each installer loads to: Codex's in the temp folder it is given, the others' in the home folder.
       const home = env.USERPROFILE && HOST === 'win' ? env.USERPROFILE : (env.HOME ?? homedir())
-      const places = [tmp, join(home, '.claude', 'downloads'), join(home, '.cache', 'antigravity', 'staging')]
+      const places = [tmp, join(home, '.claude', 'downloads'), join(home, '.cache', 'antigravity', 'staging'), join(env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'antigravity', 'staging')]
       const before = bytesIn(places)
       let most = 0
       let setting = false
@@ -177,7 +177,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
       on({ kind: 'downloading', mb: 0 })
       const work = run(installLine(o.agent, HOST, env), { ...itsEnv(o.agent, env), TMPDIR: tmp, TMP: tmp, TEMP: tmp, CODEX_NON_INTERACTIVE: '1' }, 'ignore', (text) => {
         last = Date.now()
-        if (!setting && /Setting up Claude|==> Installing standalone|Download complete and checksum/.test(text)) (setting = true), on({ kind: 'setting-up' })
+        if (!setting && /Setting up Claude|==> Installing standalone|Download complete and checksum|binary placed successfully/.test(text)) (setting = true), on({ kind: 'setting-up' })
       })
       end = () => endAll(work.child())
       const looking = setInterval(() => {

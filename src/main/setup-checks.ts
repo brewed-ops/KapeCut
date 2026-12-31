@@ -198,7 +198,7 @@ export function withInstallDirs(path: string, home: string) {
 /** The same on Windows, for where the makers' installers put Claude Code and Codex: Claude's leaves PATH as it is (#112). */
 export function withWindowsInstallDirs(path: string, env: Env) {
   const dirs = path.split(';').filter(Boolean)
-  for (const [root, rest] of [[env.USERPROFILE, '.local\\bin'], [env.LOCALAPPDATA, 'Programs\\OpenAI\\Codex\\bin']] as const) {
+  for (const [root, rest] of [[env.USERPROFILE, '.local\\bin'], [env.LOCALAPPDATA, 'Programs\\OpenAI\\Codex\\bin'], [env.LOCALAPPDATA, 'agy\\bin']] as const) {
     const dir = root && `${root}\\${rest}`
     if (dir && !dirs.some((d) => d.toLowerCase() === dir.toLowerCase())) dirs.push(dir)
   }

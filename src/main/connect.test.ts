@@ -85,7 +85,7 @@ test('why an install or a sign-in failed, from the program’s own words', () =>
   expect(whyNot('sign-in', '')).toBe('sign-in')
 })
 
-test.skipIf(process.platform !== 'darwin')('Google’s: installed, signed in on the page without a terminal, and known by its own status', async () => {
+test.skipIf(process.platform === 'linux')('Google’s: installed, signed in on the page without a terminal, and known by its own status', async () => {
   const fetched = standInInstaller('agy')
   pc.set('how-install', 'slow')
   const { job, heard, until } = begin('agy')
@@ -97,9 +97,9 @@ test.skipIf(process.platform !== 'darwin')('Google’s: installed, signed in on 
   expect(await job.ended).toBe('ready')
   expect(calls().filter((c) => !c.endsWith('--status'))).toEqual([fetched, 'agy login'])
 })
-test('it is offered on a Mac only', () => {
-  expect((['mac', 'win', 'linux'] as const).map((os) => offered('agy', os))).toEqual([true, false, false])
-  expect(offered('codex', 'win')).toBe(true)
+test('it is offered where it was tried', () => {
+  expect((['mac', 'win', 'linux'] as const).map((os) => offered('agy', os))).toEqual([true, true, false])
+  expect(offered('codex', 'linux')).toBe(true)
 })
 
 test('there and signed in: ready at once, and nothing is installed or opened', async () => {
