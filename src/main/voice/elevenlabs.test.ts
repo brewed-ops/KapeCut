@@ -11,7 +11,7 @@ const stop = new AbortController().signal
 
 test('the user’s own voices come first, and an odd entry is left out', async () => {
   const { it } = at([() => answer(200, { voices: [{ voice_id: 'a1', name: 'Sarah', category: 'premade', is_owner: true, labels: { accent: 'american', gender: 'female' } }, { voice_id: '../x', name: 'Bad' }, { voice_id: 'b2', name: ' Me ', category: 'professional', is_owner: true, labels: { accent: 'en-filipino' } }, { voice_id: 'c3', name: 'Other', category: 'professional', is_owner: false }] })])
-  expect(await it.speakers()).toEqual([{ id: 'b2', name: 'Me', own: true, says: 'en filipino' }, { id: 'a1', name: 'Sarah', own: false, says: 'american, female' }, { id: 'c3', name: 'Other', own: false, says: '' }])
+  expect(await it.speakers()).toEqual([{ id: 'b2', name: 'Me', own: true, says: 'Filipino' }, { id: 'a1', name: 'Sarah', own: false, says: 'American, female' }, { id: 'c3', name: 'Other', own: false, says: '' }])
 })
 test('a line goes with the ones around it, and comes back as sound with the time of each word', async () => {
   const { it, asked } = at([() => answer(200, { audio_base64: 'QUJD', alignment: { characters: ['H', 'i'], character_start_times_seconds: [0, 0.1], character_end_times_seconds: [0.1, 0.2] } })])

@@ -117,6 +117,8 @@ const plays = {
     await until('go-on.txt')
     const { size, ...rest } = JSON.parse(readFileSync('project.json', 'utf8'))
     writeFileSync('first-pour.html', `<canvas id="c" width="${size.w}" height="${size.h}"></canvas><script>window.TOTAL = ${spoken('first-pour.html') ?? 2}; window.renderAt = () => { const g = document.querySelector('#c').getContext('2d'); g.fillStyle = '#6b2f1f'; g.fillRect(0, 0, ${size.w}, ${size.h}); g.fillStyle = '#f3e3c8'; g.font = '80px sans-serif'; g.fillText(${JSON.stringify(notes.slice(0, 20))}, 200, 600) }</script>`)
+    // A spoken film has captions, and only a Scene drawn with kc-parts.js can carry them.
+    if (spoken('first-pour.html')) writeFileSync('first-pour.html', readFileSync('first-pour.html', 'utf8').replace('<script>', '<script src="kc-parts.js"></script><script>').replace('window.renderAt = () => {', "window.renderAt = kcParts([{ id: 'ground', lane: 'light', label: 'ground', from: 0 }], () => {").replace(/ }<\/script>$/, ' })</script>'))
     tool('Write', 'first-pour.html')
     writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
     tool('Edit', 'project.json')

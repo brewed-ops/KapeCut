@@ -58,13 +58,13 @@ export function filmVoice(o: { labs: Pick<ElevenLabs, 'say' | 'left'>; many: (sa
     const there = (file: string) => existsSync(join(project, file)) && Object.hasOwn(has, file)
     const todo = lines.flatMap((l, i) => (l.line && !there(files[i]) && files.indexOf(files[i]) === i ? [i] : []))
     if (todo.length) {
-      if (!staysUnder(project, join(project, FOLDER))) throw new NoVoice('The folder "voice" of this film leads out of it, so KapeCut puts nothing there.')
+      if (!staysUnder(project, join(project, FOLDER))) throw new NoVoice({ says: 'The folder "voice" of this film leads out of it, so KapeCut puts nothing there.' })
       const chars = todo.reduce((sum, i) => sum + [...lines[i].line].length, 0)
       const left = await o.labs.left()
       stop.throwIfAborted()
       says(takesSays(chars, left))
-      if (left !== null && left < chars) throw new NoVoice(`The voice needs ${chars} characters and your ElevenLabs account has ${left} left. Go on when it has more, or pick another voice.`)
-      if (chars > MANY && !(await o.many(takesSays(chars, left)))) throw new NoVoice('No voice was made, as you said. Ask for a shorter film, or go on without a voice.')
+      if (left !== null && left < chars) throw new NoVoice({ says: `The voice needs ${chars} characters and your ElevenLabs account has ${left} left. Go on when it has more, or pick another voice.` })
+      if (chars > MANY && !(await o.many(takesSays(chars, left)))) throw new NoVoice({ says: 'No voice was made, as you said. Ask for a shorter film, or go on without a voice.' })
       await o.video(stop)
       await mkdir(join(project, FOLDER), { recursive: true })
     }
@@ -86,7 +86,7 @@ export function filmVoice(o: { labs: Pick<ElevenLabs, 'say' | 'left'>; many: (sa
     return Promise.all(lines.map(async (l, i) => {
       if (!l.line) return null
       const flac = await readFlac(join(project, files[i]))
-      if (!flac) throw new NoVoice('A line of the voice could not be read back. Try again.')
+      if (!flac) throw new NoVoice({ says: 'A line of the voice could not be read back. Try again.' })
       return { sound: files[i], seconds: flac.samples / flac.rate, words: words[files[i]] ?? [] }
     }))
   }

@@ -54,6 +54,7 @@ const bridge: Bridge = {
     onProgress: (cb) => hear('reference:progress', cb),
   },
   brief: calls('brief', 'get', 'set'),
+  voice: calls('voice', 'look', 'pick', 'sample', 'key', 'page'),
   study: { ...calls('study', 'get', 'start', 'stop', 'copy'), onNews: (cb) => hear('study:news', cb) },
   footage: {
     ...calls('footage', 'list', 'files', 'pick', 'move', 'stop', 'remove', 'voice', 'wave'),
