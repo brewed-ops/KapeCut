@@ -29,18 +29,23 @@ export function wordsOf(body: string): string {
   try {
     const json = JSON.parse(body)
     const { error, code, message } = obj(Array.isArray(json) ? json[0] : json)
-    const { message: says, metadata, status, code: kind } = obj(error)
-    return [str(error) || str(says) || str(message), str(kind), str(status), str(code), metadata ? JSON.stringify(metadata) : ''].filter(Boolean).join(' ').slice(0, 2000)
+    const { message: says, metadata, status, code: kind, details } = obj(error)
+    // Which of its limits it was, Google says only there: the one of a minute and the one of the day have the same message
+    const limits = (Array.isArray(details) ? details : []).flatMap((d) => (Array.isArray(obj(d).violations) ? obj(d).violations : [])).map((v: unknown) => str(obj(v).quotaId))
+    return [str(error) || str(says) || str(message), ...limits, str(kind), str(status), str(code), metadata ? JSON.stringify(metadata) : ''].filter(Boolean).join(' ').slice(0, 2000)
   } catch {
     return body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000)
   }
 }
 
+/** Its words name a limit of the day: waiting some minutes is no help. */
+export const ofTheDay = (words: string) => /per.?day|daily/i.test(words)
+
 /** Why a service said no, by its status and its words: a wrong key is a 401 at some and a 400 at others. */
 export function whyRefused(status: number, words: string): Refused['why'] {
   if (status === 401) return 'key'
   if (status === 402 || /insufficient.{0,20}(balance|credit|quota|funds)|out of credit|credits?\b.{0,40}(deplet|exhaust|too low|used up)/i.test(words)) return 'credit'
-  if (status === 429) return /per.?day|daily/i.test(words) ? 'limit' : 'busy'
+  if (status === 429) return ofTheDay(words) ? 'limit' : 'busy'
   if (status >= 500 || status === 408 || status === 425) return 'busy'
   if (status === 413 || /context.{0,20}(length|window|size)|(prompt|input|request|message)s?.{0,30}too (long|large)|exceed.{0,60}(token|context)|too many tokens/i.test(words)) return 'long'
   if (/(api|provided|valid|incorrect|leaked).{0,12}\bkey\b|authenticat|unauthori[sz]ed/i.test(words)) return 'key'
@@ -56,6 +61,7 @@ export const headersOf = (s: Pick<Service, 'key'>) => ({ 'content-type': 'applic
 function gather(tell: (event: Any) => void) {
   const message: Any = { role: 'assistant', content: '' }
   const calls: Any[] = []
+  const places = new Map<number, number>() // the call that an index stands for now
   let [finish, tokens, thinking] = ['', 0, false]
   const delta = (index: number, delta: Any) => tell({ type: 'content_block_delta', index, delta })
   const stop = () => {
@@ -72,8 +78,11 @@ function gather(tell: (event: Any) => void) {
     }
   }
   const call = (c: Any) => {
-    // Some give no index: a new id is a new call
-    const at = Number.isInteger(c.index) ? c.index : c.id && calls.some((x) => x?.id === c.id) ? calls.findIndex((x) => x?.id === c.id) : c.id || !calls.length ? calls.length : calls.length - 1
+    const indexed = Number.isInteger(c.index)
+    let at = (indexed ? places.get(c.index) : c.id ? calls.findIndex((x) => x.id === c.id) : calls.length - 1) ?? -1
+    // Some give each call the same index: a new id with a name is a new call
+    if (at < 0 || (c.id && calls[at].id && c.id !== calls[at].id && obj(c.function).name)) at = calls.length
+    if (indexed) places.set(c.index, at)
     const mine = (calls[at] ??= { id: '', type: 'function', function: { name: '', arguments: '' } })
     if (c.id) mine.id = c.id
     join(mine, c, ['index', 'id', 'type', 'function'])
@@ -104,7 +113,7 @@ function gather(tell: (event: Any) => void) {
     },
     done: (): Answer => {
       stop()
-      const made = calls.filter((c) => c?.function.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` }))
+      const made = calls.filter((c) => c.function.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` }))
       return { message: { ...message, content: message.content || (made.length ? null : ''), ...(made.length && { tool_calls: made }) } as Answer['message'], finish, tokens }
     },
   }
