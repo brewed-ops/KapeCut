@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>His favorite noodle shop</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { at, pick, all, told, shape } = motion.page()
+      const { CREAM, TEAL, GOLD, VIOLET } = motion
+
+      window.TOTAL = 2.5
+      window.EVENTS = [{ name: 'shatter', t: 1.0 }, { name: 'hat', t: 2.0 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'street', lane: 'layout', draw: 'street', label: 'the street', from: 0, ...all(), ground: pick(32, 60, 44) },
+          { id: 'planks', lane: 'layout', draw: 'ground', label: 'planks', from: 0, ...at([148, 146, 158, 3], [44, 258, 136, 3], [66, 170, 150, 3]), color: '#836b55' },
+          { id: 'shop', lane: 'layout', draw: 'shop', label: 'noodle shop', sign: 'NOODLES', from: 0, ...at([150, 39, 160, 109], [44, 151, 160, 109], [66, 63, 160, 109]), cracks: 0.1, shatters: 1 },
+          { id: 'cook', lane: 'layout', draw: 'figure', cook: true, label: 'the cook', from: 0, ...at([210, 94, 24, 44], [88, 206, 24, 44], [116, 118, 24, 44]), act: 'stir', mood: 'happy', spoon: pick(9, 14, 14), shatters: 1 },
+          { id: 'bowl', lane: 'layout', draw: 'cup', label: 'his bowl', from: 0, ...at([142, 124, 18, 12], [40, 236, 18, 12], [60, 148, 18, 12]), shatters: 1 },
+          { id: 'hat', lane: 'layout', draw: 'hat', label: 'the hat', from: 1, to: 2.25, ...at([216, 86, 13, 14], [94, 198, 13, 14], [122, 110, 13, 14]), falls: 1.2, far: 54 },
+          { id: 'you', lane: 'layout', draw: 'figure', label: 'you', from: 0, ...at([115, 105, 24, 44], [18, 217, 24, 44], [32, 129, 24, 44]), act: [[0, 'reach'], [1.95, 'show']], holds: 'sticks', noodles: 1.9, mood: [[0, 'happy'], [1, 'shock']] },
+          { id: 'view', lane: 'camera', draw: 'view', label: 'nearer', from: 0, ...at([99, 61, 160, 90], [21, 116, 90, 160], [30, 84, 108, 108]) },
+          { id: 'told-1', lane: 'type', draw: 'told', text: "His favorite noodle shop", from: 0, to: 1.0, ...told(), color: CREAM },
+          { id: 'told-2', lane: 'type', draw: 'told', text: "shatters into pixels.", from: 1.02, to: 2.5, ...told(), color: CREAM },
+        ],
+        motion.draw,
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

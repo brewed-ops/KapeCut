@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Pixel paths",
+  "line": "A small theatre of real pixels: a white figure, whole places with depth, and the thing you lose falls to pieces.",
+  "kinds": ["stickman", "story", "social"],
+  "goodFor": "A thought about choices and habits, told as three small scenes in 20 seconds",
+  "bring": "One sentence people say, what it costs them, and two or three places where it happens",
+  "colors": ["#080e1c", "#fff0cc", "#71c4c0", "#ecb45a", "#a64a3c", "#625267", "#253d54", "#3b6b7b"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}
