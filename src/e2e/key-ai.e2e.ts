@@ -167,7 +167,7 @@ test('a Scene of the open Project cannot read the key: not while it is typed, no
     expect(await seen()).toContainEqual(['input', '1', 'control-1'])
     await page.evaluate(() => document.getElementById('control')!.remove())
 
-    await page.evaluate(() => void (window as any).kapecutConnect({ change: true }))
+    await page.evaluate(() => void ((window as any).first = (window as any).kapecutConnect({ change: true })))
     await page.locator('#connect-ai').getByRole('button', { name: /^Use an API key/ }).click({ timeout: 15_000 })
     const form = await keyWindow(app)
     await form.page.getByLabel('Service').selectOption('Another one')
@@ -203,6 +203,7 @@ test('a Scene of the open Project cannot read the key: not while it is typed, no
 
     // The key that is kept is not even in its own window, and goes to no other address.
     const asked = chat.asked.length
+    await page.evaluate(() => (window as any).first) // until the first is closed for good, another is not opened
     await page.evaluate(() => void (window as any).kapecutConnect({ key: true }))
     const again = await keyWindow(app)
     expect(await again.text.inputValue()).toBe('')
