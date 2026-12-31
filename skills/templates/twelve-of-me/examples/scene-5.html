@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>And the next one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { during, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[1.5, 1.72, 'Next', 1], [1.74, 2.2, 'one?', 1]]
+      const ASKS = 1.4 // the line turns over
+      const OPENS = 2.9
+      const POSE = [[0, 'celebrate'], [0.7, 'mug-peek'], [ASKS, 'hips'], [2.7, 'bust-think']]
+      // now they are quick
+      const FIRST = [0, 11, 5, 7, 2, 9]
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'turn', t: ASKS }, { name: 'opens', t: OPENS }, ...FIRST.map((_, n) => ({ name: 'yes', t: 3.2 + n * 0.08 }))]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: 0, y: H * 0.2, w: W, h: H * 0.8, startAt: 20 },
+          { id: 'posted', lane: 'type', text: 'posted', from: 0, to: 2, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+          { id: 'next', lane: 'type', text: 'next one?', from: 1.3, x: S * 0.09, y: S * 0.045, w: S * 0.63, h: S * 0.28, size: S * 0.3, color: C.cream },
+        ],
+        motion.film((g, u, p) => {
+          const act = { pose: POSE, near: motion.now < 0.7 ? 4 : 6, say: SAY, blink: [0.5, 2.5, 3.8] }
+          const [was, big] = [() => motion.whole('posted', p.speaker, act, p.posted), () => motion.whole('next', p.speaker, act, p.next)]
+          motion.wall(g, u, {
+            gap: during(u, OPENS, OPENS + 0.16),
+            hits: [[OPENS, 0.006]],
+            zoom: 1.02 - 0.02 * during(u, OPENS, OPENS + 0.3),
+            faces: (i) => {
+              if (i < 3) return [[-9, was, 'whole'], [ASKS + i * 0.06, big, 'whole']]
+              const n = FIRST.indexOf(i - 3)
+              return n < 0 ? [[-9, big, 'whole']] : [[-9, big, 'whole'], [3.2 + n * 0.08, () => motion.vote('yes', C.yes)]]
+            },
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
