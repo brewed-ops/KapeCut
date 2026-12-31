@@ -8,11 +8,12 @@ import type { Frames } from '../timeline/range'
 import type { Select } from '../timeline/select-ui'
 import { NONE } from '../timeline/selection'
 import type { TimeShift } from '../timeline/strip-edits'
+import { firstPage } from '../viewer/clip-name'
 import type { LeftOut } from '../viewer/left-out'
 import { isSoftSound, isVoiceOf, playSound } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type SceneEntry } from '../viewer/strips'
 import { WHY, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
-import { gapsAt, putBack, silencesOf, withoutSilences } from './silences'
+import { endsCut, gapsAt, putBack, silencesOf, withEnds, withoutSilences } from './silences'
 
 const STEPS: Record<Step, [name: string, title: string]> = {
   relaxed: ['Relaxed', 'Only long pauses go, and a good breath stays'],
@@ -91,14 +92,14 @@ export function wireSilences(o: {
     return film.audio.some((a) => a.scene === undefined && lies(a.start, a.start + playSound(a, o.lengthOf(a.file) ?? 0).len)) || [...(film.over ?? []).map((v) => [v.from ?? 0, v.to ?? Infinity]), ...(film.effects ?? []).map((e) => [e.start, e.end])].some(([a, b]) => lies(a, b))
   }
 
-  // What went before the first word and after the last is no gap between two pieces, so how far the clip went is kept until the window closes.
-  const WHOLE = `silences ${o.key}`
-  const wholes = (): Record<string, Stretch> => JSON.parse(sessionStorage.getItem(WHOLE) ?? '{}')
-  const keepWhole = (entry: SceneEntry) => {
-    const { file, from = 0, to = o.total(file) ?? 0 } = stripOf(entry)
-    sessionStorage.setItem(WHOLE, JSON.stringify({ ...wholes(), [file]: { from, to } }))
+  // What went before the first word and after the last is no gap between two pieces, so it is kept until the window closes, by clip.
+  const ENDS = `silences ${o.key}`
+  const ends = (): Record<string, Stretch[]> => JSON.parse(sessionStorage.getItem(ENDS) ?? '{}')
+  const keepEnds = (entry: SceneEntry, silences: Frames[]) => {
+    const [all, clip] = [ends(), firstPage(fileOf(entry))]
+    sessionStorage.setItem(ENDS, JSON.stringify({ ...all, [clip]: withEnds(all[clip] ?? [], endsCut(entry, o.total(fileOf(entry)) ?? 0, fps, silences)) }))
   }
-  const gaps = (at: number) => (at < 0 ? [] : gapsAt(scenes(), at, o.total, fps, wholes()[fileOf(scenes()[at])]))
+  const gaps = (at: number) => (at < 0 ? [] : gapsAt(scenes(), at, o.total, fps, ends()[firstPage(fileOf(scenes()[at]))]))
 
   const close = () => {
     turn++
@@ -172,7 +173,7 @@ export function wireSilences(o: {
     const { change, shifts } = cutOut(list)
     const [{ at }] = list
     const stays = list.some((l) => over(l.at))
-    for (const l of list) keepWhole(scenes()[l.at])
+    for (const l of list) keepEnds(scenes()[l.at], l.silences)
     if (!select.change(EDIT, change, shifts, { ...NONE, strip: [at] }, select.rows()[at].start)) return false
     if (stays) o.say('The pauses are out. Sound follows is off, so the music and words over the clip stayed where they were')
     return true

@@ -1,6 +1,7 @@
 import type { Frames } from '../timeline/range'
 import { split, trimmed, type Edge } from '../timeline/strip-edits'
 import type { Audio } from '../viewer/project'
+import { firstPage } from '../viewer/clip-name'
 import { frameAt, frameCount, frameNear } from '../viewer/project-time'
 import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 import { findPauses, TIGHTNESS, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
@@ -50,31 +51,52 @@ export function withoutSilences(entry: SceneEntry, total: number, fps: number, s
   return kept.map((s, i) => (i || !join ? s : { ...s, join }))
 }
 
+/** What these Frames take off the two ends of a Strip, in Scene time: no gap between two pieces, so it has to be kept. */
+export function endsCut(entry: SceneEntry, total: number, fps: number, silences: readonly Frames[]): Stretch[] {
+  const { from, end, speed, frames } = playStrip(stripOf(entry), total, fps)
+  return silences.filter((s) => s.from <= 0 || s.to >= frames).map((s) => ({ from: from + (s.from / fps) * speed, to: s.to >= frames ? end : from + (s.to / fps) * speed }))
+}
+/** Those kept so far and these: two that touch are one. */
+export function withEnds(kept: readonly Stretch[], more: readonly Stretch[]): Stretch[] {
+  const all = [...kept, ...more].sort((a, b) => a.from - b.from)
+  return all.reduce<Stretch[]>((list, s) => {
+    const last = list.at(-1)
+    return last && s.from <= last.to + 1e-3 ? [...list.slice(0, -1), { from: last.from, to: Math.max(last.to, s.to) }] : [...list, s]
+  }, [])
+}
+
 /** What was taken out after Strip `after`, before the one that follows it; with an edge, at that end of it. at: the Scene time it begins at. */
 export type Gap = { after: number; edge?: Edge; at: number; seconds: number; frames: number }
-const alike = (a: Strip, b: Strip) => a.file === b.file && !a.off && !b.off && a.hold === undefined && b.hold === undefined && (a.speed ?? 1) === (b.speed ?? 1)
+/** With its speaker cut out it is the same clip still (ADR 0033). */
+const alike = (a: Strip, b: Strip) => firstPage(a.file) === firstPage(b.file) && !a.off && !b.off && a.hold === undefined && b.hold === undefined && (a.speed ?? 1) === (b.speed ?? 1)
 
 /**
- * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. whole: the Scene time the clip
- * went from and to before its silences were cut; without it only what lies between two pieces is known.
+ * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. ends: what was cut off the ends
+ * of this clip (endsCut); without it only what lies between two pieces is known.
  */
-export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, whole?: Stretch): Gap[] {
+export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, ends: readonly Stretch[] = []): Gap[] {
   const strips = scenes.map(stripOf)
   const long = strips[i] && total(strips[i].file)
   if (!long) return []
+  const play = (n: number) => playStrip(strips[n], long, fps)
+  // One that begins before the other ends is the clip once more, no later piece of it.
+  const goesOn = (n: number) => alike(strips[n], strips[n + 1]) && play(n + 1).from > play(n).end - 1 / fps
   let [first, last] = [i, i]
-  while (first > 0 && alike(strips[first - 1], strips[i])) first--
-  while (last + 1 < strips.length && alike(strips[last + 1], strips[i])) last++
-  const plays = strips.slice(first, last + 1).map((s) => playStrip(s, long, fps))
+  while (first > 0 && goesOn(first - 1)) first--
+  while (last + 1 < strips.length && goesOn(last)) last++
+  const plays = strips.slice(first, last + 1).map((_, n) => play(first + n))
   const gap = (n: number, from: number, to: number, edge?: Edge): Gap[] => {
     const seconds = (to - from) / (plays[0].speed || 1)
     const frames = frameNear(seconds, fps)
     return frames > 0 ? [{ after: first + n, at: from, seconds, frames, ...(edge && { edge }) }] : []
   }
+  const [begins, stops, near] = [plays[0].from, plays.at(-1)!.end, 1 / fps]
+  const before = ends.find((e) => e.from < begins && begins <= e.to + near)
+  const behind = ends.find((e) => e.from - near <= stops && stops < e.to)
   return [
-    ...(whole ? gap(0, whole.from, plays[0].from, 'start') : []),
+    ...(before ? gap(0, before.from, begins, 'start') : []),
     ...plays.slice(1).flatMap((p, n) => gap(n, plays[n].end, p.from)),
-    ...(whole ? gap(last - first, plays.at(-1)!.end, whole.to, 'end') : []),
+    ...(behind ? gap(last - first, stops, behind.to, 'end') : []),
   ]
 }
 
