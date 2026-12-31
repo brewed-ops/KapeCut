@@ -43,9 +43,9 @@ export function sectionsOf(markdown: string): Section[] {
 export const firstOf = (sections: Section[], count: number) =>
   sections.flatMap((s) => (s.name ? [s.name] : s.lines.map((l) => l.lead || l.more))).slice(0, count)
 
-/** CHANGELOG.md, newest first: "## 0.2.0 - 2026-12-31", then a line for each thing that is new, under "### " headings when there are many. */
+/** CHANGELOG.md, newest first: "## 0.2.0 - 2026-12-31", then a line for each thing that is new, under "### " headings when there are many. "## Unreleased" waits for its version and is not in it. */
 export function versionsOf(changelog: string): Version[] {
-  return changelog.split(/^## /m).slice(1).map((part) => {
+  return changelog.split(/^## /m).slice(1).filter((part) => !part.startsWith('Unreleased')).map((part) => {
     const [head, ...rest] = part.split('\n')
     const [version, date = ''] = head.trim().split(' - ')
     return { version, date, sections: sectionsOf(rest.join('\n')) }

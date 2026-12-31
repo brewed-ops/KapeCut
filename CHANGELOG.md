@@ -2,6 +2,11 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+- **The next AI finishes your film.** Turn it on in Settings, under "When your AI is used up", and put your AIs in order. When one is used up, the next one goes on, also while you are away. KapeCut tells you who took over and when.
+- **An account that is used up is not offered again.** When it ran out in the middle of a film, KapeCut now offers only the others.
+
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.

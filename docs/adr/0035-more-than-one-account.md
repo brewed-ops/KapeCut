@@ -12,7 +12,7 @@ Somebody with two accounts could not tell which one KapeCut used, and had to sig
 - Its commands cannot read the folder on a Mac, as it is in the home folder (ADR 0024). Where Codex can read all (Windows, an old one), it can read this too, as it can the first one's.
 - `accounts.json` in app data has the names the user gave and which one is used. No address, plan or token.
 
-**KapeCut never changes the account by itself.** Going from one to the next to get round the limit of a plan may be against the makers' terms. When a plan is used up, the other account
+**KapeCut never changes the account by itself.** That stands also where the next AI goes on (ADR 0042). Going from one to the next to get round the limit of a plan may be against the makers' terms. When a plan is used up, the other account
 is a button with its name, and the film goes on where it stopped. The account counts from the next start: a Run at work keeps the one it began with,
 though its program is started several times for it, and so does the study of a video.
 
