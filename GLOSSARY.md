@@ -384,7 +384,11 @@ The app-wide options, in a panel File > Settings opens: General (the AI, idle mi
 The app's palette: Dark (the default), Light (cool grey-white), Coffee (cream and amber), Glass (dark, see-through to the desktop), or System (Dark or Light, whichever the OS uses, followed live). Set in Settings > Appearance. Scenes are not themed.
 
 **Update**:
-A newer published GitHub Release of KapeCut, found by the check at launch or Check for updates in Settings > Updates. Windows downloads and installs it there in two clicks; on the Mac KapeCut copies the line that installs it and opens Terminal (ADR 0006).
+A newer published GitHub Release of KapeCut, found by the check at launch, every four hours after it, or by Check for updates in Settings > Updates. A small notice says so; Update now gets it and Restart to update puts it in place, on Windows and on the Mac. Where a Mac cannot, KapeCut copies the line that installs it and opens Terminal (ADR 0006).
+
+**What's new**:
+The list of all versions of KapeCut and what each brought, opened from the top bar, from `CHANGELOG.md` in the app. After an Update it opens once by itself with the versions since the last one. A dot on its button says that an Update is there.
+_Avoid_: changelog, release notes (on screen)
 
 **Guide**:
 The wide panel Crew > Guide opens, with two tabs. Steps: the whole way from New project to Export, for both ways in, each step naming its real button. Keys: the list of every key, which Crew > Keys opens. Opens by itself on the first launch only.

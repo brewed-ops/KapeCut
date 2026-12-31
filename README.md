@@ -63,8 +63,8 @@ macOS; the Terminal line skips that block ([see what it runs](scripts/install-ma
    itself. You can close Terminal.
 4. Next time, open KapeCut from **Applications** or Launchpad like any app.
 
-To update, run the same line again: **Settings > Updates** in KapeCut copies it and opens Terminal for you. It closes KapeCut,
-replaces it with the newest version and opens it.
+To update, click **Update now** when KapeCut says that a new version is out, then **Restart to update**. **Settings > Updates** has the same.
+Your film stays as it is. Up to 0.1.1, or when that does not work, run the line above again: it closes KapeCut, replaces it with the newest version and opens it.
 
 ### Windows
 
@@ -76,7 +76,9 @@ replaces it with the newest version and opens it.
 4. Follow the installer (you can keep the suggested folder) and click **Finish**. KapeCut opens.
 5. Next time, open KapeCut from the Start menu.
 
-To update, open **Settings > Updates** in KapeCut and click **Check for updates**, then **Update to v...**, then **Restart to update**.
+To update, click **Update now** when KapeCut says that a new version is out, then **Restart to update**. **Settings > Updates** has the same.
+
+**What's new**, at the top of the window, lists every version and what it brought ([the same list](CHANGELOG.md)).
 
 ### First launch (both)
 
