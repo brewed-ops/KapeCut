@@ -25,3 +25,4 @@ window.kcVideo = (src) => {
   )
   return video
 }
+window.kcVideo.seeThrough = true // as KapeCut's own

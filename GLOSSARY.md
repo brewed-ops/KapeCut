@@ -172,6 +172,10 @@ _Avoid_: track, clip
 A video of the user's own, copied into the Project's `footage` folder (ADR 0017), or made ready there when this computer cannot play its kind. A Scene draws it as a **Video file**; its sound is its **Voice**.
 _Avoid_: asset, media, upload
 
+**Cut-out**:
+The speaker of a **Clip** without what is behind them: a see-through **Video file** beside the Clip, made on the user's computer with "Cut out the speaker" (ADR 0033), for the seconds the film uses. Its pictures have the seconds of the Clip, and the **Voice** stays the Clip's.
+_Avoid_: mask, matte, green screen
+
 **Your files**:
 What the user gives a film to be used in it: Clips, and pictures, a logo, sounds and fonts, added in a new Project or in the Library. Copied into `footage` and listed in `.kapecut/footage.json` (ADR 0017), each picture and font with a small picture of it for the Agent. A picture is used as it is; a sound becomes an **Audio file** once the film plays it.
 _Avoid_: assets, media, uploads
