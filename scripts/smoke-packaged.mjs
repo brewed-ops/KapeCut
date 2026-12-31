@@ -39,7 +39,8 @@ try {
   await page.locator('#export').waitFor({ state: 'visible', timeout: 15_000 })
   await page.locator('#export:not([disabled])').waitFor({ timeout: 15_000 })
   ok(true, 'editor opened examples/hello, Export enabled')
-  await page.getByRole('button', { name: 'Connect my AI program' }).click()
+  await page.locator('#menus').getByRole('menuitem', { name: 'Crew', exact: true }).click()
+  await page.locator('#menus').getByRole('menuitem', { name: 'Connect my AI program' }).click()
   await page.locator('#toast').waitFor({ timeout: 5_000 })
   const skill = join(await app.evaluate(({ app }) => app.getAppPath()), 'skills', 'kapecut', 'SKILL.md')
   const first = (await app.evaluate(({ clipboard }) => clipboard.readText())).split('\n')[0]
