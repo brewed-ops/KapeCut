@@ -18,8 +18,8 @@ jobs:
       parts: ${{ steps.which.outputs.parts }}
       files: ${{ steps.which.outputs.files }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -64,8 +64,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20 # a part takes about 8; the 6 h default let a hung Mac e2e bill ~2 h (#141)
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -80,7 +80,7 @@ jobs:
       - if: needs.types.outputs.files != 'none'
         run: npm run e2e -- --shard=${{ matrix.part }}/${{ needs.types.outputs.of }} ${{ needs.types.outputs.files }}
       - if: failure() || cancelled() # a job past timeout-minutes ends cancelled, not failed
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-results-${{ matrix.os }}-${{ matrix.part }}
           path: test-results
