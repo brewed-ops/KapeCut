@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Round, and up</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow } = motion.page()
+      const { SET, spring, smooth, mix } = motion
+
+      window.TOTAL = 5
+      window.EVENTS = [{ name: 'lets go', t: 0.72 }, { name: 'lands', t: 1.17 }, { name: 'at the top', t: 4.8 }]
+      const HORN = [0.12, 2.42] // what the line hangs on
+      const X = 1.62
+      window.renderAt = kcParts(
+        [
+          { id: 'fall', lane: 'camera', label: 'through the dark', from: 0, to: 2.35, see: [-0.55, 1.35], zoom: 0.92, go: { see: [0.42, 0.98], from: 0.1, to: 1.15 }, narrow: { who: 'kid', see: [0, 0.05], zoom: 0.95 }, push: 0.07, hits: [[1.17, 0.018]] },
+          { id: 'climb', lane: 'camera', label: 'up the rock', from: 2.35, who: 'kid', lag: 0.18, see: [-0.34, 0.12], zoom: 1.3, narrow: { see: [-0.1, 0.1], zoom: 1.1 }, push: 0.05 },
+          { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony' }, from: 0, ...at(X - 0.36), acts: [
+            ['swing', -0.1, 2.2, { pivot: HORN, long: 1.02, a0: -0.95, beat: 2.6, off: 0.82, fly: 0.45, land: [X - 0.36, 0] }], ['surprised', -1, 0.7], ['scared', 0.6, 1.6],
+            ['look', 1.55, 2.6, { at: [X, 2.6] }], ['cross', 1.8, 9], ['climb', 2.2, 5.1, { on: X, up: 1.9 }], ['look', 2.6, 9, { at: [X, 5] }],
+          ] },
+          { id: 'line-1', lane: 'type', text: 'So the line\nwent *round*.', from: 0.5, to: 2.3, ...line(), color: '#ffffff', ease: 'settle' },
+          { id: 'line-2', lane: 'type', text: 'And *up*.', from: 2.6, to: 20, ...line(), color: '#ffffff', ease: 'settle' },
+        ],
+        motion.film((g, t, p, cam) => {
+          SET.wild(g, t, cam, { air: 'dark', valley: false })
+          // a gap of night sky far above, then wall behind wall
+          cam.layer(g, 0.3, () => motion.plate(g, 'w3', [-5, -4, 5, 5], (q) => { SET.crag(q, [[-5, 3.4], [-1.6, 3], [-0.9, 1.4], [-0.35, -0.4], [-0.1, -4]], -4, { rock: { lit: '#2f3a5c', mid: '#222b47', dark: '#182038', line: '#10162a', grass: '#26384a' }, seed: 4, sun: 1, grain: 0.4 }); SET.crag(q, [[0.1, -4], [0.3, -0.3], [0.8, 1.2], [1.3, 3.2], [5, 3.5]], -4, { rock: { lit: '#2f3a5c', mid: '#222b47', dark: '#182038', line: '#10162a', grass: '#26384a' }, seed: 9, sun: -1, grain: 0.4 }) }, { fine: 0.7 }))
+          cam.layer(g, 0.62, () => motion.plate(g, 'w2', [-5.4, -4, 5.4, 6], (q) => { SET.crag(q, [[-5.4, 5], [-1.9, 5], [-1.65, 2.2], [-1.4, 0.8], [-0.9, -0.2], [-0.3, -0.5], [0.6, -0.55], [1.2, -0.2]], -4, { rock: 'dark', seed: 14, sun: 1, grain: 0.36, lit: 0.8 }) }, { fine: 0.8 }))
+          cam.layer(g, 1, () => {
+            motion.plate(g, 'wall', [0.6, -4, 6, 6.2], (q) => SET.crag(q, [[0.62, -4], [0.7, -0.02], [1.45, 0], [1.68, 0.1], [1.74, 1.1], [1.82, 1.9], [1.78, 3], [1.9, 3.9], [2.05, 6.1], [6, 6.1]], -4, { rock: 'dark', seed: 21, sun: -1, grain: 0.34, lit: 1.3, grass: 0 }), { fine: 1.1 })
+            const kid = motion.joints(t, p, 'kid')
+            const hip = [kid.hipAt[0] + 0.05, kid.hipAt[1] + 0.03]
+            const hands = [(kid.arms[0].hand[0] + kid.arms[1].hand[0]) / 2, (kid.arms[0].hand[1] + kid.arms[1].hand[1]) / 2]
+            const hung = t < 0.72
+            const top = [X + 0.05, 3.95]
+            const climbs = t > 2.3
+            // what the line shines on
+            for (const [x, y, r, a] of climbs ? [[X + 0.1, kid.head[1], 1.3, 0.5], [X + 0.12, kid.head[1] - 1, 1, 0.3]] : [[hands[0], hands[1], 1.3, 0.3], [HORN[0], HORN[1], 1.2, 0.35]]) motion.glow(g, x, y, r, '#ff3a6b', a, 1, 'screen')
+            motion.plate(g, 'horn', [-5, 0.2, 0.6, 3.4], (q) => SET.crag(q, [[-5, 3], [-2.6, 2.9], [-1.4, 2.42], [-0.6, 2.36], [HORN[0], 2.4], [HORN[0] + 0.1, 2.28], [-0.25, 2.02], [-0.9, 1.7], [-1.6, 1.0], [-5, 0.3]].slice(0, 6), 2.0, { rock: 'dark', seed: 5, sun: 1, grain: 0.3, lit: 1.3 }))
+            const sway = 0.12 * motion.ring(t - 0.72, 7, 1.6)
+            const back = hung ? [HORN, hands, hip] : climbs ? [HORN, [0.74, 0.03], [X - 0.04, 0.03], [X - 0.05, mix(0.1, hip[1], 0.55)], hip] : motion.curve([HORN, [HORN[0] + 0.3 + sway, 1.3], [kid.x - 0.35 + sway, 0.26], [kid.x - 0.1, 0.32], hip])
+            motion.light(g, motion.curve([[-3.4, 3.3], [-1.6, 2.75], [HORN[0] - 0.2, HORN[1] + 0.12], HORN]), { w: 0.026, dark: true })
+            motion.light(g, back, { w: 0.026, dark: true })
+            if (t > 1.5) motion.light(g, [top, [X + 0.02, 1.2], [X, 0.35]].map(([x, y], i) => [i ? x + 0.012 * Math.sin(t * 5 + i) : x, y]), { k: smooth((t - 1.5) / 0.55), w: 0.026, dark: true })
+            motion.people(g, t, p, { dark: 0.42, wind: 0, rim: '#8f2b4d' })
+            motion.put(g, hip[0], hip[1] - 0.02, 0, 0.8, () => motion.PROPS.reel(g, 0.2, 0.2, undefined, t, { turns: -t * 5 }))
+            motion.puff(g, X - 0.36, 0, t - 1.17, 1.1, '#5a6484', '#232a42')
+          })
+          // a little of the day falls in from above
+          cam.layer(g, 0.5, () => { g.save(); g.globalAlpha = 0.4; SET.rays(g, -0.4, 3.1, t, 0.55, 4.4); g.restore() })
+          cam.layer(g, 1.4, () => motion.plate(g, 'near', [-3.6, -3, 3.6, 5], (q) => SET.crag(q, [[-3.6, 4.4], [-1.8, 4.2], [-1.5, 1.8], [-1.32, 0.4], [-0.9, -0.62], [-0.2, -0.86], [3.6, -0.95]], -3, { rock: { lit: '#141a2e', mid: '#0c1020', dark: '#080b17', line: '#04060d', grass: '#26384a' }, seed: 31, sun: 1 }), { fine: 0.6, soft: 0.03 }))
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }, { blur: [[0.15, 0.95]] }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

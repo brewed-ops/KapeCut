@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>The notes</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow, tall } = motion.page()
+      const { SET } = motion
+
+      window.TOTAL = 4.9
+      window.EVENTS = [{ name: 'he has a note', t: 2.9 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'all', lane: 'camera', label: 'the group', from: 0, to: 2.45, see: [-0.12, 0.84], zoom: 1.28, narrow: { see: [-0.36, 0.84], zoom: 0.98 }, push: 0.05 },
+          { id: 'near', lane: 'camera', label: 'close on the chief', from: 2.45, who: 'chief', see: [0.18, -0.13], zoom: 2.45, narrow: { see: [0.02, -0.1], zoom: 1.85 }, push: 0.05 },
+          { id: 'elder', lane: 'layout', label: 'the elder', wear: { pelt: 'shaggy', hair: 'long', hairs: '#d8d2c6', brow: '#8b8378', lashes: false, young: true }, color: '#6f4a33', from: 0, ...at(-1.0, 0, 0.46, 0.94), acts: [['look', -1, 9, { at: 'wheel' }], ['flat', -1, 9]] },
+          { id: 'chief', lane: 'layout', label: 'the chief', wear: { pelt: 'stripes', hair: 'knot', beard: true, wide: true, skin: '#e2a878', tusks: true }, color: '#8d8478', from: 0, ...at(-0.42, 0, 0.6, 1.04), acts: [['fold', -1, 9], ['look', -1, 2.7, { at: 'wheel' }], ['flat', -1, 9], ['look', 2.7, 9, { at: [1.6, 0.9] }], ['shake', 1.35, 2.3], ['talk', 3.05, 4, { to: [1.6, 0.9] }]] },
+          { id: 'kid', lane: 'layout', label: 'the small one', wear: { pelt: 'plain', hair: 'mop', hairs: '#3a2518', young: true }, color: '#a9482a', from: 0, ...at(0.1, 0, 0.4, 0.66), acts: [['look', -1, 1.2, { at: 'wheel' }], ['look', 1.2, 9, { at: [-0.42, 1] }], ['flat', -1, 9]] },
+          { id: 'her', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: 0, facing: 'left', ...at(1.32), acts: [['happy', -1, 1.5], ['look', 0, 9, { at: 'chief' }], ['tired', 1.7, 9]] },
+          { id: 'wheel', lane: 'layout', label: 'the wheel', from: 0, ...at(0.72, 0, 0.84, 0.84), color: '#a7a197', thing: 'wheel' },
+          { id: 'line-1', lane: 'type', text: 'The group had *notes*.', from: 0.4, to: 2.45, ...line(), color: '#fbf3df', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'It is very *round*.', from: 3, to: 20, ...line(), color: '#fbf3df', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          SET.cave(g, t, cam, { fireAt: -1.75, mouthAt: 1.9, paintAt: -0.45 }, () => {
+            motion.glow(g, 0.72, -0.02, 0.6, '#2a1408', 0.6, 0.16)
+            motion.people(g, t, p)
+          })
+          motion.hide(g)
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

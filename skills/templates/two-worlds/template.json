@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Two Worlds",
+  "line": "A figure in a knitted hat takes a perfect plan out of a clean white room and into wild weather, where the line learns to bend.",
+  "kinds": ["stickman", "story", "explainer", "business"],
+  "goodFor": "Plans, startups, learning and change, told by a voice",
+  "bring": "What was planned, what went wrong, and what came of it",
+  "colors": ["#ffffff", "#ff8a1f", "#12939b", "#ff2f62", "#2f2c3c", "#ffe39a"],
+  "formats": ["16:9", "9:16"]
+}

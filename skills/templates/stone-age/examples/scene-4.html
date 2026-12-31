@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Down the hill</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../rig.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, narrow, tall } = motion.page()
+      const { SET, PROPS, smooth, mix, clamp, into, out, ring } = motion
+      const { sin, cos, PI, max, min } = Math
+
+      window.TOTAL = 8.4
+      const [TOP, FALL, WIDE] = [2.3, 4.05, 6.1] // the three cuts
+      const UP = 0.3 // how steep they push it
+      const DOWN = 0.5 // how steep it falls
+      const A = 0.31 // half of the square
+      // ---- the way down: over its corners, each blow takes one off, then it rolls ----
+      const T = [3.3, 4.25, 4.62, 4.93, 5.2] // when each side comes down
+      window.EVENTS = [{ name: 'it stands', t: 2.3 }, ...T.slice(1).map((t, i) => ({ name: 'corner ' + (i + 1), t })), { name: 'it rolls', t: 5.2 }]
+      const down = (u, v) => [u * cos(DOWN) + v * sin(DOWN), -u * sin(DOWN) + v * cos(DOWN)]
+      const FOOT = 5.4 // where the slope ends, along it
+      const stone = (t) => {
+        const broken = [0, 0, 0, 0]
+        const n = T.findLastIndex((q) => q <= t)
+        for (let i = 1; i <= n && i < 5; i++) broken[(7 - i) % 4] = 1
+        if (n < 0) return { at: [-A, A], turn: 0, broken }
+        if (n === 0) {
+          // it tips over the edge of the hill: slowly, then not
+          const q = clamp((t - T[0]) / (T[1] - T[0]))
+          const a = (PI / 2 + DOWN) * into(q, 2.6)
+          return { at: [Math.SQRT2 * A * cos((3 * PI) / 4 - a), Math.SQRT2 * A * sin((3 * PI) / 4 - a)], turn: -a, broken }
+        }
+        const left = (n - 1) / 4
+        if (n < 4) {
+          const q = clamp((t - T[n]) / (T[n + 1] - T[n]))
+          const a = (PI / 2) * mix(q, q * q, 0.45)
+          const r = mix(Math.SQRT2 * A, A * 1.08, left)
+          const u = 2 * A * n
+          const hop = 0.16 * n * 4 * q * (1 - q)
+          return { at: down(u + mix(-r * cos(PI / 4 + a), mix(-A, A, q), left), max(A, mix(r * sin(PI / 4 + a), A * 1.05, left)) + hop), turn: -(PI / 2 + DOWN) - (n - 1) * (PI / 2) - a, broken }
+        }
+        const s = t - T[4]
+        const u = 2 * A * 4 - A + 2.1 * s + 1.5 * s * s
+        const hop = 0.2 * Math.abs(sin(s * 6)) * Math.exp(-s * 2.2)
+        const turn = -(PI / 2 + DOWN) - 3 * (PI / 2) - (u - 7 * A) / (A * 1.08)
+        const R = A * 1.08
+        if (u < FOOT) return { at: down(u, R + hop), turn, broken }
+        const [fx, fy] = down(FOOT, 0)
+        return { at: [fx + (u - FOOT) + 0.1, fy + R + 0.02], turn, broken }
+      }
+      const X = 0.1
+      window.renderAt = kcParts(
+        [
+          { id: 'push', lane: 'camera', label: 'up the hill', from: 0, to: TOP, see: [-0.42, 0.72], zoom: 1.24, narrow: { see: [-0.32, 0.72], zoom: 0.86 }, push: 0.05 },
+          { id: 'top', lane: 'camera', label: 'on the top', from: TOP, to: FALL, see: [-0.42, 0.66], zoom: 1.42, narrow: { see: [-0.36, 0.7], zoom: 1.05 }, push: 0.06 },
+          { id: 'fall', lane: 'camera', label: 'down with it', from: FALL, to: WIDE, see: (t) => { const m = [-0.1, -0.05, 0, 0.05, 0.1].map((d) => stone(t + d).at); return [m.reduce((a, b) => a + b[0], 0) / 5 + 0.25, m.reduce((a, b) => a + b[1], 0) / 5 + 0.18] }, zoom: 1.18, narrow: { zoom: 0.92 }, hits: T.slice(1).map((q, i) => [q - FALL, 0.05 - 0.008 * i]) },
+          { id: 'wide', lane: 'camera', label: 'the valley', from: WIDE, see: [3.1, -1.05], zoom: 0.4, narrow: { see: [2.75, -0.9], zoom: 0.31 }, push: -0.05 },
+          { id: 'her', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: 0, to: TOP, ...at(-0.75), acts: [['push', -0.4, 2.6, { thing: 'stone', start: -1.45, to: -0.75 }], ['cross', -1, 9]] },
+          { id: 'stone', lane: 'layout', label: 'the square', from: 0, to: TOP, ...at(-0.71, -0.11, 0.84, 0.84), color: '#a7a197', thing: 'wheel', cut: { sides: [1, 1, 1, 1] } },
+          { id: 'b1', lane: 'layout', label: 'her back', from: 0, to: TOP, ...at(-1.5, 0, 0.2, 0.8), color: '#ffffff', thing: () => {} },
+          { id: 'chief', lane: 'layout', label: 'the chief', wear: { pelt: 'stripes', hair: 'knot', beard: true, wide: true, skin: '#e2a878', tusks: true }, color: '#8d8478', from: 0, to: TOP, ...at(-1.32, 0, 0.6, 1.04), acts: [['push', -0.4, 2.6, { thing: 'b1', start: -2.02, to: -1.32 }], ['tired', -1, 9]] },
+          { id: 'b2', lane: 'layout', label: 'his back', from: 0, to: TOP, ...at(-2.16, 0, 0.24, 0.5), color: '#ffffff', thing: () => {} },
+          { id: 'kid', lane: 'layout', label: 'the small one', wear: { pelt: 'plain', hair: 'mop', hairs: '#3a2518', young: true }, color: '#a9482a', from: 0, to: TOP, ...at(-1.86, 0, 0.4, 0.66), acts: [['push', -0.4, 2.6, { thing: 'b2', start: -2.56, to: -1.86 }], ['flat', -1, 9]] },
+          { id: 'her-2', lane: 'layout', label: 'the one with ideas', wear: { pelt: 'spots', hair: 'wild', hairs: '#c4512a', brow: '#7a2f17', lashes: true, twig: true }, color: '#d9963f', from: TOP, ...at(-0.86), acts: [['tired', -1, 0.75], ['look', 0, 0.9, { at: 'us' }], ['surprised', 1.15, 3.9], ['look', 1, 9, { at: [3, -2] }], ['happy', 4.4, 9]] },
+          { id: 'chief-2', lane: 'layout', label: 'the chief', wear: { pelt: 'stripes', hair: 'knot', beard: true, wide: true, skin: '#e2a878', tusks: true }, color: '#8d8478', from: TOP, ...at(-1.42, 0, 0.6, 1.04), acts: [['proud', -1, 1.1], ['fold', -1, 9], ['surprised', 1.3, 2.6], ['look', 1.1, 9, { at: [3, -2] }], ['cross', 2.7, 9], ['shake', 4.6, 9]] },
+          { id: 'kid-2', lane: 'layout', label: 'the small one', wear: { pelt: 'plain', hair: 'mop', hairs: '#3a2518', young: true }, color: '#a9482a', from: TOP, ...at(-1.9, 0, 0.4, 0.66), acts: [['flat', -1, 1], ['look', 1.05, 9, { at: [3, -2] }], ['surprised', 1.2, 3], ['wave', 4.6, 6.4]] },
+          { id: 'line-1', lane: 'type', text: 'It goes *nowhere*.', from: 0.35, to: 2.25, ...line(), color: '#fbf3df', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'Great. It *broke*.', from: WIDE + 0.55, to: 20, ...line(), color: '#fbf3df', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          SET.valley(g, t, cam, { sun: tall ? [0.35, 1.45] : [0.95, 1.4], late: 0.75 })
+          if (t < TOP) {
+            cam.layer(g, 0.6, () => motion.plate(g, 'mid', [-5, -4, 5, 1.6], (q) => SET.land(q, [[-5, -0.5], [-3, -0.2], [-1.6, 0.05], [0.2, 0.32], [1.8, 0.2], [3.4, 0.5], [5, 0.4]], -4, { color: '#a87f45', seed: 5 }), { fine: 0.9 }))
+            cam.layer(g, 1, () => motion.put(g, -0.7, 0, UP, 1, () => motion.put(g, 0.7, 0, 0, 1, () => {
+              motion.plate(g, 'rise', [-5, -5, 5, 0.4], (q) => { SET.land(q, [[-5, 0], [-2, 0.012], [0.4, -0.01], [5, 0]], -5, { seed: 2 }); SET.rock(q, 1.2, -0.03, 0.34, 0.2, 5) }, { fine: 1.2 })
+              // the furrow it leaves behind
+              const x = motion.where(t, p, 'stone').at[0] - 0.31
+              motion.stroke(g, [[-3.4, -0.02], [x, -0.02]], { w: 0.05, color: '#8a5a2c', seed: 4 })
+              motion.people(g, t, p)
+              for (const [q, s] of [[0.55, 1], [1.35, 2], [2.05, 3]]) motion.puff(g, x, 0, t - q, 0.6)
+            })))
+          } else {
+            cam.layer(g, 0.55, () => motion.plate(g, 'mid2', [-5, -5, 8, 1], (q) => SET.land(q, [[-5, -0.7], [-2, -0.5], [0, -0.75], [2.4, -0.55], [4.6, -0.8], [8, -0.6]], -5, { color: '#b98a4a', seed: 8 }), { fine: 0.8 }))
+            cam.layer(g, 1, () => {
+              const foot = down(FOOT, 0)
+              motion.plate(g, 'hill', [-6, -6, 14, 0.4], (q) => {
+                const edge = [[-6, -2.4], [-4, -0.7], [-3, -0.1], [-2.4, 0], [-1, 0.005], [0, 0]]
+                for (let i = 1; i <= 12; i++) edge.push(down((FOOT * i) / 12, i === 12 ? 0.02 : 0))
+                edge.push([foot[0] + 0.7, foot[1]], [9, foot[1] + 0.02], [14, foot[1]])
+                SET.land(q, edge, -6, { seed: 3 })
+                for (const [u, w, h, s] of [[1.3, 0.3, 0.16, 3], [2.95, 0.22, 0.14, 4], [4.3, 0.36, 0.2, 6]]) { const [x, y] = down(u, -0.03); motion.put(q, x, y, -DOWN, 1, () => SET.rock(q, 0, 0, w, h, s)) }
+                SET.bush(q, foot[0] + 0.9, foot[1], 0.3, 2)
+                SET.bush(q, foot[0] + 3.4, foot[1], 0.36, 5)
+              }, { fine: t < WIDE ? 1 : 1 })
+              if (t >= WIDE) for (const [x, k, s] of [[foot[0] - 1.05, 0.9, 1], [foot[0] + 1.95, 1.05, 2], [foot[0] + 3.2, 0.7, 3]]) SET.mammoth(g, x, foot[1] - 0.28 * k - (s === 1 ? 0.5 : 0), k, t, s)
+              const st = stone(t)
+              motion.people(g, t, p)
+              motion.glow(g, st.at[0], st.at[1] - A - 0.02, 0.4, '#2a1408', 0.4, 0.2)
+              // marks behind it when it goes fast
+              if (t > T[1]) for (const [k, a] of [[0.09, 0.4], [0.05, 0.6]]) { const o = stone(t - k); const n = stone(t - k + 0.03); motion.stroke(g, [o.at, n.at].map(([x, y]) => [x - 0.05, y + (a - 0.5) * 1.6]), { w: 0.016, seed: 5, color: motion.fade('#1c1411', 0.7) }) }
+              const shake = t > 2.75 && t < T[0] ? 0.012 * sin(t * 40) : 0
+              motion.put(g, st.at[0] + shake, st.at[1], st.turn, 1, () => PROPS.wheel(g, 0.84, 0.84, '#a7a197', t, { cut: { sides: [1, 1, 1, 1], broken: st.broken } }))
+              T.slice(1).forEach((q, i) => {
+                const [x, y] = down(2 * A * (i + 1) + (i ? A * 0.6 : 0), 0)
+                motion.puff(g, x, y, t - q, 1.1)
+                motion.chips(g, x + 0.1, y + 0.05, t - q, { seed: i * 5, hard: 1.9, way: i % 2 ? 1 : -1 })
+                // the corner itself flies off
+                const s = t - q
+                if (s > 0 && s < 1.6) motion.put(g, x + 0.2 + (0.7 + 0.2 * i) * s, y + 0.2 + 2.1 * s - 3.4 * s * s, -s * 11, 1, () => motion.shape(g, [[-0.08, -0.07], [0.09, -0.07], [0.02, 0.1]], { fill: '#a7a197', w: 0.018, seed: i }))
+              })
+              if (t > T[4] && t < WIDE) for (let i = 0; i < 3; i++) motion.puff(g, ...stone(T[4] + 0.2 + i * 0.22).at.map((v, k) => v - (k ? A : 0.1)), t - T[4] - 0.2 - i * 0.22, 0.6)
+            })
+          }
+          motion.hide(g)
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }, { blur: [[4.1, 6.05]] }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
