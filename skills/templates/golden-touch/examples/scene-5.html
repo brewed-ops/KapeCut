@@ -1,0 +1,112 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>All the gold</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { g, tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, gilded, told } = motion
+      window.ready = motion.load('hall', 'table', 'table-gold', 'sip-bust', 'gasp-bust', 'wine', 'wine-gold', 'cup-gold', 'grip', 'hover', 'palm', 'board-gold', 'plate', 'loaf-gold', 'grapes', 'react-standing')
+      window.TOTAL = 4.25
+      window.EVENTS = [{ name: 'the wine turns to metal', t: 0.83 }, { name: 'the cup lands', t: 2.12 }, { name: 'the table turns', t: 2.52 }]
+      const LIQUID = new Path2D('M145 12L185 10L240 22L278 31L306 20L326 27L326 82L278 88L230 72L180 51L151 31Z')
+      // The wood of the painted table, without the plate and the grapes that stand on it.
+      const WOOD = new Path2D('M0 307L1070 299L1279 392L1279 719L0 719ZM0 305L0 410L76 426L171 435L253 432L350 421L403 403L438 380L440 355L416 337L370 321L335 313L323 291L291 265L251 241L198 230L150 227L103 233L66 246L43 260L25 276L12 290ZM0 389L0 568L70 586L145 589L214 574L260 550L283 520L279 491L257 476L226 465L199 445L168 434L155 414L121 401L92 410L56 406L50 378L40 386L21 371Z')
+      // The close table is one painting with a cup on it. Upright, the same painting is nearer and further to the right.
+      const [Z, X, Y] = tall ? [1.78, -1262, 0] : [1, 0, 0]
+      const near = (name, anchor, at, scale) => cel(name, anchor, [at[0] * Z + X, at[1] * Z + Y], scale * Z)
+      window.renderAt = kcParts(
+        [
+          { id: 'king', lane: 'layout', label: 'the king drinks', from: 0, to: 2, ...cel('sip-bust', [0, 0], [620, 8], 1.55, [[0, 0], [100, 442], 1.82]) },
+          { id: 'cup', lane: 'layout', label: 'the cup in his hand', from: 0, to: 2, ...cel('wine', [316, 34], [821, 423], 1.18, [[316, 34], [336, 929], 1.386]) },
+          { id: 'gold', lane: 'light', label: 'the wine turns', from: 0.83, to: 1.07 },
+          { id: 'goblet', lane: 'layout', label: 'the golden cup', from: 2, to: 3.05, ...near('cup-gold', [114, 333], [760, 505], 1.07) },
+          { id: 'wood', lane: 'light', label: 'the table turns', from: 2.52, to: 3.05 },
+          { id: 'table', lane: 'layout', label: 'the golden table', from: 3.05, ...cel('board-gold', [0, 0], [140, 353], 0.95, [[0, 0], [24, 850], 0.85]) },
+          { id: 'far', lane: 'layout', label: 'the king steps back', from: 3.05, ...cel('react-standing', [145, 490], [1080, 630], 0.94, [[145, 490], [516, 1010], 1.32]) },
+          { id: 'told', lane: 'type', text: 'The wine turned to metal.', from: 0, to: 1.75, ...told(), color: '#f6eddf' },
+          { id: 'told-2', lane: 'type', text: 'He had all the gold in the world...', from: 2.02, to: 4.25, ...told(), color: '#f6eddf' },
+        ],
+        film((t, p) => {
+          if (p.king.on) {
+            const [sip, shy, still] = [ease(t, 0.1, 0.83), ease(t, 0.96, 1.36), ease(t, 1.45, 1.82)]
+            place('hall', { look: 0.5 })
+            stamp(p.king, t >= 0.92 ? 'gasp-bust' : 'sip-bust', { dx: 25 * shy - 4 * still, dy: -8 * shy + 3 * still, turn: 0.1 * still })
+            stamp(p.cup, 'wine', { by: gilded('wine', 'wine-gold', ease(t, p.gold.from, p.gold.to), { from: [316, 34], far: 172, only: LIQUID }), dx: -73 * (1 - sip) - 35 * shy, dy: 41 * (1 - sip) + 56 * shy })
+          } else if (p.goblet.on) {
+            const k = ease(t, p.wood.from, p.wood.to)
+            g.save()
+            g.translate(X, Y)
+            g.scale(Z, Z)
+            g.drawImage(motion.art.table, 0, 0, 1280, 720)
+            if (k > 0) {
+              g.clip(WOOD, 'evenodd')
+              g.drawImage(spread(k), 0, 0, 1280, 720)
+            }
+            g.restore()
+            const land = ease(t, 2, 2.12)
+            stamp(p.goblet, 'cup-gold', { dy: -23 * Z * (1 - land) })
+            if (t < 2.24) stamp(near('grip', [57, 615], [760, 400], 1.15), 'grip', { dy: -23 * Z * (1 - land) }) // it holds on a moment after the cup stands
+            else if (t < 2.43) {
+              const q = ease(t, 2.24, 2.43)
+              stamp(near('hover', [90, 617], [795, 398], 0.94), 'hover', { dx: 203 * Z * q, dy: 24 * Z * q })
+            } else {
+              const q = ease(t, 2.43, 2.52)
+              stamp(near('palm', [82, 659], [1035, 444], 0.92), 'palm', { dx: 5 * Z * q, dy: 61 * Z * q })
+            }
+          } else {
+            place('hall', { look: tall ? 0.36 : 0.5 })
+            const king = () => {
+              const k = ease(t, 3.06, 3.52)
+              const [x, y] = motion.point(p.far, 'react-standing', [155, 486])
+              if (!tall) shade(x, y, 83, 8, 0.2)
+              stamp(p.far, 'react-standing', { anchor: [145, 490], dx: 9 * k, turn: -1.2 * k })
+            }
+            if (tall) king()
+            table(p.table)
+            if (!tall) king()
+          }
+        }),
+      )
+      /** The golden painting, from the palm outwards. */
+      function spread(k) {
+        const c = (spread.c ??= Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }))
+        const m = c.getContext('2d')
+        m.globalCompositeOperation = 'copy'
+        const r = 1130 * k + 9
+        const d = m.createRadialGradient(1040, 505, Math.max(0, r - 18), 1040, 505, r)
+        d.addColorStop(0, '#000')
+        d.addColorStop(1, 'rgba(0,0,0,0)')
+        m.fillStyle = d
+        m.fillRect(0, 0, 1280, 720)
+        m.globalCompositeOperation = 'source-in'
+        m.drawImage(motion.art['table-gold'], 0, 0, 1280, 720)
+        return c
+      }
+      /** The laid table: what is on it stands where the table stands, in pixels of the table's own picture. */
+      function table(part) {
+        const s = part.w / 794
+        const on = (name, anchor, x, y, k) => stamp({ x: part.x + (x - anchor[0] * k) * s, y: part.y + (y - anchor[1] * k) * s, w: motion.SIZE[name][0] * k * s, h: motion.SIZE[name][1] * k * s }, name)
+        const [x, y] = motion.point(part, 'board', [421, 276])
+        shade(x, y, tall ? 270 : 330, tall ? 20 : 24, 0.25)
+        stamp(part, 'board-gold')
+        g.save() // the plate lies flat, seen from low
+        const [px, py] = motion.point(part, 'board', [319, 55])
+        const q = motion.point(part, 'board', [320, 55])[0] - px
+        g.translate(px, py)
+        g.scale(q, q * (112 / 301))
+        g.drawImage(motion.art.plate, -81.5, -112, 163, 114)
+        g.restore()
+        on('loaf-gold', [197, 300], 319, 41, 0.263)
+        on('grapes', [185, 305], 168, 60, 0.263)
+        on('cup-gold', [114, 333], 611, 43, 0.316)
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A blessing</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { tall, film } = motion.page()
+      const { ease, cel, stamp, place, shade, told } = motion
+      const him = tall ? 'dinner-standing' : 'proud-bust'
+      window.ready = motion.load('palace', 'proud-bust', 'dinner-standing')
+      window.TOTAL = 2
+      window.renderAt = kcParts(
+        [
+          { id: 'king', lane: 'layout', label: 'the proud king', from: 0, ...cel(him, [209, 510], [555, 745], 1.35, [[110, 485], [330, 1036], 1.58]) },
+          { id: 'told', lane: 'type', text: 'He thought it was a blessing.', from: 0.09, to: 1.7, ...told(), color: '#f6eddf' },
+        ],
+        film((t, p) => {
+          const k = ease(t, 0.05, 0.8)
+          place('palace', { look: 0.3 })
+          if (tall) {
+            const [x, y] = motion.point(p.king, him, [115, 480])
+            shade(x, y, 130, 14, 0.28)
+          }
+          stamp(p.king, him, { anchor: tall ? [110, 485] : [209, 510], dy: -7 * k, turn: 0.9 * k })
+        }),
+      )
+    </script>
+  </body>
+</html>
