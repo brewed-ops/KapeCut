@@ -1,6 +1,6 @@
 import type { Audio } from '../viewer/project'
 import { tidy } from '../viewer/project-time'
-import { gainAt, MAX_VOLUME, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
+import { gainAt, MAX_VOLUME, plainSound, playSound, volumeLine, type VolumePoint } from '../viewer/sounds'
 
 // What a hand does to one sound (#99, its volume #100), as a new entry of project.json's `audio`. duration: seconds its file is long. Times are
 // Project time. An edit that cannot go as far as asked goes as far as it can.
@@ -150,11 +150,14 @@ export function pointMoved(a: Audio, duration: number, n: number, time: number, 
   const { from } = playSound(a, duration)
   return withPoints(a, a.points!.map((p, i) => (i === n ? { time: tidy(from + at - a.start), volume: level(volume) } : p)))
 }
-/** The last point to go leaves its volume to the whole sound. */
+/** The last point to go leaves its volume to the whole sound. Music that goes down under a voice has its own back, and is not turned down again: the user took the points away. */
 export function pointRemoved(a: Audio, n: number): Audio {
   const points = a.points!.filter((_, i) => i !== n)
+  if (!points.length && a.down) return withPoints({ ...a, down: 0 }, points)
   return withPoints(points.length ? a : { ...a, volume: a.points![n].volume }, points)
 }
+/** What the user is told when they take a point of this sound away: undefined when there is nothing to say. */
+export const leftAlone = (a: Audio) => (a.down && a.points?.length === 1 ? `That was the last volume point of ${plainSound(a.file)}, so KapeCut leaves this music alone from now on. “Down under a voice” turns it down again` : undefined)
 /** The line taken at `time` and moved: all of a plain one, else the points on both sides of there. */
 export function lineMoved(a: Audio, duration: number, time: number, by: number): Audio {
   if (!a.points) return { ...a, volume: level(a.volume + by) }

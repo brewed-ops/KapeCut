@@ -92,7 +92,7 @@ test('a still first, then the picked clip loses its background in step with its 
 
 /** The clip in the two pieces that are left once its silence is cut, from 3 to 5 s. Where somebody speaks is known, as after the cut. */
 const PIECES = [{ file: 'talk.html', to: 3 }, { file: 'talk.html', from: 5 }]
-function spoken(scenes: object[]) {
+function spoken(scenes: (string | object)[]) {
   const dir = film()
   const VOICE = 'footage/talk.voice.flac'
   mkdirSync(join(dir, '.kapecut/film'))

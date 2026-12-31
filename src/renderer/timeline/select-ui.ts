@@ -11,7 +11,7 @@ import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, alone, count, follow, has, joined, KINDS, NONE, only, pickedOf, together, toggled, upTo, type Alone, type Kind, type Lists, type Selection, type Thing, type Together } from './selection'
-import { faded, freed, louder, loudest, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
+import { faded, freed, leftAlone, louder, loudest, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
 import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
@@ -367,10 +367,18 @@ export function wireSelect(o: {
     const next = pointAdded(a, d, frameTime())
     return next && [next]
   })
-  const removePoint = () => editSounds('Remove volume point of', (a, d) => {
-    const n = pointHere(a, d)
-    return n === undefined ? undefined : [pointRemoved(a, n)]
-  })
+  const removePoint = () => {
+    let text: string | undefined
+    const { audio } = o.film()
+    const done = editSounds('Remove volume point of', (a, d) => {
+      const n = pointHere(a, d)
+      if (n === undefined) return
+      text ??= leftAlone(a)
+      return [pointRemoved(a, n)]
+    })
+    if (text && o.film().audio !== audio) say(text)
+    return done
+  }
 
   // Mute, solo and lock of a sound's Lane (#100). Mute and lock are the sound's own, in project.json; a locked one can be muted.
   const flag = (places: readonly number[], key: 'muted' | 'locked', on: boolean) => {

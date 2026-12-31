@@ -14,7 +14,7 @@ import { withMusicDown } from './place'
 // Music goes down under a voice (ADR 0043): its Volume points, written where the film has somebody speak now.
 
 const LAID = 'music-down.json'
-const KEPT = 500 // lists of points it knows as its own: more than Undo can go back to
+const KEPT = 500 // lists of points it knows as its own, those in the film last: more than Undo can go back to
 const EFFECT = 5 // s: a shorter sound is an effect and no music
 
 /** What KapeCut knows its points by. Not the points: a long talk has thousands. */
@@ -40,7 +40,11 @@ export async function musicDown(project: string, { strips, lengths, loud }: Spee
   let audio: Audio[] = []
   const place = (now: Audio[]) => {
     audio = withMusicDown(now, { strips, lengths, spoken, fresh }, ours)
-    audio.forEach((a, i) => a.points && a.points !== now[i].points && marks.add(markOf(a.points)))
+    // Those in the film are the newest again, so they are never the ones that are forgotten
+    audio.forEach((a, i) => {
+      const mark = a.points && markOf(a.points)
+      if (mark && (a.points !== now[i].points || marks.has(mark))) marks.delete(mark), marks.add(mark)
+    })
     return audio
   }
   // Known before they are in the film: points nobody knows count as the user's for good.

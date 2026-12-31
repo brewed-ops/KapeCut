@@ -1,3 +1,4 @@
+import { toast } from '../dom'
 import { inTurn } from '../menus/turn'
 import { secondsOf, type PlacedLane } from '../viewer/audio'
 import type { Audio } from '../viewer/project'
@@ -9,7 +10,7 @@ import type { EdgeDrag } from './edge-drag'
 import type { StartDrag } from './drag'
 import { NEAR } from './press'
 import type { Snapping } from './snapping'
-import { faded, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, voiceLike, type End } from './sound-edits'
+import { faded, leftAlone, lineMoved, pointAdded, pointMoved, pointRange, pointRemoved, slipped, slipRange, trimmed, trimRange, voiceLike, type End } from './sound-edits'
 import { readoutOf } from './trim'
 
 const GRIPS = [
@@ -196,11 +197,13 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
     }
 
     /** An edit by a key or a double-click, of the sound as it is by then: a held key presses again before the Lanes are laid out anew. */
-    const save = (change: (a: Audio) => Audio | undefined, name: string, hold?: string) =>
+    const save = (change: (a: Audio) => Audio | undefined, name: string, hold?: string, says?: (a: Audio) => string | undefined) =>
       inTurn(() => {
         const a = o.select.sound(i, lane.file)
         const next = a && change(drawn(a))
-        if (next) o.select.changeSound(i, a, saved(next), name, hold)
+        const done = next && o.select.changeSound(i, a, saved(next), name, hold)
+        const text = done && says?.(a)
+        if (text) toast(text)
       })
     const full = () => volume.getBoundingClientRect().height || 1 // px from silent to full
     const shift = (dx: number, dy: number) => sideways(dx) || Math.abs(dy) >= RISE
@@ -218,7 +221,7 @@ export function wireSoundDrags(o: { fps: number; edges: EdgeDrag; scale(): numbe
         return next
       }
       press(grip, wire(grip, move, 'Move volume point of sound', shift), grip)
-      const remove = () => save((a) => (a.points?.[n] ? pointRemoved(a, n) : undefined), 'Remove volume point of sound')
+      const remove = () => save((a) => (a.points?.[n] ? pointRemoved(a, n) : undefined), 'Remove volume point of sound', undefined, leftAlone)
       grip.addEventListener('dblclick', remove)
       // A point just clicked has the keys: Delete is for it, not for its sound.
       grip.addEventListener('keydown', (e) => {

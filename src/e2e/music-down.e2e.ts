@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { answerSave, launch } from './launch'
+import { answered, answerSave, launch } from './launch'
 
 // Music goes down under a voice (ADR 0043). The voices are bursts of a high tone and the music is a low one, so each can be measured alone in the exported file.
 const [HIGH, LOW] = [3000, 300]
@@ -30,7 +30,7 @@ const AUDIO: Sound[] = [
 const root = mkdtempSync(join(tmpdir(), 'kapecut-music-e2e-'))
 test.afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 10 }))
 /** Somebody speaks at 3 to 5 s in their clip, at 9.5 to 11 in a recording over the film, and at 17 to 18 in a Line. The film is 20 s. */
-function film(name: string) {
+function film(name: string, audio = AUDIO) {
   const dir = join(root, name)
   for (const d of ['footage', 'voice', '.kapecut']) mkdirSync(join(dir, d), { recursive: true })
   writeFileSync(join(dir, 'talk.html'), page_(16))
@@ -40,7 +40,7 @@ function film(name: string) {
   tone(join(dir, LINE), HIGH, 2, [[0, 1]])
   tone(join(dir, SONG), LOW, 30, [[0, 30]])
   writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [], files: [{ file: REC, kind: 'sound', name: 'my-voice.wav', seconds: 3, voice: true }, { file: SONG, kind: 'sound', name: 'song.wav', seconds: 30, voice: false }] }))
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, scenes: ['talk.html', 'end.html'], audio: AUDIO }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, scenes: ['talk.html', 'end.html'], audio }))
   return dir
 }
 const text = (dir: string) => readFileSync(join(dir, 'project.json'), 'utf8')
@@ -134,10 +134,11 @@ test('it follows a clip that is trimmed and cut, and leaves the music alone once
     await expect(page.locator('#controls')).toContainText('KapeCut leaves this music alone')
     await expect(page.locator('body')).toContainText('You changed a volume point of song.wav')
     const mine = song(dir)
+    const asked = await answered(app, 'project:musicDown')
     await strips.first().click()
     await page.keyboard.press('Delete')
     await expect.poll(() => JSON.parse(text(dir)).scenes.length).toBe(3)
-    await page.waitForTimeout(500)
+    await expect.poll(async () => (await asked()).some(([{ strips }]) => strips.length === 3)).toBe(true) // main had its chance to place them anew
     expect(song(dir)).toEqual(mine)
 
     await music(page).click({ position: { x: 60, y: 10 } })
@@ -146,6 +147,24 @@ test('it follows a clip that is trimmed and cut, and leaves the music alone once
     // It is their voice after all: nothing of it is turned down any more.
     await page.getByRole('button', { name: /song\.wav: music\. Make it your voice/ }).click()
     await expect.poll(() => song(dir).points).toBeUndefined()
+  } finally {
+    await app.close()
+  }
+})
+
+test('the last volume point taken away by hand: the music has its volume back, is left alone, and that is said', async () => {
+  const dir = film('last', [...AUDIO.slice(0, 3), { ...AUDIO[3], down: 0.75, points: [{ time: 10, volume: 0.2 }] }])
+  const { app, page } = await launch({ project: dir })
+  try {
+    await music(page).click({ position: { x: 60, y: 10 } })
+    const asked = await answered(app, 'project:musicDown')
+    await music(page).locator('.point').click()
+    await page.keyboard.press('Delete')
+    await expect.poll(() => song(dir)).toEqual({ ...AUDIO[3], down: 0 })
+    await expect(page.locator('#toast-text')).toHaveText(/^That was the last volume point of song\.wav, so KapeCut leaves this music alone from now on/)
+    await expect.poll(async () => (await asked()).length).toBeGreaterThan(0)
+    expect(song(dir)).toEqual({ ...AUDIO[3], down: 0 })
+    await expect(down(page)).toHaveAttribute('aria-pressed', 'false')
   } finally {
     await app.close()
   }
