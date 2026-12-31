@@ -22,7 +22,7 @@
       const X = 1.62
       window.renderAt = kcParts(
         [
-          { id: 'fall', lane: 'camera', label: 'through the dark', from: 0, to: 2.35, see: [-0.55, 1.35], zoom: 0.92, go: { see: [0.42, 0.98], from: 0.1, to: 1.15 }, narrow: { who: 'kid', see: [0, 0.05], zoom: 0.95 }, push: 0.07, hits: [[1.17, 0.018]] },
+          { id: 'fall', lane: 'camera', label: 'through the dark', from: 0, to: 2.35, see: [-0.55, 1.35], zoom: 0.92, go: { see: [0.42, 0.98], from: 0.1, to: 1.15 }, narrow: { who: 'kid', see: [-0.05, 0.05], zoom: 0.95, go: null }, push: 0.07, hits: [[1.17, 0.018]] },
           { id: 'climb', lane: 'camera', label: 'up the rock', from: 2.35, who: 'kid', lag: 0.18, see: [-0.34, 0.12], zoom: 1.3, narrow: { see: [-0.1, 0.1], zoom: 1.1 }, push: 0.05 },
           { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony' }, from: 0, ...at(X - 0.36), acts: [
             ['swing', -0.1, 2.2, { pivot: HORN, long: 1.02, a0: -0.95, beat: 2.6, off: 0.82, fly: 0.45, land: [X - 0.36, 0] }], ['surprised', -1, 0.7], ['scared', 0.6, 1.6],

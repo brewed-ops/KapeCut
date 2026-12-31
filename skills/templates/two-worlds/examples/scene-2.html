@@ -24,14 +24,14 @@
           { id: 'gust', lane: 'light', label: 'the gust', from: 3 },
           { id: 'wide', lane: 'camera', label: 'the canyon', from: 0, to: 2.7, see: [0.28, 1.02], zoom: 0.8, narrow: { see: [0.1, 1.1], zoom: 0.62 }, push: 0.1 },
           { id: 'near', lane: 'camera', label: 'at the edge', from: 2.7, to: 4.35, who: 'kid', see: [-0.1, -0.12], zoom: 1.95, narrow: { see: [0, -0.1], zoom: 1.5 }, push: 0.06 },
-          { id: 'over', lane: 'camera', label: 'over the edge', from: 4.35, see: [1.1, 0.12], zoom: 0.92, narrow: { see: [1.05, 0.1], zoom: 0.8 }, go: { see: [1.45, -1.3], from: 0.62, to: 1.3 } },
+          { id: 'over', lane: 'camera', label: 'over the edge', from: 4.35, see: [1.1, 0.12], zoom: 0.92, narrow: { see: [1.05, 0.48], zoom: 0.8 }, go: { see: [1.45, -1.3], from: 0.62, to: 1.3 } },
           { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony' }, from: 0, ...at(0.62), acts: [
             ['walk', -0.3, 2.3, { start: DOOR - 0.1, to: 0.62 }], ['happy', -1, 1.9], ['surprised', 2.05, 3.05], ['look', 1.9, 3.3, { at: [1.3, -0.9] }],
             ['brace', 3, 4], ['look', 3.95, 4.5, { at: 'us' }], ['flat', 3.9, 4.5],
             ['jump', 4.45, 5.6, { to: 1.95, up: -3.4, high: 0.5 }], ['cross', 4.4, 9],
           ] },
-          { id: 'line-1', lane: 'type', text: 'Then it went\n*outside*.', from: 0.35, to: 2.65, ...line(), ...(!tall && { x: 730, y: 190 }), color: '#ffffff', ease: 'settle' },
-          { id: 'line-2', lane: 'type', text: 'Outside has\n*no floor*.', from: 3.05, to: 20, ...line(), color: '#ffffff', ease: 'settle' },
+          { id: 'line-1', lane: 'type', text: 'Then it went\n*outside*.', from: 0.35, to: 2.65, ...line(), ...(!tall && { x: 730, y: 190 }), color: '#16181f', ease: 'settle' },
+          { id: 'line-2', lane: 'type', text: 'Outside has\n*no floor*.', from: 3.05, to: 20, ...line(), color: '#16181f', ease: 'settle' },
         ],
         motion.film((g, t, p, cam) => {
           const gust = smooth((t - p.gust.from) / 0.2)

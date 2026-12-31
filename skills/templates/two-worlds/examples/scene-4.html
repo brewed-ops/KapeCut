@@ -31,13 +31,13 @@
       window.renderAt = kcParts(
         [
           { id: 'sun', lane: 'light', label: 'the sun comes through', from: 2.1 },
-          { id: 'cam', lane: 'camera', label: 'from her to all of it', from: 0, see: [0.16, 0.62], zoom: 1.42, narrow: { see: [0.12, 0.45], zoom: 1.15 }, go: { see: [0.1, -1.32], zoom: tall ? 0.31 : 0.3, from: 2.6, to: 4.5 }, push: 0.03 },
+          { id: 'cam', lane: 'camera', label: 'from her to all of it', from: 0, see: [0.16, 0.62], zoom: 1.42, narrow: { see: [0.12, 0.72], zoom: 1.02 }, go: { see: [0.1, tall ? -0.95 : -1.32], zoom: tall ? 0.31 : 0.3, from: 2.6, to: 4.5 }, push: 0.03 },
           { id: 'kid', lane: 'layout', label: 'the planner', color: '#ff8a1f', wear: { top: 'tee', hat: 'beanie', hair: 'pony', boots: 1 }, from: 0, ...at(EDGE + 0.32), acts: [
             ['haul', -0.15, 1.45, { edge: EDGE, up: 0 }], ['cross', -1, 1], ['tired', 0.95, 2.05], ['look', 1.95, 2.8, { at: [0.9, 2.2] }], ['surprised', 2.2, 2.75],
             ['happy', 2.75, 9], ['turn', 2.62, 2.62, { to: 'left' }], ['look', 2.75, 9, { at: [-3, -3] }], ['hips', 3, 9],
           ] },
           { id: 'line-1', lane: 'type', text: 'It is *not*\nstraight now.', from: 0.35, to: 2.4, ...line(), color: '#ffffff', ease: 'settle' },
-          { id: 'line-2', lane: 'type', text: 'It *got there*.', from: 3.5, to: 20, ...line(), color: '#ffffff', ease: 'settle' },
+          { id: 'line-2', lane: 'type', text: 'It *got there*.', from: 3.5, to: 20, ...line(), color: '#16181f', ease: 'settle' },
         ],
         motion.film((g, t, p, cam) => {
           const k = motion.smooth((t - p.sun.from) / 1.1)
