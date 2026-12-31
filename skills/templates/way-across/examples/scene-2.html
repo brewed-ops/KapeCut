@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>A line of light</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../figure.js"></script>
+    <script src="../place.js"></script>
+    <script>
+      const { film } = motion.page()
+      const { line, e, keys, a, box, at } = motion
+      const { boy, pen } = figure
+      window.TOTAL = 2.65
+      window.EVENTS = [{ name: 'the pen', t: 0.2 }, { name: 'the line', t: 0.62 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'camera', lane: 'camera', label: 'the camera', from: 0, see: [960, 540], narrow: { see: [900, 400], go: { see: [980, 400], zoom: 0.86, from: 0.5, to: 1.3 } } },
+          { id: 'boy', lane: 'layout', label: 'the one with the hat', from: 0, ...box(600, 540, 260, 600) },
+        ],
+        film((t, p) => {
+          place.walls()
+          place.floor()
+          place.chips(t - 0.02)
+          const drawn = e(t, 0.6, 1.3)
+          const back = e(t, 1.85, 2.2)
+          if (drawn > 0) a.see(1 - e(t, 2.2, 2.6), () => place.light(drawn * 0.62 + 0.38 * e(t, 1.9, 2.3)))
+          const [x, y, k] = at(p.boy, 260)
+          const wave = drawn < 1 ? 16 * Math.sin(t * 13) * (1 - drawn) : 0
+          const right = keys(t, [0, [30, -222]], [0.18, [40, -214]], [0.5, [200, -372]], [1.3, [206, -368]], [1.85, [206, -368]], [2.3, [100, -286]])
+          boy(x, y + 280 * k, k, { left: keys(t, [0, [-6, -236]], [0.4, [-34, -262]]), right: [right[0], right[1] + wave], lean: keys(t, [0, 0], [0.5, 0.06], [2, 0.06], [2.4, 0]), feet: [[-42, 0, 4], [26, -6, 1]], look: keys(t, [0, 0.35], [0.4, 0.8]), tilt: keys(t, [0, 0.14], [0.45, 0.06]), blink: t < 0.22 || (t > 2.2 && t < 2.36), arms: [1, 1], hold: ([u, v]) => pen(u + 8, v, keys(t, [0.2, 0.2], [0.5, -0.75], [2.4, -0.6])) })
+          place.bridge(4 * line(t, 2.2, 2.65))
+        }),
+      )
+      window.ready = motion.ready()
+    </script>
+  </body>
+</html>
