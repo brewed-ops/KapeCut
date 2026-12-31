@@ -37,7 +37,7 @@
 #play-row .transport { flex: none; margin: 0; }
 #play-row #play { width: var(--control-h-play); height: var(--control-h-play); border-radius: 50%; background: var(--panel-2); color: var(--text); }
 #play-row #play:not(:disabled):hover { background: var(--frame); }
-#play-row .tools { margin: 0; }
+#play-row .tools { align-items: center; margin: 0; }
 #play-end :is(#mute, #full-screen) { width: var(--control-h-icon); height: var(--control-h-icon); padding: 0; justify-content: center; }
 #clock, #play-end { flex: 1 1 0; }
 #play-end { min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: var(--control-gap); }

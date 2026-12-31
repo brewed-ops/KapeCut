@@ -111,8 +111,9 @@ main[data-crew='all'] .shelf:not([data-on='media']) { grid-template-rows: minmax
 .shelf[data-on='media'] #files:not([data-all]) :is(#files-path, [data-kind='font'], [data-kind='other']) { display: none; }
 .shelf > section > .titlebar > .title { font: 600 13px/var(--lead-label) var(--sans); letter-spacing: var(--track-display); text-transform: none; color: var(--text); }
 @media (max-height: 700px) {
-  /* The picture gets the height its width asks for, and the Timeline the rest: its rows scroll. 126px: the row to play it and the ask box. */
-  main.open:not(.tall) { --timeline-h: clamp(150px, calc(100dvh - var(--header-h) - var(--gutter) - 5px - 126px - (100vw - var(--shelf-w) - var(--panel-w) - 2 * var(--gutter) - 22px) / var(--film)), 236px); }
+  /* The picture gets the height its width asks for, and the Timeline the rest: its rows scroll. --under: the row to play it and the ask box, and what the AI does while it works. */
+  main.open:not(.tall) { --under: 126px; --timeline-h: clamp(150px, calc(100dvh - var(--header-h) - var(--gutter) - 5px - var(--under) - (100vw - var(--shelf-w) - var(--panel-w) - 2 * var(--gutter) - 22px) / var(--film)), 236px); }
+  main.open:not(.tall):has(#run-bar.on) { --under: 206px; }
   main.tall { --timeline-h: 236px; }
   #stage-well { margin: 2px 5px; }
   #play-row { height: 30px; }

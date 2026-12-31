@@ -224,7 +224,7 @@ test('copy, cut, paste, duplicate and remove, by key and by menu, for Strips and
     await pick(page, 'Edit', 'Duplicate')
     await made('Duplicate clip', { scenes: [...scenes, 'd.html'], audio })
     await pick(page, 'Edit', 'Cut')
-    await made('Cut Scene', { scenes, audio })
+    await made('Cut clip', { scenes, audio })
 
     // Sounds: the first lands at the playhead, the other as far from it as before.
     await lane(page, 0).click()

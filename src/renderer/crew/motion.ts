@@ -405,7 +405,8 @@ function moveCursor(s: Draft, w: World, c: Cursor, n: number, part: number, back
   }
   if (back) [px, py] = [back.x, back.y]
   if (!fly) {
-    if (!c.lane) for (const o of s.cursors) if (o !== c && !o.docked && !o.lane) shy(o, 72, 5200)
+    // Less so close to its place: two whose places are near each other are each on their own
+    if (!c.lane) for (const o of s.cursors) if (o !== c && !o.docked && !o.lane) shy(o, 72, 5200 * min(1, far / 60))
     if (w.pointer) shy(w.pointer, 80, c.lane ? 9000 : 15000)
   }
 

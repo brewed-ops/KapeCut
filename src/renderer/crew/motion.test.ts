@@ -227,6 +227,14 @@ test('cursors move out of the way of the pointer and of each other', () => {
   expect(apart(at(two, 'stage-type'), at(two, 'stage-light'))).toBeGreaterThan(20)
 })
 
+test('one that has come to its place stays on it, also with another 45 px away, as in a small picture', () => {
+  const goals: World['goals'] = { 'stage-camera': { x: 670, y: 60 }, 'stage-layout': { x: 700, y: 94 } }
+  let c = run(createCrew(), world({ goals }), 3)
+  let [sum, n] = [{ x: 0, y: 0 }, 0]
+  c = run(c, world({ goals }), 8, (k) => (n++, (sum = { x: sum.x + at(k, 'stage-camera').x, y: sum.y + at(k, 'stage-camera').y })))
+  expect(apart({ x: sum.x / n, y: sum.y / n }, goals['stage-camera']!)).toBeLessThan(4) // what counts as on its thing
+})
+
 test('it grabs a clip, pulls its edge in strokes at its own rhythm, and lets go', () => {
   const edge = { x: 600, y: 700 }
   const goals = (clip: string | null) => ({ 'timeline-type': { ...edge, clip }, 'timeline-camera': { ...edge, y: 720, clip } }) as World['goals']
