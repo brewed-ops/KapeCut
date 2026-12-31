@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "Just one more",
+  "line": "A soft white figure without a face in a warm drawn room, one small habit, and what it costs, in very few words.",
+  "kinds": ["stickman", "story", "social"],
+  "goodFor": "A small truth about daily life, told in 15 seconds without a voice",
+  "bring": "One habit, what it slowly takes away, and the sentence it ends on",
+  "colors": ["#ead4a7", "#a87b50", "#f7f7f4", "#574735", "#f2c35e", "#ef8267", "#91d5b4", "#8cb9d1"],
+  "formats": ["16:9", "9:16", "1:1"],
+  "credit": "Stickman Video Director contributors, MIT"
+}
