@@ -1,5 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, Menu, nativeImage, nativeTheme, net, powerMonitor, protocol, safeStorage, shell, type WebContents } from 'electron'
 import { existsSync, realpathSync, rmSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -32,6 +33,7 @@ import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
+import { withAddress } from './own-page'
 import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
@@ -113,7 +115,7 @@ function useProject(win: BrowserWindow, dir: string) {
   opens++
   void tools.begin() // fetched while the user answers the first questions, so nobody has to wait
   const page = win.webContents // main may have news once the window is gone, and with it win.webContents
-  openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost))
+  openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost), () => tell(page, 'fileSaved', savedNews('edits.json', 'user')!))
   void lookOutside(watched)
   void words.look()
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
@@ -300,6 +302,7 @@ async function serve(req: Request, dir = projectDir) {
   // Part of a long Video file (kc-video.ts).
   const part = inProject && (await ranged(file, req.headers.get('range')))
   if (part) return part
+  if (inProject && /\.html$/i.test(file)) return readFile(file).then((page) => new Response(new Uint8Array(Buffer.from(withAddress(page))), { headers: { 'content-type': 'text/html', 'cache-control': 'no-store' } }), failed)
   const res = net.fetch(pathToFileURL(file).href)
   if (!inProject) return res.catch(failed)
   // Claude edits Project files under the open page: a reloaded Scene must refetch its shared kc.js, never reuse it (#115).

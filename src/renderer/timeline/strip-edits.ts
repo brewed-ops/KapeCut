@@ -1,5 +1,5 @@
 import { frameCount, tidyFine } from '../viewer/project-time'
-import { splitEffects, type OverFilm } from '../viewer/effects'
+import { splitEffects } from '../viewer/effects'
 import { fileOf, MAX_SPEED, MIN_SPEED, momentAt, playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
 
 // Trimming and splitting a Strip (#96), its speed and a hold (#98), counted in Frames of the film. Only its entry changes, never the Scene's page, so
@@ -126,14 +126,4 @@ export function heldAt(entry: SceneEntry, total: number, fps: number, at: number
   if (halves) return { strips: [halves[0], hold, halves[1]], hold: 1 }
   const { join, ...rest } = strip // how it comes in is now the hold's
   return { strips: [join ? { ...hold, join } : hold, rest], hold: 0 }
-}
-
-/** Times that follow the film: from the edit on they move with it. One inside what was taken out waits at the cut. */
-export const followed = (times: readonly number[], { at, by }: TimeShift) =>
-  times.map((t) => (t < at - 1e-6 ? t : Math.max(at, Math.round((t + by) * 1e6) / 1e6)))
-/** The effects over the film after those shifts: each end goes along, and one of which nothing is left goes. The same list when nothing moved. */
-export function stretchesAfter(list: OverFilm[], shifts: readonly TimeShift[]): OverFilm[] {
-  const go = (t: number) => shifts.filter((r) => r.by).reduce((t, r) => followed([t], r)[0], t)
-  const next = list.map((e) => ({ ...e, start: go(e.start), end: go(e.end) }))
-  return next.every((e, i) => e.start === list[i].start && e.end === list[i].end) ? list : next.filter((e) => e.end > e.start)
 }

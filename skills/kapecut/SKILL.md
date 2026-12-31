@@ -126,7 +126,7 @@ What the user wrote in `notes` wins over the video, also over its length and cut
 - `markers`: optional, moments the user marked on KapeCut's Timeline, `[{ "id": "m1", "time": 4.5, "name": "the drop" }]`. `time` is seconds of Project time (0 or more), counted from the start of the first Scene, so a marker does not move with a Scene by itself; `name` may be missing. They are for you and the user to talk about a moment ("start the headline at the drop"): work out which Scene plays there and the Scene time in it. They are never drawn and never exported. They are the user's: keep the list as it is, `id` included, unless the user asks you to add, name, move or remove one. One you add needs no `id`.
 - `over`: optional, what lies over the whole film, across its cuts, see [Over the film](#over-the-film).
 - `effects`: optional, effects over a stretch of the film, whatever Scenes are there, see [Joins, effects and colour](#joins-effects-and-colour).
-- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves the sounds and markers after it along, except locked sounds. It changes nothing by itself, so your own edits move no sound. Keep it as it is.
+- `soundFollows`: optional, the user's switch "Sound follows" in KapeCut. `true`: when they trim, add or remove a Scene, KapeCut moves what is in Project time after it along: sounds, markers, `effects` over the film and what lies `over` it, except locked sounds. It changes nothing by itself, so your own edits move none of them. Keep it as it is.
 
 KapeCut names the key it refuses when the file is invalid, and shows it in place of the video.
 

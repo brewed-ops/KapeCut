@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { plainEntry, type SceneEntry } from '../viewer/strips'
 import { sceneLayout } from '../viewer/scene-layout'
 import { stripOf } from '../viewer/strips'
-import { atSpeed, followed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
+import { atSpeed, heldAt, lasting, reach, speedReach, split, trimmed, withEdge } from './strip-edits'
 
 const FPS = 30
 const TOTAL = 2
@@ -77,11 +77,6 @@ test('a Strip its Scene got too short for can be pulled back into it, and its wr
   expect(moments(start({ file: 'a.html', from: 2.5 }, -10))).toHaveLength(11)
   expect(start({ file: 'a.html', from: 1, to: 3 }, 3)).toEqual({ file: 'a.html', from: 1.1, to: 3 })
   expect(moments(end({ file: 'a.html', from: 1, to: 3 }, -3))).toHaveLength(27)
-})
-
-test('what follows moves with the film: from the edit on, never before it', () => {
-  expect(followed([0, 0.9, 1, 1.4, 3], { at: 1, by: 0.5 })).toEqual([0, 0.9, 1.5, 1.9, 3.5])
-  expect(followed([0, 0.9, 1, 1.2, 1.5, 3], { at: 1, by: -0.5 })).toEqual([0, 0.9, 1, 1, 1, 2.5]) // inside what was taken out: at the cut
 })
 
 test('a drag that began before a save sets its own end only', () => {

@@ -8,7 +8,7 @@ import type { VideoTools } from './video-tools'
 import { pacedVoice } from './paced'
 import { voiceWave } from './voice-wave'
 
-const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of it
+const LOOK = 10 * 60_000 // ms the page has to open a clip and draw two pictures of it. Long, as a slow computer is no reason to turn a clip away: the user has Stop, and this only ends a decoder that hangs
 
 /**
  * The user's own clips (#114): the page's side of footage.ts, one job at a time. Paths come from the preload, which takes them from a

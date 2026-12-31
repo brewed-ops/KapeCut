@@ -31,7 +31,7 @@ Words, pictures, a logo, clips and shapes are a list `over` in `project.json`, i
 
 - **Drawn by one page of KapeCut's own** (`kc-over.html`), which gets them just as a Scene gets its captions (ADR 0023) and draws them with the same `kc-parts.js`. That page lies over the Stage, and the Export lays it over each Frame last. So
   they have Points, a frame to drag, Undo and the user's values winning, all from what was there. Hand edits of them are in `edits.json` under `over`.
-- **They are in Project time**, as a logo or a title goes on through a cut. A film without the key opens no such page and draws nothing more.
+- **They are in Project time**, as a logo or a title goes on through a cut. With Sound follows on they move with the film as sounds do, by the one rule for all of Project time (`src/renderer/timeline/following.ts`), times set by hand included. A film without the key opens no such page and draws nothing more.
 - **A look is only values** (`src/renderer/over/looks.ts`): font, colours, edge, shadow, box, the way in and out. Each can be changed after, and the tile's preview is drawn by the code that draws the film.
 - **Fonts** are those that came with KapeCut's templates already, all under the SIL Open Font License, texts in `resources/licences/fonts`. Only this page and a film whose captions have a `look` get them, so letters in older Scenes stay as they were.
 - `kind` marks what is KapeCut's own: only those have the style values, as a Scene may use such names for things of its own.
