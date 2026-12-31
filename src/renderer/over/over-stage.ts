@@ -33,9 +33,11 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
       if (slot !== mine) return
       Object.assign(mine, { total, ...page.give(total) })
     } catch (e) {
-      if (slot === mine) mine.error = errorText(e)
+      if (slot !== mine) return
+      mine.error = errorText(e)
+      return o.trouble()
     }
-    if (slot === mine) o.opened()
+    o.opened()
   }
   const over = {
     /** Its page, as a Scene has one; undefined while nothing lies over the film. */
@@ -44,9 +46,10 @@ export function wireOverStage(o: { stage: HTMLElement; size: Size; fps: number; 
     },
     items: () => (look(), items),
     problems: () => (look(), problems),
-    /** Hands the page what lies over the film now, with the hand edits as they are, and opens it for the first one. */
+    /** Hands the page what lies over the film now, with the hand edits as they are, and opens it for the first one, or again when it could not be opened. */
     give() {
       look()
+      if (slot?.error) (slot.page.close(), (slot = undefined))
       if (!slot) return void (items.length && (opening = open()))
       if (slot.total !== undefined) Object.assign(slot, slot.page.give(OVER_TOTAL))
     },
