@@ -41,7 +41,7 @@ main answers only that window's top page, and a dialog, a new window or a page o
 | Claude Code | file tools: the Project and the instructions. Commands: nothing in the home folder but those, the run's temp folder and the programs they start | file tools as on a Mac, no commands |
 | Codex 0.138 or newer | a permission profile: the Project, the instructions, the temp folder, the system and the programs | **all the user can read** |
 | Codex, older | **all the user can read** | the same |
-| Google's Antigravity CLI (ADR 0028) | the Project and the instructions, no commands | not offered |
+| Google's Antigravity CLI (ADR 0028) | the Project and the instructions, no commands | the same, by its own rules alone |
 | A model by API key (ADR 0028) | the Project and the instructions, no commands | the same |
 
 - **Not solved: Codex on Windows, and an older one.** It writes in the Project only, as before, but can read other files. Its makers say profiles work on Windows; that

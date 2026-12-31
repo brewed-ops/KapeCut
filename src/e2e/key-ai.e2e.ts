@@ -13,6 +13,16 @@ window.TOTAL = 2
 window.seek = (t) => { const x = document.getElementById('c').getContext('2d'); x.fillStyle = '#27443c'; x.fillRect(0, 0, 1080, 1920); x.fillStyle = '#f3e3c8'; x.fillRect(200, 300 + t * 100, 600, 400) }
 window.seek(0)
 </script>`
+/** The files under root that hold the key. Windows keeps some locked while KapeCut is open: those are passed over. */
+const filesWithKey = (root: string) =>
+  readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).filter((f) => {
+    try {
+      return readFileSync(f).includes(KEY)
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EBUSY') throw e
+      return false
+    }
+  })
 /** The window where the key is typed, once it is there. */
 const keyWindow = async (app: ElectronApplication) => {
   const find = () => app.windows().find((w) => w.url().endsWith('/key.html'))
@@ -68,8 +78,7 @@ test('a key is put in, tried and kept sealed; it makes a film; then it is taken 
     expect(chat.asked.at(-1)!.headers.authorization).toBe(`Bearer ${KEY}`)
     const kept = JSON.parse(readFileSync(join(userData, 'api-key.json'), 'utf8'))
     expect(kept).toMatchObject({ address: chat.address, sees: false, sealed: expect.any(String) })
-    const files = [root].flatMap((r) => readdirSync(r, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name))
-    expect(files.filter((f) => readFileSync(f).includes(KEY))).toEqual([])
+    expect(filesWithKey(root)).toEqual([])
     expect(await page.evaluate(() => document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }) + [...document.querySelectorAll('input')].map((i) => i.value))).not.toContain(KEY)
 
     await openSettings(page)
@@ -79,10 +88,12 @@ test('a key is put in, tried and kept sealed; it makes a film; then it is taken 
     const again = await keyWindow(app)
     await again.page.getByRole('button', { name: 'Take the key for small-model out' }).click()
     await expect(again.status).toContainText('The key is out of KapeCut')
-    await Promise.all([again.page.waitForEvent('close'), again.page.getByRole('button', { name: 'Not now' }).click()])
+    await Promise.all([again.page.waitForEvent('close'), again.page.getByRole('button', { name: 'Not now' }).click().catch(() => {})])
     await expect(dialog).toBeHidden()
     await expect(settings.locator('#your-key')).toContainText('None')
     expect(existsSync(join(userData, 'api-key.json'))).toBe(false)
+    await app.close()
+    expect(filesWithKey(root)).toEqual([]) // now with those that Windows kept locked
   } finally {
     await app.close()
     await chat.close()
@@ -156,7 +167,7 @@ test('a Scene of the open Project cannot read the key: not while it is typed, no
     expect(await seen()).toContainEqual(['input', '1', 'control-1'])
     await page.evaluate(() => document.getElementById('control')!.remove())
 
-    await page.evaluate(() => void (window as any).kapecutConnect({ change: true }))
+    await page.evaluate(() => void ((window as any).first = (window as any).kapecutConnect({ change: true })))
     await page.locator('#connect-ai').getByRole('button', { name: /^Use an API key/ }).click({ timeout: 15_000 })
     const form = await keyWindow(app)
     await form.page.getByLabel('Service').selectOption('Another one')
@@ -192,6 +203,7 @@ test('a Scene of the open Project cannot read the key: not while it is typed, no
 
     // The key that is kept is not even in its own window, and goes to no other address.
     const asked = chat.asked.length
+    await page.evaluate(() => (window as any).first) // until the first is closed for good, another is not opened
     await page.evaluate(() => void (window as any).kapecutConnect({ key: true }))
     const again = await keyWindow(app)
     expect(await again.text.inputValue()).toBe('')

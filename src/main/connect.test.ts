@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import type { ProgramName } from './agents'
+import { agyLives, type ProgramName } from './agents'
 import { codexReadsAll, connectAgent, INSTALLERS, installLine, offered, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
@@ -17,6 +17,7 @@ let jobs: Connecting[]
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-connect-')))
   pc = standInComputer(root)
+  agyLives(join(root, 'google'))
   jobs = []
   const system = MAC ? '/usr/bin:/bin' : process.env.PATH
   env = { ...process.env, HOME: pc.home, USERPROFILE: pc.home, STAND_IN_HOME: pc.home, PATH: [pc.bin, join(pc.home, '.local', 'bin'), system].join(delimiter), Path: undefined }
