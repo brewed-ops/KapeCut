@@ -4,6 +4,13 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 ## 0.2.0 - 2026-12-31
 
+### A new window, easier to find your way in
+
+- **Everything has one place.** What you can add at the left, your film in the middle, the controls of what you picked at the right, the Timeline below. Tall films get the full height.
+- **Your AI is right under the picture.** Say what to change, pick the AI and account, and point at it with Note or Pencil.
+- **The arrows work in the same window.** You see each one on the thing it changes, and Replay build is one press away.
+- **A Timeline you can move by hand.** Drag a clip to another place, zoom with a slider, and see your captions in a row of their own. To move the playhead, drag on the ruler.
+
 ### Edit without an AI
 
 - **Edit it yourself, from the start.** Drag in clips, photos and music, put words, pictures and logos on top, and export. No account needed.
