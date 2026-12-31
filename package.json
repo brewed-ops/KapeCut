@@ -20,7 +20,7 @@
     "shot:states": "electron-vite build && node scripts/shot-states.mjs",
     "shot:wide": "node scripts/shot-wide.mjs",
     "shot:sizes": "node scripts/shot-sizes.mjs",
-    "dist": "electron-vite build && electron-builder --publish never",
+    "dist": "electron-vite build && node scripts/release-notes.mjs release/release-notes.md && electron-builder --publish never",
     "shot:readme": "electron-vite build && node scripts/readme-shot.mjs",
     "film:readme": "electron-vite build && node scripts/readme-shot.mjs film",
     "footage:demo": "electron-vite build && node scripts/demo-footage.mjs",
@@ -87,6 +87,9 @@
     },
     "dmg": {
       "format": "UDBZ"
+    },
+    "releaseInfo": {
+      "releaseNotesFile": "release/release-notes.md"
     },
     "publish": {
       "provider": "github",
