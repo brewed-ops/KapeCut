@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "name": "First Job",
+  "line": "Dry jokes from the stone age: thin limbs, tired eyes. Sample made with a video AI; films here are drawn by code and look simpler.",
+  "kinds": [
+    "stickman",
+    "comedy",
+    "story",
+    "explainer",
+    "history"
+  ],
+  "goodFor": "A dry joke about something of today, told with cave people and simple things",
+  "bring": "What the film is about, who wants what from whom, and the last line",
+  "colors": [
+    "#c58a3c",
+    "#8a5426",
+    "#2c180b",
+    "#ffffff",
+    "#9c541c",
+    "#ef5a1c"
+  ],
+  "formats": [
+    "16:9"
+  ],
+  "credit": "Stickman Video Director contributors, MIT"
+}
