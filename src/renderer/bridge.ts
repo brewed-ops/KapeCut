@@ -351,6 +351,15 @@ export type Bridge = {
     key(refused: boolean): Promise<boolean>
     /** Keeps the user's pick of one that is signed in. */
     use(agent: AgentName): Promise<void>
+    /** Says in a window of the system whose accounts these are, which no page hears (ADR 0035). Resolves once it is closed. */
+    whose(): Promise<void>
+    /** Signs in to one more account of that AI. The one in use stays in use. */
+    add(agent: ProgramName): Promise<'ready' | Problem | 'stopped'>
+    /** id: null is the first one, which the user's own program has. */
+    useAccount(agent: AgentName, id: string | null): Promise<void>
+    nameAccount(agent: AgentName, id: string | null, name: string): Promise<void>
+    /** Asks first. False: it stays. */
+    removeAccount(agent: AgentName, id: string): Promise<boolean>
     stop(): Promise<void>
     onProgress(cb: (p: Progress) => void): void
   }

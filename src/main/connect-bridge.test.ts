@@ -1,8 +1,12 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 import type { AgentName } from './agents'
+import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
 
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
@@ -15,6 +19,7 @@ beforeEach(() => {
   handlers.clear()
   handleConnect({
     picked: () => picked, pick: async (agent) => (picked = agent), renewed: async () => {}, online: () => true, tell: () => {}, done: () => {},
+    ask: async () => 0, working: () => false, accounts: accounts(mkdtempSync(join(tmpdir(), 'kapecut-none-'))),
     key: { info: () => null, window: { ask: async (...a) => (asked.push(a), taken), close: () => void closed++ } },
   })
 })
@@ -29,5 +34,5 @@ test('the page can ask for the window of the key, and hears only whether one was
   expect(closed).toBe(1)
 })
 test('nothing else about the key is open to the page', () => {
-  expect([...handlers.keys()].sort()).toEqual(['connect:begin', 'connect:key', 'connect:look', 'connect:stop', 'connect:use'])
+  expect([...handlers.keys()].sort()).toEqual(['connect:add', 'connect:begin', 'connect:key', 'connect:look', 'connect:nameAccount', 'connect:removeAccount', 'connect:stop', 'connect:use', 'connect:useAccount', 'connect:whose'])
 })

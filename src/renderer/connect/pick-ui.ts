@@ -3,7 +3,7 @@ import { errorText } from '../dom'
 import { icon } from '../icons'
 import { ais, atWork, freshAis, lookAis, onAis, useAi } from './ais'
 import { connect } from './connect-ui'
-import { blindSays, listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, listSays, nameOf, pickSays, readsSays, switchedSays } from './words'
 
 // Which AI works, seen and changed where it is started: the control beside Start, Study and Ask, and the list it opens, which Settings has too.
 
@@ -126,7 +126,7 @@ export function aiControl(on: On = {}) {
   const [name, act] = [button.querySelector('b')!, button.querySelector('u')!]
   const draw = () => {
     const says = pickSays(ais())
-    name.textContent = !ais() ? 'Checking' : says.not ? `${says.name}, ${says.not}` : says.name
+    name.textContent = !ais() ? 'Checking' : [says.name, says.not ?? accountSays(ais(), ais()?.used)].filter(Boolean).join(', ')
     act.textContent = says.act
     button.setAttribute('aria-label', `Your AI: ${name.textContent}. ${says.act}`)
     button.title = `The AI that works on your film, with your own ${ais()?.used === 'key' ? 'key' : 'account'}`

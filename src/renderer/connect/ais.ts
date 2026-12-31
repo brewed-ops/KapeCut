@@ -12,9 +12,9 @@ const FRESH = 30_000 // ms
 
 const read = (): Connected | null => {
   try {
-    const { used, picked, states, readsAll, key } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
+    const { used, picked, states, readsAll, key, accounts } = JSON.parse(localStorage.getItem(LAST) ?? 'null')
     const known = (a: unknown) => a === null || CHOICES.some((c) => c.agent === a)
-    return known(used) && known(picked) && CHOICES.every((c) => states[c.agent]) ? { used, picked, states, readsAll: readsAll === 'windows' || readsAll === 'old' ? readsAll : null, key: key?.name ? key : null } : null
+    return known(used) && known(picked) && CHOICES.every((c) => states[c.agent]) ? { used, picked, states, readsAll: readsAll === 'windows' || readsAll === 'old' ? readsAll : null, key: key?.name ? key : null, accounts: Array.isArray(accounts) ? accounts : [] } : null
   } catch {
     return null // nothing yet
   }

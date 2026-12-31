@@ -54,8 +54,16 @@ const note = (...pids) => (writeFileSync('children.json', JSON.stringify(pids)),
 
 // Signed in, when KapeCut asks (#112).
 if (process.argv.at(-1) === 'status') {
+  // In a folder of an added account it is signed in once somebody did so there.
+  const own = process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME
+  if (own && !existsSync(join(own, 'signed-in.txt'))) process.exit(1)
   if (process.argv[2] === 'auth') say({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'pro' })
   else process.stderr.write('Logged in using ChatGPT\n')
+  process.exit(0)
+}
+
+if (process.argv.at(-1) === 'login') {
+  writeFileSync(join(process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME, 'signed-in.txt'), 'pro')
   process.exit(0)
 }
 
@@ -66,7 +74,7 @@ for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
 const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : ''
 if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
-else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text }))
+else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
 /** Seconds of a Scene whose line was made (ADR 0030). */

@@ -223,6 +223,10 @@ _Avoid_: empty project, new project
 The AI coding tool the user builds and fixes Scenes with: Claude Code, Codex, OpenCode or any other that can read and write files. The user presses a button and KapeCut starts Claude Code, Codex or Google's Antigravity CLI itself, or works with a model by the user's **API key** (a **Run**), or runs one beside KapeCut and pastes KapeCut's prompts into it ("Use my own AI program"). On screen it is always "your AI", and never "agent".
 _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 
+**Account**:
+One sign-in of an Agent. The first is the one the user's own program has. More of ChatGPT or Claude can be added in Settings, each in a folder of KapeCut's own, with a name the user gives (ADR 0035). One of each Agent is in use, and only the user changes which.
+_Avoid_: profile, login, user
+
 **Crew**:
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show several cursors at once.
 _Avoid_: agents, bots, swarm

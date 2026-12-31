@@ -25,6 +25,12 @@ export const nameKey = (key: KeyInfo | null) => void (keyed = key?.name ?? 'Your
 export const nameOf = (agent: AgentName) => (agent === 'key' ? keyed : CHOICES.find((c) => c.agent === agent)!.name)
 export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+/** The account in use, by the name the user gave it, when that AI has more than one here. Else ''. */
+export const accountSays = (now: Connected | null, agent: AgentName | null | undefined) => {
+  const its = now?.accounts.filter((a) => a.agent === agent) ?? []
+  return its.length > 1 ? its.find((a) => a.used)!.name : ''
+}
+
 const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
 /** The control that names the AI that will work. now: null while nobody knows yet. not: why that one cannot start. */
 export function pickSays(now: Connected | null): { name: string; not?: string; act: 'Change' | 'Pick' | 'Connect' } {
@@ -38,7 +44,7 @@ export function pickSays(now: Connected | null): { name: string; not?: string; a
 export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')
 /** The rows of its list. on: the one in use. */
 export const listSays = (now: Connected | null) =>
-  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
+  choices(now).map(({ agent, name }) => ({ agent, name: agent === 'key' && now?.key ? now.key.name : name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? 'Connect' : agent === 'key' ? 'With your key' : accountSays(now, agent) || 'Signed in', on: !!now && (now.picked ?? now.used) === agent }))
 /** Another one, when it can start at once. */
 export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */
@@ -72,14 +78,16 @@ export const keyProblemSays = (why: KeyProblem, name: string, here = false) =>
     unknown: `${name} said no and did not say why. Try again, or use another model.`,
   })[why]
 
-/** step: which of the three it is at, from 0. */
-export function progressView(agent: ProgramName, p: Progress): { step: number; title: string; text: string; status: string; button?: string } {
+/** step: which of the three it is at, from 0. adds: one more account of it. */
+export function progressView(agent: ProgramName, p: Progress, adds = false): { step: number; title: string; text: string; status: string; button?: string } {
   const name = nameOf(agent)
   if (p.kind === 'signing-in')
     return {
       step: 2,
       title: `Sign in to ${name}`,
-      text: 'Sign in on the page that opened in your browser. KapeCut goes on by itself when you are done. It never sees your password.',
+      text: adds
+        ? 'A page opened in your browser. It may know the account you have here already: change to the other one there first. KapeCut never sees your password.'
+        : 'Sign in on the page that opened in your browser. KapeCut goes on by itself when you are done. It never sees your password.',
       status: 'Closed the page?',
       button: 'Open it again',
     }
@@ -100,6 +108,7 @@ export function problemView(agent: ProgramName, why: Problem): { title: string; 
     full: { title: 'No room left', text: `There is not enough free space on this computer for ${name}, so make some room and try again.`, button: 'Try again', does: 'again' },
     install: { title: 'Not finished', text: `${name} could not be made ready on this computer.`, button: 'Try again', does: 'again' },
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
+    'same-account': { title: 'That one is here already', text: `The page signed in the ${name} account that KapeCut has, so change to the other one on that page, or sign out there first.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {
       title: 'This plan does not work here',
       text: agent === 'claude' ? 'Claude needs a paid plan, and this account does not show one.' : `This ${name} account’s plan does not work here.`,

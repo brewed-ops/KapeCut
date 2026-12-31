@@ -432,8 +432,21 @@ const NOT_ITS = /^(CLAUDE_PID|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SESSION\w*|CHILD\
 
 const clouds = (agent: ProgramName, env: Env) => (agent === 'claude' ? CLOUD.filter(([flag]) => env[flag] && !/^(0|false)$/i.test(env[flag])).map(([, names]) => names) : [])
 
+/** Those that keep their sign-in in a folder they can be told of, so that two accounts stand side by side (ADR 0035). */
+export const HOLDS_ACCOUNT = ['codex', 'claude'] as const
+export type AccountAgent = (typeof HOLDS_ACCOUNT)[number]
+const FOLDER: Record<AccountAgent, string> = { claude: 'CLAUDE_CONFIG_DIR', codex: 'CODEX_HOME' }
+/** A key, another service or an address in the user's environment belongs to the first account, and would win over the sign-in of an added one. */
+const FIRST_ONLY = /^(ANTHROPIC_|OPENAI_|CLAUDE_CODE_USE_|CLAUDE_CONFIG_DIR$|CODEX_HOME$)|KEY|TOKEN|SECRET|PASSWORD|HEADERS|CREDENTIAL/i
+const inUse: Partial<Record<AccountAgent, string | null>> = {}
+/** The folder of the account that is used from now on. null: the one the user's own program has. */
+export const accountIn = (agent: AccountAgent, folder: string | null) => void (inUse[agent] = folder)
+const used = (agent: ProgramName) => (agent === 'agy' ? null : (inUse[agent] ?? null))
+
 const HOMES = /^(HOME|USERPROFILE|HOMEDRIVE|HOMEPATH|XDG_\w+)$/i
-export function itsEnv(agent: ProgramName, env: Env): Env {
+/** folder: of the account it works with, the one in use when not given (accountIn). */
+export function itsEnv(agent: ProgramName, env: Env, folder: string | null = used(agent)): Env {
+  if (folder && agent !== 'agy') env = { ...Object.fromEntries(Object.entries(env).filter(([name]) => !FIRST_ONLY.test(name))), [FOLDER[agent]]: folder }
   const names = [ITS, OWN[agent], ...clouds(agent, env)]
   if (agent === 'agy') {
     if (!lives) throw new Error('Google’s program has no home yet')

@@ -121,7 +121,7 @@ test('what was known last is there at once, then what is true; and it fits', asy
     // The programs are asked, and do not answer until told to.
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('connect:look')
-      ipcMain.handle('connect:look', () => new Promise((done) => Object.assign(globalThis, { answer: () => done({ used: null, picked: 'claude', states: { claude: 'signed-out', codex: 'ready' } }) })))
+      ipcMain.handle('connect:look', () => new Promise((done) => Object.assign(globalThis, { answer: () => done({ accounts: [], used: null, picked: 'claude', states: { claude: 'signed-out', codex: 'ready' } }) })))
     })
     await page.evaluate(() => sessionStorage.removeItem('ais-asked')) // as after KapeCut was closed
     await page.reload()
@@ -139,5 +139,27 @@ test('what was known last is there at once, then what is true; and it fits', asy
       }
       await page.setViewportSize({ width: 1280, height: 900 })
     }
+  })
+})
+
+test('the plan of one account is used up: the other one is offered by its name, and only a press goes on with it, where it stopped', async () => {
+  await withBoth('used-up', async ({ page, dir }) => {
+    await words(page).fill('coffee shop opening')
+    await control(page).click()
+    await row(page, 'Claude').click()
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude. Change')
+    expect(await page.evaluate(() => (window as any).kapecutConnect({ add: 'claude' }))).toBe('claude')
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Account 1. Change', { timeout: 15_000 })
+    await start(page).click()
+    await expect(status(page)).toHaveText(/^Your Claude plan is used up for now/, { timeout: 15_000 })
+    const ways = page.locator('#run-next').getByRole('button')
+    await expect(ways).toHaveText(['Use Claude, Account 2', 'Go on', 'Go on by hand'])
+    const own = () => JSON.parse(readFileSync(join(dir, 'got.json'), 'utf8')).own
+    expect(own()).toBeUndefined()
+    writeFileSync(join(dir, 'stand-in.txt'), 'film')
+    await ways.first().click()
+    await expect(status(page)).toHaveText('Claude is making your film.', { timeout: 15_000 })
+    await expect.poll(own).toMatch(/[\\/]accounts[\\/][0-9a-f-]{36}$/)
+    await expect(control(page)).toHaveAccessibleName('Your AI: Claude, Account 2. Change')
   })
 })

@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
-import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AgentName, type ProgramName } from './agents'
+import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AccountAgent, type AgentName, type ProgramName } from './agents'
 import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
@@ -20,15 +20,16 @@ export const INSTALLERS: Record<ProgramName, { sh: string; ps1: string }> = {
   codex: { sh: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', ps1: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
   agy: { sh: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', ps1: 'irm https://antigravity.google/cli/install.ps1 | iex' },
 }
+const LOGOUT: Record<AccountAgent, string[]> = { claude: ['auth', 'logout'], codex: ['logout'] }
 const LOGIN: Record<ProgramName, string[]> = { claude: ['auth', 'login'], codex: ['login'], agy: ['login'] }
-const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'], agy: ['login', '--status'] }
+export const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'], codex: ['login', 'status'], agy: ['login', '--status'] }
 
 /** not-here: KapeCut does not start it on this system. */
 export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready' | 'not-here'
 /** Google's program was tried on a Mac and on Windows alone (ADR 0028). */
 export const offered = (agent: ProgramName, os: Os = HOST) => agent !== 'agy' || os !== 'linux'
-/** Why it is not connected. blocked: this computer or network does not allow the install. full: no room on the disk. */
-export type Problem = 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan'
+/** Why it is not connected. same-account: the browser signed in one that KapeCut has already. blocked: this computer or network does not allow the install. full: no room on the disk. */
+export type Problem = 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan' | 'same-account'
 /** mb: what the installer has loaded so far, counted from its files. */
 export type Progress = { kind: 'downloading'; mb: number } | { kind: 'setting-up' } | { kind: 'signing-in' }
 
@@ -36,7 +37,7 @@ const PATIENCE = 10 * 60_000 // ms a sign-in page may take
 const QUIET = 10 * 60_000 // ms an installer may load nothing and say nothing
 const LOOK = 1000 // ms between looks at the download and the connection
 
-type Env = Record<string, string | undefined>
+export type Env = Record<string, string | undefined>
 type Line = { file: string; args: string[]; options: SpawnOptions }
 
 export function installLine(agent: ProgramName, os: Os, env: Env): Line {
@@ -73,7 +74,7 @@ export function readStatus(agent: ProgramName, { code, out }: { code: number | n
 }
 
 /** Runs one of the lines above. code: null when it could not start or was ended. words: the last it said, out: all of its answer. */
-function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string) => void) {
+export function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string) => void) {
   let p: ChildProcess | undefined
   let words = ''
   let out = ''
@@ -96,16 +97,27 @@ function run(line: Line, env: Env, stdin: 'ignore' | 'pipe', on?: (text: string)
   return { ended, child: () => p }
 }
 
-/** What an Agent on this computer is ready for. Only its status command runs, and that changes nothing. */
-export async function stateOf(agent: ProgramName, env: Env = process.env): Promise<State> {
+/** What an Agent on this computer is ready for. Only its status command runs, and that changes nothing. folder: of which account, the one in use when not given. */
+export async function stateOf(agent: ProgramName, env: Env = process.env, folder?: string | null): Promise<State> {
   if (!offered(agent)) return 'not-here'
   const program = findProgram(agent, env)
   if (!program) return 'missing'
-  const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(agent, env), 'ignore')
+  const asked = run(launchLine(program, STATUS[agent], HOST, env), itsEnv(agent, env, folder), 'ignore')
   const late = setTimeout(() => asked.child()?.kill('SIGKILL'), 30_000)
   const said = await asked.ended
   clearTimeout(late)
   return said.started ? readStatus(agent, said) : 'missing'
+}
+
+/** Ends the sign-in of an added account, by the program itself. False when that did not work. */
+export async function signOut(agent: AccountAgent, folder: string, env: Env = process.env) {
+  const program = findProgram(agent, env)
+  if (!program || (await stateOf(agent, env, folder)) === 'signed-out') return true
+  const asked = run(launchLine(program, LOGOUT[agent], HOST, env), itsEnv(agent, env, folder), 'ignore')
+  const late = setTimeout(() => asked.child()?.kill('SIGKILL'), 30_000)
+  await asked.ended
+  clearTimeout(late)
+  return (await stateOf(agent, env, folder)) === 'signed-out'
 }
 
 const versions = new Map<string, Promise<string>>()
@@ -154,9 +166,9 @@ export type Connecting = {
 /**
  * Makes one Agent ready: its maker's installer when it is not there, then its own sign-in, which opens the maker's page in the
  * browser and hears from that page itself. again: sign in anew though it says it is signed in. renew: get the newest though it is there. refresh: PATH after an install.
- * after: wait for this first (an earlier one that is ending).
+ * after: wait for this first (an earlier one that is ending). folder: of the account to sign in to, the one in use when not given.
  */
-export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number }): Connecting {
+export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: boolean; online: () => boolean; refresh: () => Promise<void>; on: (p: Progress) => void; env?: Env; after?: Promise<void>; quiet?: number; patience?: number; folder?: string }): Connecting {
   const env = o.env ?? process.env
   let stopped = false
   let end: (() => Promise<void>) | undefined // ends the program at work
@@ -210,7 +222,7 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
     // On Windows the browser it opens would take the other home for its own, and be one that knows nobody.
-    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), { ...itsEnv(o.agent, env), ...(HOST === 'win' && usersHome) }, 'pipe')
+    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), { ...itsEnv(o.agent, env, o.folder), ...(HOST === 'win' && usersHome) }, 'pipe')
     // The program alone, never all it started: that may be the user's browser.
     end = async () => {
       const p = work.child()
@@ -237,17 +249,17 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
 
   const work = async (): Promise<'ready' | Problem | 'stopped'> => {
     await o.after
-    let state = await stateOf(o.agent, env)
+    let state = await stateOf(o.agent, env, o.folder)
     if (state === 'not-here') return 'blocked'
     if ((state === 'missing' || o.renew) && !stopped) {
       const why = await install()
       if (why) return why
-      state = await stateOf(o.agent, env)
+      state = await stateOf(o.agent, env, o.folder)
       if (state === 'missing') return 'install' // there, but it cannot run
     }
     if (stopped || (state === 'ready' && !o.again)) return 'ready'
     const why = await signIn()
-    state = stopped ? state : await stateOf(o.agent, env)
+    state = stopped ? state : await stateOf(o.agent, env, o.folder)
     // Signed in some other way meanwhile counts too, unless the sign-in it says it has is the one that did not work.
     if (why && (o.again || state !== 'ready')) return why
     return state === 'ready' || state === 'wrong-plan' ? state : 'sign-in'

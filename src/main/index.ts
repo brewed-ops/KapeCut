@@ -7,6 +7,7 @@ import { handleAgent } from './agent-bridge'
 import { agyLives } from './agents'
 import { waitingAsk } from './film/files'
 import { askPage } from './film/page'
+import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
 import { Refused, tryKey, type Fetch } from './key/chat'
 import { toolsFor } from './key/files'
@@ -449,6 +450,7 @@ app.whenReady().then(async () => {
   let settings = readSettings(settingsFile())
   makersFirst(settings.renewed)
   agyLives(join(app.getPath('userData'), 'google'))
+  const theirs = accounts(app.getPath('userData')) // before anything asks a program who is signed in
   // e2e and shots set KAPECUT_GUIDE_SEEN=1 (scripts/ready-env.mjs): every launch has a fresh profile, so the Guide
   // would open over the editor in each; guide.e2e.ts clears it to test the first launch.
   handle('settings:get', () => ({ ...settings, guideSeen: settings.guideSeen || switches.KAPECUT_GUIDE_SEEN === '1', ...(switches.KAPECUT_HIDDEN === '1' && switches.KAPECUT_CREW_SOUNDS !== '1' && { hushed: true as const }) })) // hushed: a hidden run is never heard
@@ -658,6 +660,9 @@ app.whenReady().then(async () => {
     renewed: (renewed) => save({ ...settings, renewed }).catch((e) => console.error('[kapecut] could not save which AI was renewed:', e)),
     online: () => net.isOnline(),
     key: { info: keys.info, window: keyIn },
+    accounts: theirs,
+    ask: async (box) => (await dialog.showMessageBox(win, box)).response,
+    working: () => !!(agent?.busy() || studying?.busy()),
     tell: (p) => tell(contents, 'connect:progress', p),
     done: () => hidden || win.isDestroyed() || (win.show(), app.focus({ steal: true })),
   })

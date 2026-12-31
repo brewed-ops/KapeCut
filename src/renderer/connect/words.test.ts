@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { usedOf, type Problem } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
 import { SERVICES } from './services'
-import { blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
+import { accountSays, blindSays, CHOICES, keyProblemSays, listSays, nameKey, nameOf, takenSays, otherReady, pickSays, problemView, progressView, READ, readOn, readsSays, switchedSays } from './words'
 
 test('ChatGPT first, then Claude, Google and a key, each with what account it needs and the day that was read', () => {
   expect(CHOICES.map((c) => c.name)).toEqual(['ChatGPT', 'Claude', 'Google', 'Use an API key'])
@@ -13,7 +13,7 @@ test('ChatGPT first, then Claude, Google and a key, each with what account it ne
 
 test('every problem is one sentence and one button, in plain words', () => {
   for (const agent of ['claude', 'codex', 'agy'] as const)
-    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan'] satisfies Problem[]) {
+    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan', 'same-account'] satisfies Problem[]) {
       const v = problemView(agent, why)
       expect(v.text, why).toMatch(/^[^.]+\.$/)
       expect(v.button, why).not.toBe('')
@@ -38,7 +38,7 @@ test('the user’s pick is used, or the only one that is ready; of two nobody pi
 
 const now = (picked: Connected['picked'], claude: Connected['states']['claude'], codex: Connected['states']['codex'], key: Connected['key'] = null, agy: Connected['states']['agy'] = 'not-here'): Connected => {
   const states = { claude, codex, agy, key: key ? ('ready' as const) : ('missing' as const) }
-  return { picked, readsAll: null, states, used: usedOf(picked, states), key }
+  return { accounts: [], picked, readsAll: null, states, used: usedOf(picked, states), key }
 }
 const KEY = { service: 'deepseek', name: 'DeepSeek', model: 'deepseek-flash', sees: true, kept: true } as const
 test('beside Start: which AI will work, or that one is still to be picked', () => {
@@ -54,6 +54,12 @@ test('the list: each with where it stands, the one in use marked', () => {
   expect(listSays(now(null, 'ready', 'ready')).map((r) => r.on)).toEqual([false, false, false])
   expect(listSays(now('claude', 'signed-out', 'ready')).map((r) => [r.state, r.on])).toEqual([['Signed in', false], ['Connect', true], ['Connect', false]])
   expect(listSays(null).map((r) => r.state)).toEqual(['Checking', 'Checking', 'Checking', 'Checking'])
+})
+test('of two accounts of one AI, the one in use is named by what the user calls it', () => {
+  const one = { agent: 'claude' as const, id: null, name: 'Account 1', used: false, state: 'ready' as const }
+  const both = { ...now('claude', 'ready', 'ready'), accounts: [one, { ...one, id: 'x', name: 'Work', used: true }] }
+  expect([accountSays(both, 'claude'), accountSays(both, 'codex'), accountSays({ ...both, accounts: [one] }, 'claude')]).toEqual(['Work', '', ''])
+  expect(listSays(both).map((r) => r.state).slice(0, 2)).toEqual(['Signed in', 'Work'])
 })
 test('the other one is offered only when it is signed in, and a pick while one works says from when it counts', () => {
   expect(otherReady(now('claude', 'ready', 'ready'), 'claude')).toBe('codex')

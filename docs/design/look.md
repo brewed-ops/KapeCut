@@ -126,6 +126,7 @@ A film that is not there now is at 45%, with the reason in words.
 
 Beside Start, Study and Ask, in one form: "Your AI" small in `--muted` over its name in `--text`, then Change, quiet and underlined. Never amber: the main button beside it
 is. Its list is a small floating panel, solid, over or under the control: a tick in `--accent` on the one in use, and Signed in or Connect at the right in `--muted`.
+Of two accounts of one AI (ADR 0035) the name of the one in use stands there instead. In Settings each has a row: its name, a field that looks like plain text until it is used, then In use in words or Use this one.
 
 ## Code
 

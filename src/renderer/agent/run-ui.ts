@@ -1,5 +1,6 @@
 import type { End } from '../../main/agents'
 import { kapecut } from '../bridge'
+import { otherAccounts } from '../connect/accounts-ui'
 import { ais, onAis, setAtWork } from '../connect/ais'
 import { another, connect, type Ask } from '../connect/connect-ui'
 import { nameOf, otherReady } from '../connect/words'
@@ -73,12 +74,19 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     shut.hidden = !view.end || !o.film()
     nameShut(undone(view.end))
     settle()
-    const key = `${view.run} ${says.next} ${other}`
+    const accounts = otherAccounts(view.agent, view.end)
+    const next = says.next.filter((n) => n !== 'another' || !accounts.length)
+    const key = `${view.run} ${next} ${other} ${accounts.map((a) => a.label)}`
     if (buttons.dataset.key === key) return
     buttons.dataset.key = key
     buttons.replaceChildren(
-      ...says.next.map((next, i) => {
-        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i ? 'quiet' : 'primary' })
+      ...accounts.map(({ label, press }, i) => {
+        const button = Object.assign(document.createElement('button'), { textContent: label, className: i ? 'quiet' : 'primary' })
+        button.addEventListener('click', () => void again(button, press))
+        return button
+      }),
+      ...next.map((next, i) => {
+        const button = Object.assign(document.createElement('button'), { textContent: labelOf(next, view!.agent), className: i || accounts.length ? 'quiet' : 'primary' })
         const { agent, end } = view!
         button.addEventListener('click', () => void (next === 'by-hand' ? goByHand() : next === 'mend' ? askFor(mendAsk(end!.faults!)) : again(button, asked(next, agent, end!))))
         return button
@@ -129,10 +137,10 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     if (!kept && why.textContent && !why.checkVisibility()) (wrong = why.textContent), draw() // no film to see, so no box either
     return kept
   }
-  const again = async (button: HTMLButtonElement, ask?: Ask) => {
+  const again = async (button: HTMLButtonElement, ask?: Ask | (() => Promise<Ask>)) => {
     button.disabled = true
     if ((await kapecut.footage.list().catch(() => [])).length) await waitTools((text) => ((wrong = text), draw())) // the AI looks into the clips with them
-    await start(ask).catch((e) => ((wrong = `${errorText(e)}.`), draw()))
+    await (async () => start(typeof ask === 'function' ? await ask() : ask))().catch((e) => ((wrong = `${errorText(e)}.`), draw()))
     button.disabled = false
   }
   /** Resolves to true once the AI is at work, to false when the user said not now. Throws a sentence for the user. */
