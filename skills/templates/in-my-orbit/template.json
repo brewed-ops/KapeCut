@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "In my orbit",
+  "line": "Everything on the speaker's mind circles their head, and their words run round them on a ring, until one thing at a time comes to the front and is done.",
+  "kinds": ["talking", "tips", "story", "social"],
+  "goodFor": "One person with too much on their mind, who sorts it out one thing at a time",
+  "bring": "A video of you talking, and three to six things that keep circling in your head",
+  "colors": ["#0d2422", "#2f5a4e", "#f6e8c9", "#1a1410", "#d99a3c", "#d8321f"],
+  "formats": ["9:16"]
+}

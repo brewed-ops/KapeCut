@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>My head</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, turned, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.1, 0.28, 'This'], [0.28, 0.4, 'is'], [0.4, 0.56, 'my'], [0.56, 0.95, 'head.', 1], [1.12, 1.4, 'Right'], [1.42, 1.8, 'now.', 1], [2.2, 2.56, 'Everything', 1], [2.58, 2.66, 'I'], [2.68, 2.92, 'still', 1], [2.94, 3.08, 'have'], [3.1, 3.18, 'to'], [3.2, 3.5, 'do.', 1]]
+      const TIMES = { first: [0.06, 0.28, 0.4, 0.56, 1.12, 1.42], second: [2.18, 2.58, 2.68, 2.94, 3.1, 3.2] }
+      const JOIN = [1.62, 1.86, 2.2, 2.5] // things thrown in from outside
+      const POSE = [[0, 'hips'], [1.62, 'arms-crossed'], [3.66, 'facepalm']]
+      // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
+      const MIND = [
+        { name: 'clock', at: 62 },
+        { name: 'plant', at: 164 },
+        { name: 'phone', at: 268 },
+        { name: 'mail', at: 11, from: JOIN[0] },
+        { name: 'weight', at: 215, from: JOIN[1] },
+        { name: 'gift', at: 113, from: JOIN[2] },
+        { name: 'books', at: 318, from: JOIN[3] },
+      ]
+      window.TOTAL = 4.4
+      window.EVENTS = [{ name: 'word', t: 0.06 }, ...JOIN.map((t) => ({ name: 'thrown in', t: t + 0.12 })), { name: 'hand on the face', t: 3.66 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 0 },
+          { id: 'first', lane: 'type', text: 'this is my head right now', from: 0, to: 1.98, x: S * 0.17, y: S * 1.003, w: S * 0.55, h: S * 0.11, size: S * 0.092, color: C.ink },
+          { id: 'second', lane: 'type', text: 'everything i still have to do', from: 2.1, x: S * 0.17, y: S * 1.003, w: S * 0.55, h: S * 0.11, size: S * 0.092, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const turn = turned(u, [[0, 52], [2, 78], [3.9, 130]])
+          const jolt = JOIN.map((t) => [t + 0.14, 0.35])
+          const ring = (half) => (g, mid) => {
+            if (half === 'back') motion.things(g, u, half, mid, MIND, { turn, jolt })
+            motion.ring(g, u, half, mid, [p.first, p.second], { times: TIMES, spin: turn * 0.5 })
+            if (half === 'front') motion.things(g, u, half, mid, MIND, { turn, jolt })
+          }
+          motion.scene(g, u, p.speaker, {
+            act: { pose: POSE, say: SAY, blink: [0.98, 2.02] },
+            // the more there is, the closer it gets
+            push: 0.05 * during(u, 1.6, 4.4),
+            hits: JOIN.map((t) => [t + 0.14, 0.004]),
+            behind: ring('back'),
+            front: ring('front'),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

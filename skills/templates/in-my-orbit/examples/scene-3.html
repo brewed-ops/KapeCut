@@ -1,0 +1,70 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>One</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1080" height="1920"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../kape.js"></script>
+    <script src="../motion.js"></script>
+    <script>
+      const { W, H, S } = motion.page()
+      const { mix, during, clamp, spring, turned, C } = motion
+      motion.speaker(null) // your own video instead of KAPE: motion.speaker(kcVideo('../speaker.mp4')), see style.md
+      const SAY = [[0.1, 0.42, 'Say'], [0.44, 0.9, 'one.', 1], [1.5, 1.8, 'Water', 1], [1.82, 2.05, 'it.'], [3.02, 3.32, 'Send', 1], [3.34, 3.56, 'it.'], [4.42, 4.76, 'Lift', 1], [4.78, 5, 'it.']]
+      const TIMES = { say: [0.1, 0.44], one: [1.5, 1.82], two: [3.02, 3.34], three: [4.42, 4.78] }
+      const FRONT = [[1.1, 2.6], [2.72, 3.96], [4.12, 6]] // each thing: when it comes to the front, and when it is done
+      const LIFTS = [4.86, 5.3] // the dumbbell goes up
+      const lift = (s) => LIFTS.reduce((sum, t) => sum + Math.sin(clamp((s + FRONT[2][0] - t) / 0.4) * Math.PI) ** 0.8, 0)
+      const POSE = [[0, 'finger-wag'], [1.2, 'hips'], [2.8, 'arms-crossed'], [4.2, 'hips'], [6, 'arms-crossed']]
+      // what is on your mind: the degrees are where each thing is when the orbit has not turned; 90 is in front
+      const MIND = [
+        { name: 'phone', at: 238 },
+        // done with it, s seconds after it started forward: r turns, dy moves, sx and sy stretch; up: the star it becomes
+        { name: 'plant', at: 40, front: FRONT[0], up: 0, r: (s) => 10 * motion.knock(s - 0.5, 20, 5), sy: (s) => mix(0.84, 1, spring(s - 0.7, 160, 8)), sx: (s) => mix(1.1, 1, spring(s - 0.7, 160, 8)) },
+        { name: 'mail', at: 122, front: FRONT[1], up: 1, r: (s) => -9 * during(s, 0.85, 1.2), dy: (s) => 0.035 * during(s, 0.85, 1.2) },
+        { name: 'weight', at: 180, front: FRONT[2], up: 2, big: 0.44, r: (s) => 9 * motion.knock(s - 0.35, 17, 4), dy: (s) => 0.05 * spring(s - 0.2, 200, 9) - 0.15 * lift(s) },
+        { name: 'gift', at: 290 },
+        { name: 'books', at: 336 },
+      ]
+      const DONE = FRONT.map(([, t]) => t + motion.UP)
+      window.TOTAL = 6.8
+      window.EVENTS = [{ name: 'brake', t: 0.05 }, { name: 'water', t: 1.62 }, { name: 'star', t: DONE[0] }, { name: 'send', t: FRONT[1][1] }, { name: 'star', t: DONE[1] }, { name: 'lift', t: LIFTS[0] }, { name: 'lift', t: LIFTS[1] }, { name: 'star', t: DONE[2] }]
+      window.renderAt = kcParts(
+        [
+          { id: 'speaker', lane: 'layout', label: 'the speaker', from: 0, x: W / 2 - S * 0.3, y: S * 0.376, w: S * 0.6, h: S * 0.96, startAt: 8.2 },
+          { id: 'say', lane: 'type', text: 'say one', from: 0.04, to: 1.2, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
+          { id: 'one', lane: 'type', text: 'water it', from: 1.42, to: 2.72, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
+          { id: 'two', lane: 'type', text: 'send it', from: 2.94, to: 4.02, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
+          { id: 'three', lane: 'type', text: 'lift it', from: 4.34, to: 6.1, x: S * 0.17, y: S * 0.986, w: S * 0.55, h: S * 0.144, size: S * 0.12, color: C.ink },
+        ],
+        motion.film((g, u, p) => {
+          const turn = turned(u, [[0, 60], [0.05, 9]], 0, 0.5)
+          const ring = (half) => (g, mid) => {
+            if (half === 'back') motion.things(g, u, half, mid, MIND, { turn })
+            motion.ring(g, u, half, mid, [p.say, p.one, p.two, p.three], { times: TIMES, spin: turn })
+            if (half === 'front') {
+              motion.things(g, u, half, mid, MIND, { turn })
+              motion.water(g, u, 1.62, 2.3, W / 2, H * 0.635, H * 0.7, S * 0.2)
+            }
+          }
+          motion.scene(g, u, p.speaker, {
+            act: { pose: POSE, say: SAY, blink: [1.0, 2.66, 4.02] },
+            // it leans in to each thing, and looks up after it
+            push: FRONT.reduce((sum, [a, b]) => sum + 0.07 * during(u, a, a + 0.5) * (1 - during(u, b - 0.05, b + 0.35)), 0),
+            at: [0.5, 0.62],
+            hits: [...DONE.map((t) => [t, 0.004]), [4.5, 0.008]],
+            sky: (g) => motion.stars(g, u, DONE.map((t, i) => [i, t])),
+            behind: ring('back'),
+            front: ring('front'),
+          })
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>
