@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cutWithClips, faded, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, freed, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -116,4 +116,11 @@ test('the sound of a clip over the film is cut as the clip is, and comes back wi
   for (const more of [{ start: 2.5 }, { from: 1 }, { locked: true }, { scene: 'a.html' }]) expect(cut([{ ...sound, ...more }], clip, later)).toBeUndefined()
   // A copy of the clip beside it does not cut it a second time.
   expect(cutWithClips([sound], [clip, { ...clip, id: 'clip-2' }], [clip, { ...later, id: 'clip-2' }], () => 10, F)).toBeUndefined()
+})
+
+test('a voice taken off its clip is where it was heard, and one that is heard nowhere stays', () => {
+  const [on, off, song] = [{ file: 'a.flac', scene: 'a.html', start: 0, volume: 1, soft: true }, { file: 'b.flac', scene: 'b.html', start: 0, volume: 1 }, { file: 'song.wav', start: 0, volume: 1 }]
+  const placed = (a: object) => (a === on ? [{ file: 'a.flac', start: 0, from: 0, to: 1, volume: 1, soft: true, entry: 0 }, { file: 'a.flac', start: 4, from: 1, to: 2, volume: 1, entry: 0 }] : [])
+  expect(freed([off, on, song], [0, 1], placed as never)).toEqual({ audio: [off, { file: 'a.flac', start: 0, from: 0, to: 1, volume: 1 }, { file: 'a.flac', start: 4, from: 1, to: 2, volume: 1 }, song], made: [1, 2] })
+  expect(freed([off], [0], placed as never)).toEqual({ audio: [off], made: [] })
 })

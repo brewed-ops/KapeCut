@@ -10,7 +10,7 @@ import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, count, follow, has, joined, KINDS, NONE, only, toggled, upTo, type Kind, type Lists, type Selection, type Thing } from './selection'
-import { faded, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
+import { faded, freed, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
 import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
@@ -268,17 +268,10 @@ export function wireSelect(o: {
     const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n])))) ? [i] : []))
     if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
     if (picked.some(locked)) return say(LOCKED)
-    const pieces = new Map(picked.map((i) => [i, o.placed(film.audio[i])]))
-    if ([...pieces.values()].flat().some((p) => p.pace)) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')
-    const sound: number[] = []
-    const audio = film.audio.flatMap((a, i): Audio[] => {
-      const mine = pieces.get(i)
-      if (!mine) return [a]
-      return mine.map(({ entry: _, soft: __, ...p }) => p)
-    })
-    const made = new Set([...pieces.values()].flat().map((p) => `${p.file} ${p.start}`))
-    audio.forEach((a, i) => !isVoice(a) && made.has(`${a.file} ${a.start}`) && sound.push(i))
-    if (make('Take sound off its clip', { audio }, { ...NONE, sound })) say('The sound stands by itself now. Move it, cut it or remove it')
+    if (picked.some((i) => o.placed(film.audio[i]).some((p) => p.pace))) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')
+    const { audio, made } = freed(film.audio, picked, o.placed)
+    if (!made.length) return say('This sound is not heard now: its clip is off, holds still or plays at another speed. Turn it on or set it to 1x, then try again')
+    if (make('Take sound off its clip', { audio }, { ...NONE, sound: made })) say('The sound stands by itself now. Move it, cut it or remove it')
   }
   /** The sounds picked, each as what `change` gives: undefined when it cannot. undefined: none of them could, which is left to the caller to say. */
   const soundsAs = (film: Film, change: (a: Audio, duration: number) => Audio[] | undefined) => {

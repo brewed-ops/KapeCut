@@ -63,6 +63,21 @@ export function cutWithClips(audio: readonly Audio[], was: readonly OverClip[], 
   return next
 }
 
+/**
+ * The sounds at `places`, voices of clips, as sounds of their own, where each is heard now: `placed` says where. One that is heard nowhere stays as it
+ * is, or it would be gone. made: where the new ones are.
+ */
+export function freed(audio: readonly Audio[], places: readonly number[], placed: (a: Audio) => (Audio & { entry?: number })[]): { audio: Audio[]; made: number[] } {
+  const next: Audio[] = []
+  const made: number[] = []
+  for (const [i, a] of audio.entries()) {
+    const pieces = places.includes(i) ? placed(a) : []
+    if (!pieces.length) next.push(a)
+    for (const { entry: _, soft: __, ...piece } of pieces) made.push(next.push(piece) - 1)
+  }
+  return { audio: next, made }
+}
+
 /** Another piece of the file, as long, at the same place: what is heard moves `by` seconds later. */
 export function slipped(a: Audio, duration: number, by: number): Audio {
   const { from, len } = playSound(a, duration)
