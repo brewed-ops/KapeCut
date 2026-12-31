@@ -103,13 +103,18 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       const captions = await captionsNow(project)
       const anew = ask.text === SPEAK && !!(await o.voice?.of(project))
       const done = async (): Promise<{ end: End; said: string }> => {
-        // The words are there already: nothing to ask the AI first
-        const first = anew && (await o.voice!.written(project)) ? { end: DONE, said: '' } : await o.round('ask', await (anew ? linesPrompt(o) : askPrompt(o, ask)))
+        // The words are there already, or the change was made and only its voice was not: nothing to ask the AI first
+        const first = ask.made ? { end: DONE, said: ask.made.said } : anew && (await o.voice!.written(project)) ? { end: DONE, said: '' } : await o.round('ask', await (anew ? linesPrompt(o) : askPrompt(o, ask)))
         await mended()
         if (first.end.kind !== 'done' || !o.voice) return first
-        const spoken = await speak(anew)
-        if ('kind' in spoken) return { end: spoken, said: '' }
+        const made = (fit: string[]) => asks.change(ask.id, { made: { said: first.said, fit } })
+        await tellCaptions(project, captions) // now, as they are no news any more once this goes on
+        await made(ask.made?.fit ?? [])
+        const now = await speak(anew)
+        if ('kind' in now) return { end: now, said: '' }
+        const spoken = [...new Set([...(ask.made?.fit ?? []), ...now])]
         if (!spoken.length) return first
+        await made(spoken)
         o.doing('ask', ask)
         const then = await o.round('ask', await o.voice.fit(o.skill, spoken))
         await mended()
@@ -125,7 +130,7 @@ export async function work(o: Work, prompt: string | null): Promise<Over> {
       await tellCaptions(project, captions)
       await noteByAi(project)
       const problem = await takeHand(project, o.edited)
-      await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.' })
+      await asks.change(ask.id, { state: 'done', answer: problem || last || 'Done.', made: undefined })
     }
     const how = state.step === 'look' ? await lookOver(LOOKS.film, true) : state.changed ? await lookOver(LOOKS.ask, false) : 'looked'
     if (typeof how === 'object') return over(how)
