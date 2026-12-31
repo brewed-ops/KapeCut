@@ -15,7 +15,7 @@ const isSound = (file: string) => fileKind(file) === 'audio'
 export type Cut = { index: number; time: number }
 
 /** How large a clip or a photo is and how long, as its page needs it. */
-async function look(file: string) {
+export async function look(file: string) {
   const url = new URL(projectUrl(file), location.href).href
   const name = file.split('/').pop()
   if (fileKind(file) === 'image') {

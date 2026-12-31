@@ -116,7 +116,7 @@ the dark room and at least 34% for the other two. With 2 Frames a place it warne
 
 **Time**, on the same Mac: 58 seconds for 9 seconds of 1080 x 1920 at 30 a second, so about 6 and a half minutes for a minute; 99 seconds while other work kept the Mac busy (it had said "about a minute"). 3 seconds of 720p at 24 took 10 to 28. The still comes after 11 to 13 seconds on the busy Mac. The file has 66 MB a minute at 1080p.
 
-**Not built:** the button for a clip that lies on top of the film, and Careful. **Not measured:** Windows, weak computers, clips over 9 seconds, several people.
+**Not built:** the button for a clip that lies on top of the film ([since then it is](#over-the-film-137-2027-01-01)), and Careful. **Not measured:** Windows, weak computers, clips over 9 seconds, several people.
 
 ## Joined and proven (#136, 2027-01-01)
 
@@ -130,3 +130,16 @@ the dark room and at least 34% for the other two. With 2 Frames a place it warne
 - **An AI was asked for real**, once: DeepSeek (deepseek-flash), "Put the words NEW MENU very big behind the person, and make what is behind them a warm orange", on a drawn person. It changed the page as the skill says, in under a minute, and right after the balance of the account had not moved by a cent, with the words as a Part between the ground and the person. The head covered the middle of both words, so the skill
   now says where such words can still be read. That line was not tried.
 - **Notes** pinned on a clip stay with the page they were pinned on, as when a clip is swapped.
+
+## Over the film (#137, 2027-01-01)
+
+- **The same button, dialog and file** for a clip that lies over the film (ADR 0031). Such a clip is no page but an entry of `over`, so that entry gets a `cut`: `{ "file": "footage/talk.cut-out.webm", "from": 1, "to": 5 }`, in seconds of the clip.
+  Its `file` stays the clip. So its place, size, Points, times, hand edits and the sound cut along with it stay without a rule of their own. It is one step for Undo, and Put the background back takes the `cut` out.
+- **`kc-parts.js` draws it**: the cut-out where it has pictures, the clip where it has none. Over the film there is no ground, so what is below shows, on the Stage and in the Export, which draw it with that one file.
+- **Only what is seen is worked out**: up to the end of the film and of the clip. A clip that lies there longer than it is holds its last picture, and so does its cut-out.
+- **An outline** set by hand goes around the box as before, but is no longer filled behind the person. A shadow is that of the person.
+- **The final check** takes a clip for a thing that hides words by its box. One with a `cut` it leaves out, as words beside the person can be read. That a person hides words is therefore not told.
+- **An older KapeCut** does not know `cut` and shows the clip with its background. Tried with the `over.mjs` of 0.2.1: no fault is told and nothing is drawn wrongly, so `format` stays as it is.
+- **Tried with the real model** on a drawn person, 3 seconds of 720 x 1280 at 24, small and in a corner by Points, over a Scene of moving words. The still came within 14 seconds of the start of KapeCut, the rest took 25. On each of 5 Frames, under 0.5% of the values in the Export were more than 40 of 255 from the Stage, which is the encoder at the edges.
+
+**Not tried:** a real person over the film, Windows, two cut-outs over each other, play in time on a weak computer.

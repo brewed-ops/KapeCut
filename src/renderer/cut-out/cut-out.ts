@@ -82,7 +82,7 @@ export function lineSays(state: CutState): CutLine | null {
   const { seen } = state
   const faults = seen
     ? [
-        ...(seen.nobody >= 0.5 ? [`for ${timeSays(seen.nobody)} no person was found, so only the colour behind shows there`] : []),
+        ...(seen.nobody >= 0.5 ? [`for ${timeSays(seen.nobody)} no person was found, so only what is behind shows there`] : []),
         ...(seen.rough >= 1 ? [`the edge flickers for ${seen.rough > seen.seconds * 0.8 ? 'most of it' : `about ${timeSays(seen.rough)}`}`] : []),
       ]
     : []

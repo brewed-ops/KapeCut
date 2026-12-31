@@ -1,3 +1,4 @@
+import { speakerButtons, type Speaker } from '../by-hand/clip-controls'
 import type { PartEdits } from '../timeline/part-edits'
 import type { PartEdit, Way } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
@@ -18,7 +19,7 @@ export type OverActions = { duplicate(part: FilmPart): void; remove(part: FilmPa
  * What a thing over the film has more than any Part (ADR 0031): its look, font, colours, edge and shadow, how it comes and goes, and what is in front. All of
  * it is values of its Part, kept as every hand edit is.
  */
-export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; actions: OverActions }) {
+export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; speaker: Speaker; actions: OverActions }) {
   const { hand, item } = o
   const rows: HTMLElement[] = []
   const updates: (() => void)[] = []
@@ -104,6 +105,11 @@ export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
     const flips = (axis: 'x' | 'y') => () => String(o.values().flip ?? '').includes(axis)
     const flip = (axis: 'x' | 'y') => () => save('Mirror', { flip: (['x', 'y'] as const).filter((a) => (a === axis ? !flips(a)() : flips(a)())).join('') as '' })
     row('Turned', 'kinds', button('Mirror', 'Left and right change places', flip('x'), flips('x')), button('Upside down', 'Top and bottom change places', flip('y'), flips('y')))
+  }
+  if (item.kind === 'clip') {
+    const { buttons, update } = speakerButtons(button, o.speaker)
+    row('Speaker', 'kinds', ...buttons)
+    updates.push(update)
   }
   const line = () => ({ ...(!o.values().edgew && { edgew: words ? 0.06 : 0.03 }) })
   row('Outline', 'fields', colour('Outline', 'edge', true, line), slider('Width', 'edgew', words ? 0.2 : 0.15, 'Outline', () => (o.values().edge ? {} : { edge: '#141210' })))

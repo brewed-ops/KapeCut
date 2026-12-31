@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { VALUES, type SceneEdits } from '../viewer/edits'
 import { partMove, timesBack } from '../timeline/part-times'
 import { boxOf, entryOf, LOOKS, lookOf, pictureEntry, restyled, valuesOf } from './looks'
-import { freshId, overClock, overParts, readOver, withHand } from './over'
+import { freshId, overClock, overParts, readOver, usedOf, withHand } from './over'
 
 const [TALL, WIDE] = [{ w: 1080, h: 1920 }, { w: 1920, h: 1080 }]
 const words = { id: 'words-1', kind: 'words', text: 'Hello', from: 1, to: 3, x: 100, y: 200, w: 800, h: 300 }
@@ -19,6 +19,23 @@ test('a broken entry is left out with a reason, a broken value has the usual one
   expect(problems).toHaveLength(6)
   expect(readOver('no').problems).toHaveLength(1)
   expect(readOver(undefined)).toEqual({ items: [], problems: [] })
+})
+test('a clip whose speaker is cut out has that file and its seconds; one that makes no sense leaves the clip as it is, with a reason', () => {
+  const clip = { id: 'clip-1', kind: 'clip', file: 'footage/a.mp4', from: 0, to: 4, x: 0, y: 0, w: 100, h: 100 }
+  const cut = { file: 'footage/a.cut-out.webm', from: 1, to: 5 }
+  expect(readOver([{ ...clip, cut }])).toMatchObject({ items: [{ file: clip.file, cut }], problems: [] })
+  for (const wrong of ['a.webm', { ...cut, file: '../a.webm' }, { ...cut, from: 'x' }, { ...cut, to: 1 }]) {
+    const { items: [item], problems } = readOver([{ ...clip, cut: wrong }])
+    expect([item.file, 'cut' in item, problems.length]).toEqual([clip.file, false, 1])
+  }
+})
+test('the film uses of a clip what is seen of it: up to its own end and that of the film, at its speed', () => {
+  const { items: [clip] } = readOver([{ id: 'clip-1', kind: 'clip', file: 'footage/a.mp4', from: 2, to: 6, start: 1, x: 0, y: 0, w: 100, h: 100 }])
+  expect(usedOf(clip, 20, 30)).toEqual({ from: 1, to: 5, speed: 1 })
+  expect(usedOf(clip, 5, 30)).toEqual({ from: 1, to: 4, speed: 1 })
+  expect(usedOf(clip, 20, 3)).toEqual({ from: 1, to: 3, speed: 1 })
+  expect(usedOf({ ...clip, speed: 2 }, 20, 30)).toEqual({ from: 1, to: 9, speed: 2 })
+  expect(usedOf({ ...clip, start: 50 }, 20, 30)).toEqual({ from: 29.9, to: 30, speed: 1 }) // only its last picture
 })
 test('the hand edits lie over it, and one that is wrong is skipped', () => {
   const [now] = withHand(readOver([words]).items, { 'words-1': { color: '#ff0000', shadow: 9 } }, TALL)

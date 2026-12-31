@@ -2,6 +2,7 @@ import { logoEntry } from '../brand/in-film'
 import type { PlatformId } from '../zone/zone'
 import type { FilmPart } from '../viewer/parts'
 import type { SceneEdits } from '../viewer/edits'
+import type { CutOut } from '../cut-out/cut-out'
 import type { Audio, Size } from '../viewer/project'
 import { entryOf, pictureEntry, type Look } from './looks'
 import { freshId, isOver, withHand, type OverEntry, type OverItem, type OverKind } from './over'
@@ -62,6 +63,14 @@ export function wireOverEdits(o: {
   }
   return {
     actions,
+    /** Shows the speaker of a clip alone, or the clip with its background again (ADR 0033). All else of it stays. */
+    cut(id: string, cut?: Omit<CutOut, 'of'>) {
+      put(cut ? 'Cut out the speaker' : 'Put the background back', o.entries().map((e) => {
+        if (e.id !== id) return e
+        const { cut: _, ...clip } = e
+        return cut ? { ...clip, cut } : clip
+      }), [id])
+    },
     remove,
     duplicate,
     look(look: Look) {
