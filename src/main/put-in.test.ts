@@ -2,6 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ownPage, withAddress } from './own-page'
 import { openUndoList, putIn, takeStep } from './project-files'
 
 const HELPER = resolve('skills/kapecut/kc-parts.js')
@@ -72,5 +73,32 @@ describe('putIn', () => {
     await putIn(dir, { mine: [{ ...cat, file }], index: 0, at: 0 }, NONE, HELPER)
     const page = readFileSync(join(dir, 'a<script><b>.html'), 'utf8')
     expect(page).not.toContain('<b>')
+  })
+})
+
+describe('the page of a clip or a photo', () => {
+  /** The addresses a page asks for its file at. */
+  const asked = (page: string) => {
+    const lines = page.match(/^ *const (FILE|AT) = .*$/gm)!.join('\n')
+    const uses = [...page.matchAll(/(?:kcVideo\(|fetch\(|photo\.src = )(FILE|AT)/g)].map(([, name]) => name)
+    return uses.map((name) => decodeURIComponent(new URL(new Function(`${lines}\nreturn ${name}`)(), 'kapecut://app/project/x.html').pathname))
+  }
+  const names = ['Clip #1.mp4', 'what?.mp4', '100%25 me.mp4', 'footage/50% off.mp4', 'it\'s "me".mp4', 'Café ☕ 🎬.mp4']
+
+  it.each(names)('asks for %s and no other file', (file) => {
+    expect(asked(ownPage({ ...beach, file }, 'x', START.size))).toEqual([`/project/${file}`, `/project/${file}`])
+    expect(asked(ownPage({ ...cat, file }, 'x', START.size))).toEqual([`/project/${file}`])
+  })
+
+  it('does so too when an earlier KapeCut made it; any other page is given out as it is', () => {
+    for (const mine of [beach, cat]) {
+      const now = ownPage({ ...mine, file: names[0] }, 'x', START.size)
+      const before = now.replace(/^ *const AT = .*\n/m, '').replaceAll('(AT', '(FILE').replace('src = AT', 'src = FILE')
+      expect(asked(before)[0]).toBe('/project/Clip ')
+      expect(String(withAddress(Buffer.from(before)))).toBe(now)
+      expect(String(withAddress(Buffer.from(now)))).toBe(now)
+    }
+    const other = Buffer.from('<script>const FILE = "a"\nkcVideo(FILE)</script>\xff', 'latin1')
+    expect(withAddress(other)).toBe(other)
   })
 })
