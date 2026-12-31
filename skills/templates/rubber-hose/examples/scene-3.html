@@ -52,8 +52,8 @@
           water.puddle(g, 930, 962, 300 * smooth(rained / 12), 34 * smooth(rained / 12), smooth(rained / 5))
           put(g, ...moved(p.cloud, IT), 0, 1, () => {
             const [x, y, sx] = keyed([[-1, 950, -120, 0.9], [5, 948, 96, 1.2], [10, 948, 192, 1.66], [14, 955, 160, 1.5], [18, 955, 168, 1.52], [48, 955, 168, 1.52]], f)
-            if (rained > 0) water.rain(g, rained, { x0: 700, x1: 1200, top: y + 90, bottom: mix(y + 160, 960, clamp(rained / 7)), n: 74 })
-            put(g, x, y, 0, [sx / 1.5, 1], () => cloud.draw(g, 0, 0, 1.5, f, { look: 'dark' }))
+            if (rained > 0) water.rain(g, rained, { x0: 700, x1: 1200, top: y + 90, bottom: mix(y + 160, 960, clamp(rained / 7)), n: 120 })
+            put(g, x, y, 0, [sx * 1.09, 1.27], () => cloud.draw(g, 0, 0, 1, f, { look: 'dark' }))
           })
           put(g, ...moved(p.him, HIM), 0, 1, () => {
             const grip = f >= 40

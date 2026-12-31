@@ -12,7 +12,7 @@ user asks for the clip exactly.
 - figure.js: one pose is one row of numbers (head, neck, hip, two arms, two legs); figure.draw() runs through the rows at 24 a second. Faces: happy, wince, grim, oh, shock, worry, squint, fear, spit, droop. Hands: open, stop, fist, point.
 - cloud.js: the cloud, grey or dark, with smirk, frown or shout, a halo, arms, and a storm under it.
 - water.js: drops, rain, a puddle, a crown of splash, a gush and a sheet that falls over something.
-- art/: three painted places: the street (2252 wide, so the camera can travel 332 px), the street nearer, the wall with the pipe. Code cannot paint more like these. For another place ask the user for a picture in this hand, or make one with an image tool: pen outlines, dusty colours, a free middle.
+- art/: three painted places: the street (2252 wide, so the camera can travel 332 px), the street nearer, the wall with the pipe. Code cannot paint more like these. For another place ask the user to bring a picture in this hand: pen outlines, dusty colours, a free middle.
 
 ## Colours
 

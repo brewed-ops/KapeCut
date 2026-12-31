@@ -53,8 +53,8 @@ const water = (() => {
   /** A crown of water that jumps up where a foot lands: age in frames, 0 to about 14. */
   const crown = (g, x, y, age, size = 1) => {
     if (age <= 0 || age > 15) return
-    const up = Math.sin(Math.PI * clamp(age / 13)) ** 0.7 * 150 * size
-    const wide = (70 + 60 * smooth(age / 9)) * size
+    const up = Math.sin(Math.PI * clamp(age / 13)) ** 0.7 * 175 * size
+    const wide = (92 + 52 * smooth(age / 8)) * size
     g.save()
     g.globalAlpha = clamp((15 - age) / 5)
     const wall = (back) => {
@@ -71,7 +71,7 @@ const water = (() => {
       }
       g.lineTo(x + wide * 0.72, y)
       g.quadraticCurveTo(x, y + 24 * size, x - wide * 0.72, y)
-      g.fillStyle = back ? 'rgba(125,148,156,0.72)' : 'rgba(150,172,180,0.7)'
+      g.fillStyle = back ? 'rgba(120,143,150,0.85)' : 'rgba(143,165,172,0.82)'
       g.fill()
       ink(g, 3, 'rgba(214,228,230,0.9)')
     }
@@ -127,50 +127,106 @@ const water = (() => {
     }
     g.restore()
   }
-  /**
-   * A sheet of water that falls over something round and tears at its hem. x, y: the crown. rx: half its width at the hem,
-   * hem: the y of the hem. flare: 0 hangs, 1 flies out like a skirt.
-   */
-  const sheet = (g, f, { x, y, top, rx, hem, flare = 0.5, alpha = 0.72, teeth = 13, foam = 1 }) => {
-    const n = teeth
-    const edge = (i) => {
-      const p = (i / n) * 2 - 1
-      const j = hash(i * 1.3 + Math.floor(f / 2) * 0.7)
-      return [x + p * rx, hem - flare * 130 * Math.abs(p) ** 2.4 + (i % 2 ? 1 : -1) * (26 + 34 * j)]
-    }
-    const outline = () => {
-      g.beginPath()
-      g.moveTo(x - top, y)
-      g.bezierCurveTo(x - top - 20, y + (hem - y) * 0.55, x - rx * 0.9, hem - 130 * flare - 70, ...edge(0))
-      for (let i = 1; i <= n; i++) {
-        const [a, b] = [edge(i - 1), edge(i)]
-        g.quadraticCurveTo(a[0] + (b[0] - a[0]) * 0.2, (a[1] + b[1]) / 2, ...b)
-      }
-      g.bezierCurveTo(x + rx * 0.9, hem - 130 * flare - 70, x + top + 20, y + (hem - y) * 0.55, x + top, y)
-      g.quadraticCurveTo(x, y - top * 0.55, x - top, y)
-    }
+  /** Water that runs down both sides of something round, from its crown to y1. */
+  const runoff = (g, f, x, y, r, y1, k) => {
+    if (k <= 0) return
     g.save()
-    outline()
-    g.globalAlpha = alpha
-    g.fillStyle = '#8ba4ad'
-    g.fill()
-    g.globalAlpha = 1
-    ink(g, 5, PALE)
-    g.clip()
-    for (let i = 0; i < n; i++) { // the foam that hangs from it, in tongues
-      const [ex, ey] = edge(i)
-      const p = (i / n) * 2 - 1
-      const l = 60 + 90 * hash(i + 11) * foam
-      path(g, `M${ex - 30} ${ey + 60}Q${ex - 22} ${ey - l * 0.4} ${ex - p * 40} ${ey - l}Q${ex + 20} ${ey - l * 0.3} ${ex + 34} ${ey + 60}Z`, `rgba(211,226,228,${0.85 * foam})`)
-    }
-    for (let i = 0; i < 7; i++) {
-      const p = (i / 6) * 2 - 1
-      const k = (f / 8 + hash(i)) % 1
-      const X = x + p * mix(top * 0.8, rx * 0.75, k)
-      const Y = mix(y, hem - 80, k)
-      path(g, `M${X - 7} ${Y}Q${X + p * 22 - 12} ${Y + 50} ${X + p * 30} ${Y + 86}Q${X + p * 20 + 10} ${Y + 40} ${X + 8} ${Y}Z`, 'rgba(211,226,228,0.75)')
+    g.globalAlpha = Math.min(1, k * 1.5)
+    for (const side of [-1, 1]) {
+      const w = 34 * k
+      const wave = Math.sin(f * 0.9 + side) * 5
+      const p = new Path2D()
+      p.moveTo(x + side * r * 0.2, y - 6)
+      p.bezierCurveTo(x + side * r * 0.9, y + 4, x + side * (r + 6), y + r * 0.6, x + side * (r - 6) + wave, y1)
+      p.lineTo(x + side * (r - 6 - 2.4 * w) + wave, y1)
+      p.bezierCurveTo(x + side * (r - w), y + r * 1.1, x + side * (r - w), y + r * 0.5, x + side * r * 0.2, y + 26)
+      p.closePath()
+      g.fillStyle = 'rgba(143,169,177,0.85)'
+      g.fill(p)
+      g.strokeStyle = PALE
+      g.lineWidth = 4
+      g.stroke(p)
     }
     g.restore()
   }
-  return { bead, drip, rain, puddle, crown, spray, gush, sheet, BLUE, DEEP, PALE }
+  /** One tongue of water from a to its tip c, bent over b: broad where it starts, round at the tip. */
+  const tongue = (a, b, c, w) => {
+    const q = Math.atan2(c[1] - a[1], c[0] - a[0])
+    const [nx, ny] = [-Math.sin(q) * w, Math.cos(q) * w]
+    const p = new Path2D()
+    p.moveTo(a[0] - nx, a[1] - ny)
+    p.quadraticCurveTo(b[0] - nx * 0.9, b[1] - ny * 0.9, c[0] - nx * 0.22, c[1] - ny * 0.22)
+    p.quadraticCurveTo(c[0] + (c[0] - b[0]) * 0.12, c[1] + (c[1] - b[1]) * 0.12, c[0] + nx * 0.22, c[1] + ny * 0.22)
+    p.quadraticCurveTo(b[0] + nx * 0.9, b[1] + ny * 0.9, a[0] + nx, a[1] + ny)
+    p.closePath()
+    return p
+  }
+  /**
+   * Water that hits something round and bursts off it, in tongues that shoot out and then hang. x, y: the crown. out: how far
+   * they reach to each side, fall: how low they hang, r: half the width of what is hit, cover: how far down it is under water, 0 to 1.
+   */
+  const burst = (g, f, { x, y, out, fall, r, cover = 0, alpha = 1 }) => {
+    if (alpha <= 0) return
+    const beat = Math.floor(f / 2)
+    const jump = (i, seed) => hash(i * 1.9 + seed) * 0.8 + hash(i * 1.9 + seed + beat * 0.37) * 0.2
+    /** One layer: a skirt with n round tongues at its hem, each of its own length. k: how big, w: how broad a tongue is. */
+    const layer = (n, k, w, seed, color, line) => {
+      const p = new Path2D()
+      const [R, D] = [out * k, fall * k]
+      p.moveTo(x - r * 0.8, y - 20)
+      p.quadraticCurveTo(x, y - 74, x + r * 0.8, y - 20)
+      p.bezierCurveTo(x + mix(r, R, 0.5), y - 26, x + R * 0.78, y + D * 0.12, x + R * 0.66, y + D * 0.5)
+      p.quadraticCurveTo(x, y + D * 0.98, x - R * 0.66, y + D * 0.5)
+      p.bezierCurveTo(x - R * 0.78, y + D * 0.12, x - mix(r, R, 0.5), y - 26, x - r * 0.8, y - 20)
+      const all = [p]
+      for (let i = 0; i < n; i++) {
+        const q = ((i + 0.3 + 0.4 * hash(i + seed + 70)) / n) * 2 - 1
+        const l = 0.66 + 0.5 * jump(i, seed)
+        const side = Math.abs(q)
+        const from = [x + q * R * 0.5, y + D * (0.42 - 0.34 * side)]
+        const tip = [x + q * R * (0.72 + 0.42 * l), y + D * l * (1.12 - 0.62 * side ** 2)]
+        all.push(tongue(from, [mix(from[0], tip[0], 0.62) + q * 46, mix(from[1], tip[1], 0.36) - 34 * side], tip, w * (0.7 + 0.7 * hash(i + seed + 9))))
+      }
+      if (line) {
+        g.strokeStyle = PALE
+        g.lineWidth = line
+        for (const q of all) g.stroke(q)
+      }
+      g.fillStyle = color
+      for (const q of all) g.fill(q)
+    }
+    g.save()
+    g.globalAlpha = alpha
+    g.lineJoin = 'round'
+    layer(13, 1, 46, 3, '#8aa3ab', 15)
+    layer(11, 0.74, 30, 31, PALE, 0)
+    layer(11, 0.68, 27, 31, '#9bb3ba', 0)
+    layer(9, 0.4, 20, 57, PALE, 0)
+    layer(9, 0.33, 17, 57, '#7d969f', 0)
+    g.restore()
+    if (cover > 0) { // the skin of water over what stands under it: one sees through it
+      g.save()
+      g.globalAlpha = alpha * 0.62
+      g.beginPath()
+      g.moveTo(x - r, y + 40)
+      g.bezierCurveTo(x - r * 0.9, y - r * 0.35, x + r * 0.9, y - r * 0.35, x + r, y + 40)
+      const low = y + cover * r * 2.2
+      g.lineTo(x + r * 1.06, low)
+      for (let i = 10; i >= 0; i--) g.quadraticCurveTo(x + ((i + 0.5) / 5 - 1) * r, low + 60 * hash(i + beat * 0.3), x + (i / 5 - 1) * r * 1.06, low - 18)
+      g.closePath()
+      g.fillStyle = '#8ea8b0'
+      g.fill()
+      g.globalAlpha = alpha
+      ink(g, 5, PALE)
+      g.clip()
+      for (let i = 0; i < 9; i++) {
+        const k = (f / 9 + hash(i)) % 1
+        const p = (i / 8) * 2 - 1
+        g.fillStyle = 'rgba(211,226,228,0.85)'
+        g.fill(tongue([x + p * r * 0.75, mix(y, low - 60, k)], [x + p * r * 0.84, mix(y, low, k) + 30], [x + p * r * 0.88, mix(y, low, k) + 100], 11))
+      }
+      g.restore()
+    }
+  }
+  return { bead, drip, rain, puddle, crown, spray, gush, burst, runoff, BLUE, DEEP, PALE }
 })()

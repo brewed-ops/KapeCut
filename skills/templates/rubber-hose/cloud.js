@@ -1,9 +1,9 @@
 // The little grey cloud: it rains, it sulks, it points, it spins itself into a storm.
 const cloud = (() => {
   const { INK, WHITE, path, oval, hose, put, ink } = motion
-  const LOBES = [[0, -52, 72], [-82, -22, 48], [-122, 20, 48], [-62, 40, 44], [2, 46, 56], [66, 42, 46], [84, -16, 58], [128, 24, 46], [0, 10, 70]]
+  const LOBES = [[-6, -46, 66], [-80, -16, 46], [-130, 24, 42], [-66, 42, 40], [2, 42, 52], [72, 44, 40], [80, -20, 54], [136, 26, 42], [0, 10, 66]]
   const LOOK = {
-    grey: { base: '#a5a9ab', low: '#878c91', line: '#5f656b' },
+    grey: { base: '#acb2b1', low: '#868e8f', line: '#5d6566' },
     dark: { base: '#4d5053', low: '#393b3f', line: '#2b2d30' },
   }
   const body = (g, { base, low, line }, puff, spread = 1) => {
@@ -86,10 +86,10 @@ const cloud = (() => {
       const p = i / 11
       if (p > k * 1.1) continue
       const y = 34 + p * 200
-      const w = (142 * (1 - p) ** 0.8 + 22) * (0.75 + 0.25 * k)
+      const w = (158 * (1 - p) ** 0.75 + 24 + 14 * motion.hash(i)) * (0.75 + 0.25 * k)
       const x = 24 + p * 44 + Math.sin(f * 0.9 + i * 1.3) * 7
-      put(g, x, y, -0.16, 1, () => {
-        oval(g, 0, 0, w, 16 - p * 6, 0, i % 2 ? '#959ba0' : '#a5a9ab', 2.4, '#5f656b')
+      put(g, x, y, -0.16 + 0.1 * Math.sin(i * 2.3 + f * 0.5), 1, () => {
+        oval(g, 0, 0, w, 15 + 9 * motion.hash(i + 3) - p * 8, 0, i % 2 ? '#98a1a3' : '#acb4b3', 2.2, '#626b6d')
         for (let j = 0; j < 3; j++) {
           const a = f * 0.75 + i * 1.9 + j * 2.1
           g.beginPath()
@@ -97,7 +97,7 @@ const cloud = (() => {
           ink(g, 2.2, j === 1 ? '#c9cdcd' : '#6b7177')
         }
         g.beginPath() // a wisp that flies out
-        g.ellipse(0, 0, w + 13, 20 - p * 6, 0, f * 0.8 + i, f * 0.8 + i + 0.9)
+        g.ellipse(0, 0, w + 26, 24 - p * 6, 0, f * 0.8 + i, f * 0.8 + i + 0.9)
         ink(g, 2.4, '#7b8187')
       })
     }
