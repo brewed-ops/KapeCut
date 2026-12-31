@@ -47,9 +47,9 @@ async function dropOn(page: Page, target: string, names: string[], x = 0) {
 }
 const strips = (dir: string) => read(dir).scenes.map((s: string | { file: string }) => (typeof s === 'string' ? s : s.file).replace('.html', ''))
 const film = (page: Page) => expect(page.locator('#export')).toBeEnabled({ timeout: 30_000 })
-/** The colour of the picture on the Stage, at parts of its width and height. */
+/** The colour of the picture on the Stage, at parts of its width and height; nothing while its page loads again. */
 const colour = (page: Page, x = 0.5, y = 0.5) =>
-  page.frameLocator('#stage iframe.current').locator('#c').evaluate((c: HTMLCanvasElement, [x, y]) => [...c.getContext('2d')!.getImageData(c.width * x, c.height * y, 1, 1).data.slice(0, 3)].map((n) => (n > 200 ? 'F' : n < 60 ? '0' : '-')).join(''), [x, y])
+  page.frameLocator('#stage iframe.current').locator('#c').evaluate((c: HTMLCanvasElement, [x, y]) => [...c.getContext('2d')!.getImageData(c.width * x, c.height * y, 1, 1).data.slice(0, 3)].map((n) => (n > 200 ? 'F' : n < 60 ? '0' : '-')).join(''), [x, y]).catch(() => '')
 
 async function empty(page: Page) {
   await expect(page.locator('.set-up h2')).toHaveText('Put your clips and photos in.')
