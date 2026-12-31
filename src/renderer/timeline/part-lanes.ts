@@ -1,7 +1,7 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import type { FilmBeat } from '../viewer/events'
-import { isOver, laneOf } from '../over/over'
+import { isCaption, isOver, laneOf } from '../over/over'
 import { PART_LANES, type FilmPart } from '../viewer/parts'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { wireMovesLane } from './moves-lane'
@@ -15,6 +15,7 @@ const TINY = 2 * CLEAR + 12 // px: a clip narrower than this has no room for a p
  * with a clip per Part; Parts of a Lane that are on together get a row of it each (part-rows.ts). Shown once a Scene has
  * Parts, until the user hides them. An element with data-lane="<name>" gets its label at the Timeline's left from
  * timeline-ui.ts. Their styles are part-lanes.css.
+ * Captions and what lies over the film have a row each above the clips (part-lanes.css), whatever the button says.
  * The moves Lane under them comes and goes with them; a film with beats but no Parts has it alone.
  * A clip of a Part that can be edited has an end to grab at either side; part-drag.ts moves it.
  * goTo: shows a clip's first Frame and picks it, from the keyboard. picked: whether it is. changed: the rows came or went, so the Timeline lays out anew.
@@ -65,7 +66,8 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     const active = document.activeElement
     const focused = clips.find((c) => c.el.contains(active))?.key
     const onPoint = active instanceof HTMLElement ? active.dataset.n : undefined
-    clips = (seen ? all : []).map((part, i) => {
+    const own = (part: FilmPart) => isOver(part) || isCaption(part) // the user's: in sight also while the Parts of the clips are not
+    clips = all.flatMap((part, i) => (seen || own(part) ? [{ part, i }] : [])).map(({ part, i }) => {
       const key = keys[i]
       // One that a drag brings into another Strip has no row yet: it waits in the first.
       const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(laneOf(part)) ?? 1 } : placed.get(part)!
@@ -103,7 +105,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
       last.set(key, c)
     }
     box.replaceChildren(
-      ...(clips.length ? [...(all.some(isOver) ? ['over' as const] : []), ...PART_LANES] : []).map((lane) => {
+      ...(clips.length ? [...(all.some(isCaption) ? ['captions' as const] : []), ...(all.some(isOver) ? ['over' as const] : []), ...(seen && all.some((part) => !own(part)) ? PART_LANES : [])] : []).map((lane) => {
         const row = document.createElement('div')
         row.dataset.lane = lane
         const own = clips.filter((c) => laneOf(c.part) === lane)

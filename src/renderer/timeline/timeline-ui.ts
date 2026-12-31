@@ -204,7 +204,7 @@ export function wireTimeline(fps: number, tr: ReturnType<typeof createTransport>
     const sounds = [...lanes.children]
     labels.replaceChildren(
       ...[...track.querySelectorAll<HTMLElement>('[data-lane]:not([hidden])')].flatMap((row) => {
-        const el = Object.assign(document.createElement('span'), { textContent: row.dataset.lane === 'over' ? 'on top' : row.dataset.lane })
+        const el = Object.assign(document.createElement('span'), { textContent: { over: 'on top', scenes: 'clips' }[row.dataset.lane!] ?? row.dataset.lane })
         const r = row.getBoundingClientRect()
         el.style.top = `${r.top - top}px`
         const high = r.height / (Number(row.style.getPropertyValue('--rows')) || 1)

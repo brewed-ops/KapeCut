@@ -66,7 +66,7 @@ test('the moves Lane has a dot for each Part start and each beat, in its colour,
     await expect.poll(() => moves(page, LONG)).toEqual([
       ['amber', 0], ['push in', 0], ['headline', 0.5], ['keycap', 1.2], ['ink', 2], ['amber again', 2.5], ['hit', 0.5], ['click', 1.6],
     ])
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'layout', 'type', 'camera', 'light', 'moves'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips', 'layout', 'type', 'camera', 'light', 'moves'])
     expect(await dots(page).nth(2).evaluate(fill)).toBe(await colour(page, 'var(--crew-type)'))
     expect(await dots(page).nth(6).evaluate(fill)).toBe(await colour(page, 'var(--crew-sound)'))
     // Two that start together do not cover each other, and every dot is inside its Lane.
@@ -82,7 +82,7 @@ test('the moves Lane has a dot for each Part start and each beat, in its colour,
 
     await page.getByRole('button', { name: 'Parts', exact: true }).click()
     await expect(page.locator('#moves')).toBeHidden()
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips'])
     await page.getByRole('button', { name: 'Parts', exact: true }).click()
     await expect(dots(page)).toHaveCount(8)
 

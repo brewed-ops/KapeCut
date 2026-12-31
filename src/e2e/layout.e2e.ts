@@ -340,7 +340,7 @@ test('the Timeline names each Lane beside its row, zoomed and scrolled too, and 
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
     await expect(page.locator('#lanes > div')).toHaveCount(files.length)
-    await expect(page.locator('#tl-labels > *')).toHaveText(['notes', 'scenes', ...files.map(() => 'sound')])
+    await expect(page.locator('#tl-labels > *')).toHaveText(['notes', 'clips', ...files.map(() => 'sound')])
     const label = (i: number) => box(page, `#tl-labels > :nth-child(${i})`)
     const middle = (b: { y: number; height: number }) => b.y + b.height / 2
     const beside = async () => {

@@ -79,6 +79,20 @@ test('captions go on with a press, take a look, a place and colours, and each li
     await page.locator('#captions-body ol .at').nth(2).click()
     await expect.poll(() => page.locator('#scrub').inputValue().then(Number)).toBeCloseTo(2.2, 1)
 
+    // On the Timeline they have a row of their own over the clips, which stays when the Parts of the clips are put away.
+    const row = page.locator('#part-lanes [data-lane="captions"]')
+    await expect(row.locator('button')).toHaveText(['Good morning.', 'This is Lumen,', 'a small candle shop.'])
+    await expect(page.locator('#tl-labels > span', { hasText: /^captions$/ })).toBeVisible()
+    if (await page.locator('#part-lanes-toggle').getAttribute('aria-pressed') === 'true') await page.locator('#part-lanes-toggle').click()
+    await expect(row.locator('button')).toHaveCount(3)
+    expect((await row.boundingBox())!.y).toBeLessThan((await page.locator('#strips').boundingBox())!.y)
+    await row.locator('button').nth(1).click()
+    await expect(page.locator('#controls-title')).toHaveText('Caption')
+    await page.locator('#rail [data-tab="media"]').click()
+    await page.locator('#controls').getByRole('button', { name: 'All captions' }).click()
+    await expect(page.locator('#captions-body ol')).toBeVisible()
+    await page.keyboard.press('Escape')
+
     const stage = await page.evaluate(async () => {
       const list: number[][] = []
       const scrub = document.getElementById('scrub') as HTMLInputElement

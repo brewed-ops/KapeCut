@@ -5,11 +5,30 @@ main { min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1
 main:not(.open) > :is(.side, [data-tab], .timeline) { display: none; }
 
 /* What can be added at the left, the picture in the middle, what is picked at the right, the Timeline along the foot. */
-main.open { grid-template: minmax(0, 1fr) var(--timeline-h) / var(--shelf-w) minmax(0, 1fr) var(--panel-w); }
+/* --own-*: a size the user pulled (sizes.ts). A window with less room takes from it down to the least, and the picture keeps 300 px. */
+main.open {
+  --rows: minmax(260px, 1fr) minmax(150px, var(--own-timeline, var(--timeline-h)));
+  --right: minmax(224px, var(--own-panel, var(--panel-w)));
+  grid-template: var(--rows) / minmax(240px, var(--own-shelf, var(--shelf-w))) minmax(300px, 1fr) var(--right);
+}
+main.open[data-shelf-closed]:not(.tall, :has(.set-up)) { grid-template-columns: calc(var(--rail-w) + 2px) minmax(300px, 1fr) var(--right); }
+main[data-shelf-closed]:not(.tall, [data-crew='all'], :has(.set-up)) .shelf { display: none; }
 main.open > .side { grid-area: 1 / 1; }
 main.open > #view { grid-area: 1 / 2; }
 main.open > [data-tab] { grid-area: 1 / 3; }
 main.open > .timeline { grid-area: 2 / 1 / auto / -1; }
+/* The edges between them, in the room between two panels. */
+.edge { z-index: 3; touch-action: none; border-radius: 3px; }
+.edge:is(:hover, :focus-visible, :active) { background: linear-gradient(var(--accent), var(--accent)) center / var(--line, 2px 100%) no-repeat; outline: none; }
+.edge:not([data-edge='timeline']) { width: 9px; margin-right: -7px; justify-self: end; cursor: col-resize; }
+.edge[data-edge='timeline'] { --line: 100% 2px; grid-area: 2 / 1 / auto / -1; align-self: start; height: 9px; margin-top: -7px; cursor: row-resize; }
+.edge[data-edge='shelf'] { grid-area: 1 / 1; }
+.edge[data-edge='panel'] { grid-area: 1 / 2; }
+.edge[data-edge='stage'], main.tall > .edge[data-edge='shelf'] { display: none; }
+main.tall > .edge[data-edge='timeline'] { grid-column: 1 / span 2; }
+main.tall > .edge[data-edge='panel'] { grid-area: 1 / 1; }
+main.tall > .edge[data-edge='stage'] { display: block; grid-area: 1 / 2 / -1; }
+main:is(:not(.open), [data-crew='all'], :has(.set-up)) > .edge { display: none; }
 /* Set-up state: nothing to pick yet, so the Stage has that room. */
 main.open:has(.set-up):not([data-crew]) { grid-template-columns: var(--shelf-w) minmax(0, 1fr); }
 main.open:has(.set-up):not([data-crew]) > [data-tab] { display: none; }
@@ -21,7 +40,7 @@ main.open:has(.set-up):not([data-crew]) > [data-tab] { display: none; }
 main.tall {
   --stage-h: calc(100dvh - var(--header-h) - var(--gutter) - 126px); /* less the row to play it and the ask box under it, border and the 5 px between */
   --stage-w: max(328px, min(36vw, calc(var(--stage-h) * var(--film) + 12px)));
-  grid-template-columns: minmax(0, 1fr) var(--panel-w) var(--stage-w);
+  grid-template-columns: minmax(240px, 1fr) minmax(224px, var(--own-panel, var(--panel-w))) minmax(300px, var(--own-stage, var(--stage-w)));
 }
 main.tall > #view { grid-area: 1 / 3 / -1; }
 main.tall > [data-tab] { grid-area: 1 / 2; }
@@ -32,7 +51,7 @@ main.tall.open:has(.set-up):not([data-crew]) > #view { grid-area: 1 / 2 / -1; }
 
 /* The Crew builds a whole film: Code over Motion, and the Crew log beside the Timeline. */
 main.open[data-crew='all'] { grid-template-rows: minmax(0, 1.18fr) minmax(0, 0.92fr) var(--timeline-h); }
-main[data-crew='all'] { --panel-w: clamp(264px, 21.7vw, 312px); }
+main[data-crew='all'] { --panel-w: clamp(264px, 21.7vw, 312px); --right: var(--panel-w); }
 main.open[data-crew='all'] > :is(.side, #view) { grid-row: 1 / span 2; }
 main.open[data-crew='all'] > .timeline { grid-area: 3 / 1 / auto / span 2; }
 main.open[data-crew='all'] > #motion { grid-row: 2; }

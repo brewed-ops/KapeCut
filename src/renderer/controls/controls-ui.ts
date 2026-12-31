@@ -2,6 +2,7 @@ import { clipName } from '../viewer/clip-name'
 import { $ } from '../dom'
 import { commandNow, runCommand, watchCommands, type CommandId } from '../menus/commands'
 import { shifted, slidersOf, timesOf, withColour, withTimes, withValue, dressed, hasColour, type SliderKey } from '../effects/dress'
+import { isCaption } from '../over/over'
 import type { OnFilm } from '../effects/on-film'
 import type { wireJoins } from '../timeline/join-ui'
 import { colourOf, JOIN_NAMES, joinLike, SIDE_NAMES, takes, withColour as joinColour, withSide } from '../timeline/join-rows'
@@ -273,7 +274,7 @@ export function wireControls(o: {
     if (kind === 'join') return [one, `Into ${clipName(film.scenes()[at])}`, '']
     if (kind === 'effect') return [one, EFFECTS[film.over()[at].kind].name, 'Over the film']
     const part = o.partNow()
-    return [part?.lane === 'type' ? 'Words' : one, part?.label ?? '', part ? `${seconds(part.start)} to ${seconds(part.end)}` : '']
+    return [part && isCaption(part) ? 'Caption' : part?.lane === 'type' ? 'Words' : one, part?.label ?? '', part ? `${seconds(part.start)} to ${seconds(part.end)}` : '']
   }
 
   let built = ''
@@ -293,19 +294,20 @@ export function wireControls(o: {
     pages.hidden = !strip
     own.hidden = !!what
     o.part.hidden = !(part || (strip && page === 'picture' && places.length === 1))
-    body.hidden = !what || part
+    const caption = part && !!o.partNow() && isCaption(o.partNow()!)
+    body.hidden = !what || (part && !caption)
     for (const tab of pages.children) {
       const on = (tab as HTMLElement).dataset.page === page
       tab.setAttribute('aria-selected', String(on))
       ;(tab as HTMLElement).tabIndex = on ? 0 : -1
     }
-    const key = JSON.stringify([what, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && [o.part.childElementCount > 0, ...(places.length === 1 ? o.partsOf(at).map((p) => [p.id, p.label]) : [])], what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined]])
+    const key = JSON.stringify([what, caption, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && [o.part.childElementCount > 0, ...(places.length === 1 ? o.partsOf(at).map((p) => [p.id, p.label]) : [])], what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined]])
     if (key !== built) {
       const had = body.contains(document.activeElement) ? [...body.querySelectorAll('button, input, select')].indexOf(document.activeElement!) : -1
       built = key
       f = fields()
       body.replaceChildren(
-        ...(!what || part ? [] : what.kind === 'several' ? [f.says(() => 'They move, copy and go together. Pick one to change it.'), buttons(act('duplicate'), act('remove', 'Remove'))]
+        ...(caption ? [buttons(button('All captions', o.toCaptions, { title: 'How they look, where they stand, and each line' }))] : !what || part ? [] : what.kind === 'several' ? [f.says(() => 'They move, copy and go together. Pick one to change it.'), buttons(act('duplicate'), act('remove', 'Remove'))]
           : what.kind === 'join' ? joinControls() : what.kind === 'effect' ? overControls() : what.kind === 'sound' ? (places.length > 1 ? soundActs() : soundControls(at)) : clipControls[page](places)))
       if (had < 0) body.scrollTop = 0
       else (body.querySelectorAll<HTMLElement>('button, input, select')[had] ?? body.querySelector<HTMLElement>('button, input'))?.focus({ preventScroll: true })

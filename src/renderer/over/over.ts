@@ -22,8 +22,10 @@ export const readOver: (list: unknown) => { items: OverItem[]; problems: string[
 export const withHand: (items: OverItem[], edits: SceneEdits, size: Size) => OverItem[] = rules.withHand
 
 export const isOver = (part: { scene: number }) => part.scene === OVER_STRIP
-/** The Lane of the Timeline a Part is in: what lies over the film has one of its own, above the others. */
-export const laneOf = (part: { scene: number; lane: Part['lane'] }) => (isOver(part) ? 'over' : part.lane)
+/** Whether KapeCut made it of what is heard: `idOf` in the skill's captions.mjs names a caption. */
+export const isCaption = (part: { scene: number; id?: string }) => !isOver(part) && !!part.id?.startsWith('says-')
+/** The Lane of the Timeline a Part is in: captions and what lies over the film have one each, above the clips. */
+export const laneOf = (part: { scene: number; lane: Part['lane']; id?: string }) => (isOver(part) ? 'over' : isCaption(part) ? 'captions' : part.lane)
 
 /** Their Parts where they are in the film, by start. One that begins after its end is not there. */
 export const overParts = (parts: readonly Part[], duration: number, fps: number): FilmPart[] =>

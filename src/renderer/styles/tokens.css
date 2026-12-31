@@ -13,7 +13,7 @@
   /* Lane and Crew (#66): the one exception to the single accent, only for Lanes, Crew and Light swatches (docs/design/look.md).
      Glass uses these as they are; Coffee and Light set their own. crew-colours.test.ts holds the contrast. */
   --crew-scenes: #958cf0; --crew-layout: #cdbb94; --crew-type: #ecc94b; --crew-camera: #efe9dc;
-  --crew-over: var(--crew-code); --look-ground: #3b3733; /* a quiet stand-in for a film behind a ready look, the same in every theme, as looks are made for pictures */
+  --crew-over: var(--crew-code); --crew-captions: var(--crew-type); --look-ground: #3b3733; /* a quiet stand-in for a film behind a ready look, the same in every theme, as looks are made for pictures */
   --crew-light: #e88a4c; --crew-sound: #7ccf9b; --crew-code: #a9b6ee; --crew-review: #6cc0c4;
   --on-crew: #12100e; /* text on any of the eight, in every theme */
   /* The Code panel (#71): the rest of its text is --text, --muted and --dim. Mixed from each theme's own tokens. */

@@ -53,7 +53,7 @@ test('each Part is a clip on its Lane at its Project time, also after a reorder 
     expect(await lanes(page).evaluateAll((els) => els.map((el) => [(el as HTMLElement).dataset.lane, el.textContent]))).toEqual([
       ['layout', ''], ['type', 'headline'], ['camera', 'push in'], ['light', 'amber'],
     ])
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'layout', 'type', 'camera', 'light', 'moves', 'sound'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips', 'layout', 'type', 'camera', 'light', 'moves', 'sound'])
     await expect.poll(() => times(page, 'headline', 3)).toEqual([1.5, 2])
     expect(await times(page, 'push in', 3)).toEqual([1, 1.8])
     expect(await times(page, 'amber', 3)).toEqual([1, 3])
@@ -210,7 +210,7 @@ test('one button hides and shows the Part Lanes; they open by themselves once a 
     await toggle(page).click()
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false')
     await expect(lanes(page)).toHaveCount(0)
-    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'scenes', 'sound'])
+    await expect(page.locator('#tl-labels span')).toHaveText(['notes', 'clips', 'sound'])
     writeFileSync(join(dir, 'a.html'), scene(1, PARTS)) // a save does not open what the user closed
     await expect(page.locator('#total')).toHaveText('/ 0.97s') // its last Frame
     await expect(lanes(page)).toHaveCount(0)

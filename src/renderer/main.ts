@@ -83,6 +83,7 @@ import { wireReference } from './style/reference-ui'
 import { wireControls } from './controls/controls-ui'
 import { wireEffects } from './effects/effects-ui'
 import { onFilm } from './effects/on-film'
+import { wireSizes } from './panels/sizes'
 import { wireTabs } from './panels/tabs'
 import { asChoice, FIRST, saysOf, shapeOf } from './new-project/choice'
 import type { Brief } from './new-project/brief'
@@ -112,6 +113,7 @@ wirePacks(() => checked) // before all that hear a drop
 wireMenus()
 wireCrew()
 const panels = wireTabs()
+wireSizes()
 const say = teller()
 /** While the user's AI makes a whole film all that the Crew works at is in sight, until the user picks something. */
 let filmPanels: { back(): void } | undefined
