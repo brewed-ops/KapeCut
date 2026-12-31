@@ -26,6 +26,8 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
      Library. Your AI uses them as they are.
    - **A voice**, for both: none, your own recording, or a voice of your ElevenLabs account, your own copied one too. Your AI writes
      the lines, KapeCut has them spoken and sets each Scene to them, with captions. It is remembered for your next film.
+   - **A skill**, for both, and later in the box under the picture: directions for your AI in a folder with a `SKILL.md`, such as a
+     look or a way to tell a story. **Add a skill** takes one from your computer, a file or a drop. Add only ones from people you trust.
 3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
 4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put

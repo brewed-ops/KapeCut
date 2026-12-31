@@ -76,7 +76,7 @@ import { wireCrew } from './crew/crew-ui'
 import { sounds } from './crew/sound-ui'
 import { wireLive } from './crew/live-ui'
 import { wirePacks } from './style/pack-ui'
-import { wireSkills } from './skills/skills-ui'
+import { refreshSkills, wireSkills } from './skills/skills-ui'
 import { wireStyleScreen } from './style/style-screen'
 import { wireSaveTemplate } from './style/save-template'
 import { wireTemplatesTab } from './style/templates-tab'
@@ -1999,6 +1999,7 @@ const home = wireHome({ ready, create: newProject, choose: chooseProject, open: 
 // Before the checks are done, so nobody looks at an empty editor first.
 void kapecut.project.state().then(async ({ current, opens }) => void (current || opens || (await home.show()))).catch((e) => console.error('[kapecut] Home could not be shown:', e))
 const state = ready.then(() => kapecut.project.state())
+void state.then(refreshSkills, () => {}) // not sooner: a film that opens with the app is open only once the checks have passed
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
 const settingsNow = ready.then(() => kapecut.settings.get())
 void Promise.all([state.catch(() => ({ recent: [] })), settingsNow]).then(([{ recent }, settings]) =>

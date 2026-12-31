@@ -9,10 +9,14 @@
 .skills-pick > button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .skills-pick > button svg { flex: none; width: 14px; height: 14px; }
 .skills-pick > button span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
-@container (width < 620px) { .skills-pick > button:not([data-has]) span { display: none; } }
-@container (width < 420px) { .skills-pick > button span { display: none; } }
+@container (width < 620px) { /* no room for a name: how many */
+  .skills-pick { flex: none; }
+  .skills-pick > button { gap: 4px; padding-inline: 6px; }
+  .skills-pick > button span { display: none; }
+  .skills-pick > button[data-has]::after { content: attr(data-has); }
+}
 
-.skills-pop { position: fixed; inset: auto; width: 340px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; gap: 10px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* solid: words lie under it */
+.pop.skills-pop { position: fixed; inset: auto; width: 340px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; gap: 10px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* solid: words lie under it */
 .skills-pop:not(:popover-open), .skills-pop[data-full] :is(.here, .files) { display: none; }
 .skills-pop p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 .skills-pop .says { color: var(--text); }

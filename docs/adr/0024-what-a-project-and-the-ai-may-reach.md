@@ -56,6 +56,8 @@ goes out in an address. Commands have no network, as before.
 - `blockReadsOutsideWorkingDirectories` in Claude does the same in one word, but Claude then refuses most commands with `node` or a variable in them.
 - **Codex took an `AGENTS.md` in the Project as its instructions.** Now it does not. Claude never read the Project's `CLAUDE.md` when KapeCut started it.
 
+**Skills** (ADR 0038) are copied into the Project, so this table stays as it is.
+
 **The environment** is a list of names (`itsEnv`), not all but a few: what programs need to start, the language, proxy and certificates, and the AI's own
 sign-in. A cloud account (`AWS_`, `GOOGLE_`, `AZURE_`) goes along only when Claude is set to use it. Commands do not get the sign-in either. It
 breaks for whoever steers their AI by a variable of another name: a line in `ITS` mends that.

@@ -15,7 +15,7 @@ const heard: (() => void)[] = []
 const controls: { el: HTMLElement; pop: HTMLElement; open(): void; say(text: string): void }[] = []
 const seen = () => controls.find((c) => c.el.checkVisibility())
 
-const refresh = async () => {
+export const refreshSkills = async () => {
   all = await kapecut.skills.list().catch((e) => (console.error('[kapecut] The skills of the film could not be read:', e), []))
   heard.forEach((tell) => tell())
 }
@@ -52,7 +52,7 @@ async function take(jobs: (() => Promise<Added | null>)[], fromFile: boolean) {
     for (const job of jobs) {
       const added = await job()
       if (added) says.push(addedSays(added))
-      await refresh()
+      await refreshSkills()
     }
     const who = atWork()
     if (says.length) at?.say([...says, who && `${nameOf(who)} is at work: it counts from the next thing you ask for.`].filter(Boolean).join(' '))
@@ -111,7 +111,8 @@ export function skillsControl(small = false) {
       button.querySelector('span')!.textContent = all.length > 1 ? `${all.length} skills` : (all[0]?.name ?? 'Add a skill')
       button.title = all.length ? line : 'Directions for your AI: a look, a way to move, a way to tell a story'
       button.setAttribute('aria-label', all.length ? `${line}. Change` : 'Add a skill')
-      button.toggleAttribute('data-has', !!all.length)
+      if (all.length) button.dataset.has = String(all.length)
+      else delete button.dataset.has
     } else {
       button.textContent = all.length ? 'Change' : 'Add a skill'
       button.setAttribute('aria-label', all.length ? 'Change the skills' : 'Add a skill')
@@ -123,7 +124,7 @@ export function skillsControl(small = false) {
         row(s, async () => {
           status.textContent = ''
           await kapecut.skills.remove(s.id).then(() => (status.textContent = `Took off ${s.name}.`), (e) => (status.textContent = `${errorText(e)}.`))
-          await refresh()
+          await refreshSkills()
         }, true),
       ),
     )
@@ -166,10 +167,9 @@ export function skillsControl(small = false) {
   return el
 }
 
-/** Hears a drop before all others do: a skill is no file of the film. */
+/** Hears a drop before all others do: a skill is no file of the film. The skills are read by refreshSkills, once main knows the film. */
 export function wireSkills() {
   document.body.insertAdjacentHTML('beforeend', CONFIRM)
-  void refresh()
   const over = (e: DragEvent) => (e.dataTransfer?.types.includes('Files') && !document.querySelector('dialog[open]') && controls.find((c) => c.el.checkVisibility() && [c.el, c.pop].some((el) => el.contains(e.target as Node)))) || undefined
   const mark = (on?: { el: HTMLElement }) => controls.forEach((c) => c.el.classList.toggle('aim', c === on))
   addEventListener('dragover', (e) => {
