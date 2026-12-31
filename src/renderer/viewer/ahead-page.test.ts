@@ -28,3 +28,16 @@ it('so has the check of the film', async () => {
   await import('../agent/look-page')
   expect(page.kapecutEdits('kapecut://app/project/a.html')).toMatchObject({ captions: given.captions, fonts: expect.arrayContaining([expect.objectContaining({ family: 'League Gothic' })]) })
 })
+
+it('a font of the film’s Brand comes to both, in the place of one of ours by that name', async () => {
+  const fonts = [{ family: 'Geist', url: 'kapecut://app/project/brand/font-cccccccccccc.woff2' }]
+  const page = stub({ job: async () => ({ fps: 30, size: { w: 10, h: 10 }, fonts, given: { 'a.html': given } }), at() {}, done() {} })
+  await import('../agent/look-page')
+  expect(page.kapecutEdits('kapecut://app/project/a.html')?.fonts?.filter((f) => f.family === 'Geist')).toEqual(fonts)
+  vi.resetModules()
+  const answer = await new Promise<ReturnType<Page['kapecutEdits']>>((done) => {
+    const page = stub({ ahead: { onAsk: (ask: (id: number, what: object) => void) => ask(1, { file: 'a.html', v: 1, given: { ...given, fonts }, size: { w: 10, h: 10 }, scale: 1, fps: 30, piece: 0, quick: true, at: 0 }), answer() {} } }, () => done(page.kapecutEdits('kapecut://app/page-1/project/a.html')))
+    void import('./ahead-page')
+  })
+  expect(answer?.fonts?.filter((f) => f.family === 'Geist')).toEqual(fonts)
+})

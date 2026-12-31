@@ -1,8 +1,10 @@
 import { $ } from '../dom'
 import { drawOver } from '../viewer/edits'
 import type { Size } from '../viewer/project'
-import { FONTS, loadHere } from './fonts'
-import { boxOf, SHAPE_LOOKS, valuesOf, WORD_LOOKS, type Look } from './looks'
+import { filmBrand } from '../brand/film-brand'
+import { looksIn } from '../brand/in-film'
+import { brandFonts, FAMILIES, loadHere } from './fonts'
+import { boxOf, valuesOf, type Look } from './looks'
 
 const STILL = matchMedia('(prefers-reduced-motion: reduce)')
 const TILE = { w: 1080, h: 720 } // what a preview shows of a film
@@ -21,11 +23,11 @@ function sampleOf(look: Look) {
 /**
  * The Words tab (ADR 0031): a tile for each ready look of words and for each shape, with a moving preview drawn by the very code that draws the film. A click,
  * Enter or a drag onto the Stage lays one over the film from the playhead on. Styles: over.css.
+ * brand: draws them anew once the film has another Brand (ADR 0041), whose font and colours they have.
  */
 export function wireWordsTab(o: { add(look: Look): void; picture(): void }) {
   const box = $('words-looks')
   $('words-picture').addEventListener('click', o.picture)
-  loadHere()
   const tiles = new Map<Element, { draw(t: number): void; began?: number }>()
   let asked = 0
   const step = (now: number) => {
@@ -66,11 +68,21 @@ export function wireWordsTab(o: { add(look: Look): void; picture(): void }) {
     }))
     box.append(Object.assign(document.createElement('h3'), { className: 'eyebrow', textContent: title }), list)
   }
-  wall('Words', WORD_LOOKS)
-  wall('Shapes', SHAPE_LOOKS)
   const still = () => tiles.forEach((tile) => tile.began === undefined && tile.draw(REST))
-  void Promise.all([...new Set(FONTS.map((f) => f.family))].map((f) => document.fonts.load(`700 40px "${f}"`).catch(() => {}))).then(still)
+  const ready = (families: string[]) => void Promise.all(families.map((f) => document.fonts.load(`700 40px "${f}"`).catch(() => {}))).then(still)
   // Each plays once as the tab comes to the front.
   const watch = new IntersectionObserver((seen) => seen.forEach((s) => s.isIntersecting && play(s.target)), { root: box, threshold: 0.6 })
-  for (const el of tiles.keys()) watch.observe(el)
+  const brand = () => {
+    const [looks, own] = [looksIn(filmBrand()), brandFonts(filmBrand())]
+    watch.disconnect()
+    tiles.clear()
+    box.replaceChildren()
+    wall('Words', looks.filter((l) => l.kind === 'words'))
+    wall('Shapes', looks.filter((l) => l.kind === 'shape'))
+    for (const el of tiles.keys()) watch.observe(el)
+    loadHere(own)
+    ready([...FAMILIES, ...own.map((f) => f.family)])
+  }
+  brand()
+  return { brand }
 }

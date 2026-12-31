@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
-import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
+import { FILM_BRAND, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
 import { hex, LOOKS } from '../../renderer/captions/captions'
 import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
@@ -12,8 +12,6 @@ import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
 // The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
 
 const CARD = 'brand.json'
-/** Where a film keeps its own copy. */
-export const FILM_BRAND = 'brand'
 const MAX_CARD = 64 * 1024
 /** The names KapeCut gives. The user's own name for a file is never part of a path. */
 export const FILE = /^(logo-[0-9a-f]{12}\.(png|jpg|webp|svg)|font-[0-9a-f]{12}\.(ttf|otf|woff2?))$/
@@ -130,12 +128,33 @@ export async function brandOf(project: string): Promise<Brand | null> {
   return readBrand(dir)
 }
 
+const isOwn = (f: string) => f === CARD || FILE.test(f)
+/** What the card of the film's Brand says as it is on disk, damaged or not. null: it has no Brand. */
+export const filmCard = (project: string) => readFile(join(project, FILM_BRAND, CARD), 'utf8').catch((e: NodeJS.ErrnoException) => (['ENOENT', 'ENOTDIR'].includes(e.code ?? '') ? null : Promise.reject(e)))
+
+/** For Undo and Redo: puts the film's Brand away in the hidden folder, or back from there. Only KapeCut's own files go. The card is there last and goes first, so a Brand is whole or none. */
+export async function putAway(project: string, away: boolean) {
+  const [here, aside] = [join(project, FILM_BRAND), join(hiddenHome(project), 'brand-undone')]
+  const [from, to] = away ? [here, aside] : [aside, here]
+  const files = (await readdir(from).catch(() => [])).filter(isOwn).sort((a, b) => (Number(a === CARD) - Number(b === CARD)) * (away ? -1 : 1))
+  if (!files.includes(CARD)) throw new Error('The Brand of this film is not there any more')
+  if (away) await rm(aside, { recursive: true, force: true, maxRetries: 5 }) // of an older step
+  markCopied(here)
+  try {
+    await mkdir(to, { recursive: true })
+    for (const f of files) await move(join(from, f), join(to, f))
+    await rmdir(from).catch(() => {}) // something of the user's is in it
+  } finally {
+    forgetCopied(here)
+  }
+}
+
 /** Gives the film a copy of the Brand in the folder from, in place of the one it has. A folder of that name with anything of the user's in it stays, and it throws. */
 export async function copyToFilm(from: string, project: string): Promise<Brand> {
   const brand = await readBrand(from)
   const to = join(project, FILM_BRAND)
   const has = await lstat(to).catch(() => null)
-  const own = has && (!has.isDirectory() || (await readdir(to)).some((f) => f !== CARD && !FILE.test(f) && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)))
+  const own = has && (!has.isDirectory() || (await readdir(to)).some((f) => !isOwn(f) && !/^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)))
   if (own) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
   const home = hiddenHome(project)
   await mkdir(home, { recursive: true })
