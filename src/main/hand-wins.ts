@@ -8,9 +8,9 @@ import { pairsBetween } from './changes'
 // someone else saved those files. Pure: project-files.ts reads and writes, and tells it whose write it was.
 
 /** One thing a save from outside took from the user. what: the values that are no longer theirs, or that it was dropped, is in
- *  the film again (they had taken it out) or lost its place. in: a Part's Scene. gone: its file is not there, so it cannot
+ *  the film again (they had taken it out) or lost its place. film: what is said of the whole film, by its key. in: a Part's Scene. gone: its file is not there, so it cannot
  *  come back. */
-export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'over' | 'effect' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
+export type Lost = { kind: 'scene' | 'sound' | 'marker' | 'over' | 'effect' | 'film' | 'part'; name: string; in?: string; what: string[] | 'dropped' | 'back' | 'moved'; gone?: true }
 
 type Obj = Record<string, unknown>
 const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -115,6 +115,39 @@ function mergeList(key: List, base: unknown[], mine: unknown[], now: unknown[], 
   return { base: without.map((r) => r.value), mine: withHand.map((r) => r.value), lost }
 }
 
+/** What project.json says once for the whole film. */
+const VALUES = ['name', 'platforms', 'soundFollows', 'captions'] as const
+/** These as one flat list, so that each thing in an object (the look of the captions) is kept by itself: `captions` says that it is there, `captions.look` what is in it. */
+const flat = (json: Obj): Obj =>
+  Object.fromEntries(VALUES.flatMap((key) => {
+    const value = json[key] ?? undefined
+    return value === undefined ? [] : isObject(value) ? [[key, {}], ...Object.entries(value).map(([k, v]) => [`${key}.${k}`, v])] : [[key, value]]
+  }))
+const inKey = (key: string, values: Obj) => Object.keys(values).filter((k) => k === key || k.startsWith(`${key}.`))
+/** One of them as the file has it; undefined when it is not there. */
+const whole = (key: string, values: Obj) => {
+  const fields = inKey(key, values).filter((k) => k !== key)
+  return fields.length ? Object.fromEntries(fields.map((k) => [k.slice(key.length + 1), values[k]])) : values[key]
+}
+
+/** The same as mergeList for those. */
+function mergeValues(base: Obj, mine: Obj, now: Obj) {
+  const hand = keysOf(base, mine).filter((k) => !same(base[k], mine[k]))
+  const gone = hand.filter((k) => !same(now[k], mine[k]))
+  const lost: Lost[] = []
+  const [withHand, without] = [{ ...now }, { ...now }]
+  const set = (to: Obj, from: Obj, k: string) => void (from[k] === undefined ? delete to[k] : (to[k] = from[k]))
+  for (const k of hand) gone.includes(k) ? set(withHand, mine, k) : set(without, base, k)
+  for (const key of VALUES) {
+    const its = gone.filter((k) => k === key || k.startsWith(`${key}.`))
+    if (!its.length) continue
+    const [has, had] = [inKey(key, now).length > 0, inKey(key, mine).length > 0]
+    if (!had) for (const k of inKey(key, now)) delete withHand[k]
+    lost.push({ kind: 'film', name: key, what: !has ? 'dropped' : !had ? 'back' : its.map((k) => k.slice(key.length + 1) || key) })
+  }
+  return { base: without, mine: withHand, lost }
+}
+
 /** The same for the Parts' values in edits.json. */
 function mergeParts(base: Edits, mine: Edits, now: Edits) {
   const partOf = (edits: Edits, file: string, id: string) => {
@@ -143,11 +176,11 @@ function mergeParts(base: Edits, mine: Edits, now: Edits) {
   return { base: withChanges(now, toBase), mine: withChanges(now, toMine), lost }
 }
 
-/** project.json's lists that hold hand edits, and edits.json's Scenes. */
-type Film = { [K in List]: unknown[] } & { parts: Edits }
+/** What of project.json holds hand edits, and edits.json's Scenes. values: flat. */
+type Film = { [K in List]: unknown[] } & { values: Obj; parts: Edits }
 type State = { base: Film; mine: Film; known: Film }
-/** What the user put into the film themselves, by keyOf, in the lists where the entries alone do not say it. */
-export type ByHand = Partial<Record<'scenes' | 'audio' | 'over', string[]>>
+/** What is the user's where the film alone does not say it: what they put in, by keyOf, and which of the values they set. */
+export type ByHand = Partial<Record<'scenes' | 'audio' | 'over' | 'values', string[]>>
 
 /**
  * The hand edits of the open Project. known: the files as last seen. mine: with every hand edit. base: without them. What the
@@ -158,12 +191,12 @@ export type ByHand = Partial<Record<'scenes' | 'audio' | 'over', string[]>>
  * fits: whether project.json can have this entry. changed: hears what is lost, on each change.
  */
 export function createHandWins(o: { ai?(): Obj[]; own?(): ByHand; there(file: string): boolean; fits(key: List, entry: Obj): boolean; changed(lost: Lost[]): void }) {
-  const none: Film = { scenes: [], audio: [], markers: [], over: [], effects: [], parts: {} }
+  const none: Film = { scenes: [], audio: [], markers: [], over: [], effects: [], values: {}, parts: {} }
   let state: State = { base: none, mine: none, known: none }
   const met = new Set<string>()
   const merge = (base: Film, mine: Film, now: Film, there: (file: string) => boolean = () => true) => {
     const list = (key: List) => mergeList(key, base[key], mine[key], now[key], there, o.fits)
-    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), over: list('over'), effects: list('effects'), parts: mergeParts(base.parts, mine.parts, now.parts) }
+    const all = { scenes: list('scenes'), audio: list('audio'), markers: list('markers'), over: list('over'), effects: list('effects'), values: mergeValues(base.values, mine.values, now.values), parts: mergeParts(base.parts, mine.parts, now.parts) }
     const side = (s: 'base' | 'mine') => Object.fromEntries(Object.entries(all).map(([k, v]) => [k, v[s]])) as unknown as Film
     return { base: side('base'), mine: side('mine'), lost: Object.values(all).flatMap((v) => v.lost) }
   }
@@ -183,7 +216,7 @@ export function createHandWins(o: { ai?(): Obj[]; own?(): ByHand; there(file: st
     const own = Object.entries(entry as Obj).filter(([k, v]) => k !== 'file' && ai.some((a) => a.file === file && same(a[k], v)))
     return own.length ? { file, ...Object.fromEntries(own) } : file
   }
-  const others = (key: keyof ByHand, list: unknown[]) => {
+  const others = (key: 'scenes' | 'audio' | 'over', list: unknown[]) => {
     const own = o.own?.()[key] ?? []
     return list.filter((e) => !own.includes(keyOf(LISTS[key].read(e))))
   }
@@ -193,10 +226,12 @@ export function createHandWins(o: { ai?(): Obj[]; own?(): ByHand; there(file: st
     ...(film.markers && { markers: [] }),
     ...(film.over && { over: others('over', film.over) }),
     ...(film.effects && { effects: [] }),
+    // null: something else than it is now, though nobody knows what.
+    ...(film.values && { values: { ...film.values, ...Object.fromEntries((o.own?.().values ?? []).map((k) => [k, null])) } }),
     ...(film.parts && { parts: {} }),
   })
   const partOf = (file: 'project' | 'parts', json: Obj): Partial<Film> =>
-    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[], over: (json.over ?? []) as unknown[], effects: (json.effects ?? []) as unknown[] }
+    file === 'parts' ? { parts: json as Edits } : { scenes: json.scenes as unknown[], audio: (json.audio ?? []) as unknown[], markers: (json.markers ?? []) as unknown[], over: (json.over ?? []) as unknown[], effects: (json.effects ?? []) as unknown[], values: flat(json) }
   return {
     lost,
     /** A file as it is on disk now, before a write of the app or after one of someone else. Returns whether it lost a hand edit just now. */
@@ -238,17 +273,18 @@ export function createHandWins(o: { ai?(): Obj[]; own?(): ByHand; there(file: st
     ai: () => state.base.scenes.filter(isObject),
     /** What the user put in, to be noted for the next time the Project opens. Half of a Scene that was split is not put in. */
     byHand(): ByHand {
-      const put = (key: keyof ByHand) => {
+      const put = (key: 'scenes' | 'audio' | 'over') => {
         const [mine, base] = [state.mine, state.base].map((film) => new Set(film[key].map((e) => keyOf(LISTS[key].read(e)))))
         return [...mine].filter((k) => !base.has(k))
       }
-      return { scenes: put('scenes'), audio: put('audio'), over: put('over') }
+      return { scenes: put('scenes'), audio: put('audio'), over: put('over'), values: keysOf(state.base.values, state.mine.values).filter((k) => !same(state.base.values[k], state.mine.values[k])) }
     },
     /** What to write to have every lost hand edit back that can be, only the lists that change; null when none can. */
-    back(taken = false): Partial<Film> | null {
+    back(taken = false): { [key: string]: unknown; scenes?: unknown[]; parts?: Edits } | null {
       const { mine, lost } = all(taken)
       if (!lost.some((l) => !l.gone)) return null
-      return Object.fromEntries(Object.entries(mine).filter(([k, v]) => !same(v, state.known[k as List])))
+      const { values, ...lists } = mine
+      return Object.fromEntries([...Object.entries(lists), ...VALUES.map((key) => [key, whole(key, values)] as const)].filter(([k, v]) => !same(v, k in lists ? state.known[k as List] : whole(k, state.known.values))))
     },
   }
 }

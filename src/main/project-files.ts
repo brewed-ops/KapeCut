@@ -177,7 +177,7 @@ function readByHand(dir: string): ByHand {
 /** Notes it after a write of the app. The edit is made by then, so a note that fails only says so in the log. */
 async function noteByHand(dir: string) {
   const own = handOf(dir)?.byHand()
-  if (!own || same(own, { scenes: [], audio: [], over: [], ...readByHand(dir) })) return
+  if (!own || same(own, { scenes: [], audio: [], over: [], values: [], ...readByHand(dir) })) return
   await putJson(dir, BY_HAND, { version: 1, ...own }).catch((e) => console.error('[kapecut] What was put in by hand could not be noted:', e))
 }
 /** A round in which nobody asked for a change of the user's own begins (film/run.ts). empty: the film has no Scenes yet. */

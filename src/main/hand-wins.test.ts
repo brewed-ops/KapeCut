@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Lost } from './hand-wins'
-import { closeUndoList, keepOutside, lookOutside, lostEdits, openUndoList, putBack, putIn, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
+import { closeUndoList, keepOutside, lookOutside, lostEdits, openUndoList, putBack, putIn, roundBegins, roundEnds, saveEdit, saveHandEdit, takeStep, undoNames } from './project-files'
 
 // What becomes of a hand edit when a save from outside changes or drops it (#105).
 const A = { file: 'a.html', from: 0.4, to: 2.1 }
@@ -180,6 +180,67 @@ describe('a save from outside', () => {
     expect(p.lost()).toEqual([{ kind: 'effect', name: 'Film grain', what: ['end'] }])
     await putBack(p.dir)
     expect(p.read().effects).toEqual([{ ...grain, amount: 1 }])
+  })
+})
+
+describe('what the user said of the whole film', () => {
+  const LOOK = { look: 'big', size: 1.2 }
+  const SET = { name: 'My trip', platforms: ['tiktok'], soundFollows: true, captions: LOOK }
+  const GONE = [{ kind: 'film', name: 'name', what: 'dropped' }, { kind: 'film', name: 'platforms', what: 'dropped' }, { kind: 'film', name: 'soundFollows', what: 'dropped' }, { kind: 'film', name: 'captions', what: 'dropped' }]
+  /** The AI saves the film as it was before the user set these. again: the Project was closed and opened in between. */
+  async function overwritten(set: Json, before: Json = {}, again = false) {
+    const p = await project({ ...START, ...before })
+    for (const [key, value] of Object.entries(set)) await saveEdit(p.dir, { name: 'By hand', from: { [key]: p.read()[key] }, to: { [key]: value } })
+    if (again) await closeUndoList(), openUndoList(p.dir), await lookOutside(p.dir)
+    writeFileSync(join(p.dir, 'project.json'), JSON.stringify({ ...START, ...before, scenes: [...START.scenes, 'new.html'] }))
+    await lookOutside(p.dir)
+    return p
+  }
+
+  it.each([false, true])('is named when an older film is saved over it, and comes back in one step (opened again: %s)', async (again) => {
+    const p = await overwritten(SET, {}, again)
+    expect(p.lost()).toEqual(GONE)
+    await putBack(p.dir)
+    expect(p.read()).toMatchObject({ ...SET, scenes: [...START.scenes, 'new.html'] })
+    expect(p.lost()).toEqual([])
+    await takeStep(p.dir, 'undo')
+    expect(p.read()).not.toHaveProperty('captions')
+  })
+
+  it.each([false, true])('is so when they had another value before, or were taken out by hand (opened again: %s)', async (again) => {
+    const p = await overwritten({ name: 'Mine', soundFollows: false, captions: null }, { name: 'Theirs', soundFollows: true, captions: { look: 'box' } }, again)
+    expect(p.lost()).toEqual([{ kind: 'film', name: 'name', what: ['name'] }, { kind: 'film', name: 'soundFollows', what: ['soundFollows'] }, { kind: 'film', name: 'captions', what: 'back' }])
+    await putBack(p.dir)
+    expect(p.read()).toMatchObject({ name: 'Mine', soundFollows: false })
+    expect(p.read().captions ?? null).toBeNull()
+  })
+
+  it('of the captions keeps each thing the user set, beside what the AI changed', async () => {
+    const p = await project({ ...START, captions: { look: 'box', lines: {} } })
+    await p.hand({ captions: { look: 'big', lines: {} } })
+    await p.agent({ captions: { look: 'box', color: '#ff0000' } })
+    expect(p.lost()).toEqual([{ kind: 'film', name: 'captions', what: ['look'] }])
+    await putBack(p.dir)
+    expect(p.read().captions).toEqual({ look: 'big', color: '#ff0000' })
+  })
+
+  it('is the AI\'s to change as long as the user has not', async () => {
+    const p = await project({ ...START, ...SET })
+    await p.agent({ name: 'Other', platforms: [], soundFollows: false, captions: { look: 'box' } })
+    expect(p.lost()).toEqual([])
+    await p.hand({ platforms: ['youtube-shorts'] })
+    await p.agent({ name: 'Third' })
+    expect(p.lost()).toEqual([])
+  })
+
+  it('comes back by itself after a round of the AI\'s in which nobody asked for it, as what lies over the film does', async () => {
+    const p = await project()
+    const title = { id: 'words-1', kind: 'words', text: 'Hello', from: 0, to: 2, x: 0, y: 0, w: 100, h: 50 }
+    await p.hand({ ...SET, over: [title] })
+    await roundBegins(p.dir, false)
+    writeFileSync(join(p.dir, 'project.json'), JSON.stringify(START))
+    expect(await roundEnds(p.dir)).toBe(true)
+    expect(p.read()).toMatchObject({ ...SET, over: [title] })
   })
 })
 
