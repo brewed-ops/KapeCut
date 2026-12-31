@@ -164,31 +164,50 @@ export async function putAway(project: string, away: boolean) {
   }
 }
 
-/** Gives the film a copy of the Brand in the folder from, in place of the one it has, with the files of its fonts; null takes that one out. A folder of that name with anything of the user's in it stays, and it throws. */
-export async function copyToFilm(from: string | null, project: string): Promise<Brand | null> {
+const known = (f: string) => isOwn(f) || /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)
+/** Whether what is called brand in the film has anything of the user's in it: KapeCut never writes over that. */
+export async function isTheirs(project: string): Promise<boolean> {
+  const dir = join(project, FILM_BRAND)
+  const has = await lstat(dir).catch(() => null)
+  return !!has && (!has.isDirectory() || !(await readdir(dir)).every(known))
+}
+
+/**
+ * Gives the film a copy of the Brand in the folder from, in place of the one it has, with the files of its fonts; null takes that one out. The one that goes, goes to the OS trash. A folder of
+ * that name with anything of the user's in it stays, and it throws.
+ */
+export async function copyToFilm(from: string | null, project: string, trash: (dir: string) => Promise<void>): Promise<Brand | null> {
   const brand = from === null ? null : await readBrand(from)
   const to = join(project, FILM_BRAND)
   const has = await lstat(to).catch(() => null)
-  const known = (f: string) => isOwn(f) || /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(f)
-  if (has && (!has.isDirectory() || !(await readdir(to)).every(known))) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
+  if (await isTheirs(project)) throw new Error(`This film has a folder called ${FILM_BRAND} with files of yours in it. Give it another name, then try again`)
   if (!has && !brand) return null
   const home = hiddenHome(project)
   await mkdir(home, { recursive: true })
-  const [stage, old] = [join(home, 'brand-new'), join(home, 'brand-old')]
+  const [stage, aside] = [join(home, 'brand-new'), join(home, 'brand-old')]
+  const old = join(aside, FILM_BRAND) // by the name it has in the trash
   const drop = (dir: string) => rm(dir, { recursive: true, force: true, maxRetries: 5 })
-  await Promise.all([stage, old].map(drop)) // what a crash left
+  if (await lstat(old).catch(() => null)) await trash(old) // what a crash left
+  await Promise.all([stage, aside].map(drop))
   markCopied(to) // a change by the user's hand, not the AI's
   try {
     if (brand) await writeCopy(from!, brand, stage), await addFonts(stage, brand)
-    if (has) await move(to, old)
-    if (brand)
-      await moveInto(stage, to).catch(async (e) => {
-        if (has) await move(old, to)
-        throw e
-      })
+    if (has) await mkdir(aside), await move(to, old)
+    try {
+      if (brand) await moveInto(stage, to)
+      if (has)
+        await trash(old).catch((e) => {
+          console.error('[kapecut] The Brand of the film could not go to the Trash:', e)
+          throw new Error('The Brand this film has could not go to the Trash, so it stays')
+        })
+    } catch (e) {
+      if (has) await drop(to), await move(old, to)
+      throw e
+    }
   } finally {
     forgetCopied(to)
-    await Promise.all([stage, old].map(drop)).catch(() => {}) // hidden, and dropped next time
+    await drop(stage).catch(() => {}) // hidden, and dropped next time
+    await rmdir(aside).catch(() => {}) // with the old one still in it, it stays
   }
   return brand
 }

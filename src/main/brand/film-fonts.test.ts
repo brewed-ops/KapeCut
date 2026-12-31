@@ -13,7 +13,7 @@ let brands: ReturnType<typeof brandStore>
 beforeEach(() => {
   at = mkdtempSync(join(tmpdir(), 'kapecut-film-fonts-'))
   film = mkdtempSync(join(at, 'film-'))
-  brands = brandStore(join(at, 'brands'), async (p) => renameSync(p, join(at, basename(p))))
+  brands = brandStore(join(at, 'brands'), async (p) => renameSync(p, join(mkdtempSync(join(at, 'bin-')), basename(p))))
 })
 /** The fonts the film's own fonts.js gives a Scene: each family with the bytes of its file and its weights. */
 async function loaded() {
