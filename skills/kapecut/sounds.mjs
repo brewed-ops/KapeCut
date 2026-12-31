@@ -38,8 +38,16 @@ function readPoints(points, key) {
 }
 
 const pathOf = (file) => file.split('/').filter((p) => p && p !== '.').join('/')
-/** Where KapeCut keeps a voice at another speed. */
-export const pacedFile = (file, speed) => `.kapecut/paced/${pathOf(file).replace(/[^\p{L}\p{N}.-]/gu, '_')}@${speed}.voice.flac`
+/** 53 bits out of a text, another one for each: two sounds with one of them are not to be met. */
+function markOf(text) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (let i = 0; i < text.length; i++) [a, b] = [Math.imul(a ^ text.charCodeAt(i), 2654435761), Math.imul(b ^ text.charCodeAt(i), 1597334677)]
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+}
+/** Where KapeCut keeps a voice at another speed: under what a file name can take of its own, and a mark of all of it, so that no other sound has the same. */
+export const pacedFile = (file, speed) => `.kapecut/paced/${[...pathOf(file).replace(/[^\p{L}\p{N}.-]/gu, '_')].slice(0, 40).join('')}-${markOf(pathOf(file))}@${speed}.voice.flac`
 /** Whether a sound is the voice of a clip that the Scene `file` shows (ADR 0017). */
 export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(sound.scene) === pathOf(file)
 
@@ -62,7 +70,7 @@ export function outOfStep(voice, t, asked, fps, length = Infinity) {
  * The sounds of a film as they are heard, each with its `start` in Project time. A clip's voice, one with a `scene`, has its
  * start in Scene time: it plays wherever a Strip shows that Scene, the very seconds the picture is of, so no edit of the Strips
  * can part the two. It is silent on a hold, and at another speed unless it is `paced`: then it is a copy of the file at that speed, as high as
- * before, whose times are those of the copy (pace: that speed). `soft`: an end where nothing of it goes on takes a moment to come and go. strips: { file, start, play } in the film's order, `play` as
+ * before, whose times are those of the copy (pace: that speed, of: the file it is a copy of). `soft`: an end where nothing of it goes on takes a moment to come and go. strips: { file, start, play } in the film's order, `play` as
  * playStrip gives it, left out for one that has no Frames. lengthOf: seconds a sound file is long, undefined while not known.
  * entry: the place in `audio` a piece is of.
  */
@@ -81,7 +89,7 @@ export function placedSounds(audio, strips, lengthOf = () => undefined) {
       if (speed === 1) return [piece]
       const { points, length } = piece
       return [{
-        ...piece, file: pacedFile(sound.file, speed), pace: speed, start: at + (a - play.from) / speed, from: piece.from / speed, to: piece.to / speed,
+        ...piece, file: pacedFile(sound.file, speed), of: sound.file, pace: speed, start: at + (a - play.from) / speed, from: piece.from / speed, to: piece.to / speed,
         ...(points && { points: points.map((p) => ({ ...p, time: p.time / speed })) }), ...(length !== undefined && { length: length / speed }),
       }]
     })

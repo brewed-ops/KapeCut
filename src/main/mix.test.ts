@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { placedSounds } from '../renderer/viewer/sounds'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput } from './mix'
 import { ffmpegVersion } from './setup-checks'
 
@@ -195,6 +196,13 @@ describe.skipIf(skip)('audioInputs', () => {
     await expect(audioInputs(dir, [{ file: 'tone.wav', start: 0, volume: 1 }, { file: 'gone.wav', start: 1, volume: 1 }])).rejects.toThrow(
       'Audio file gone.wav is missing from the Project',
     )
+  })
+
+  it('names the clip of the user when its copy at another speed is gone, never a file KapeCut made itself', async () => {
+    const [piece] = placedSounds([{ file: 'footage/holiday.voice.flac', scene: 'a.html', start: 0, volume: 1, paced: true }], [{ file: 'a.html', start: 0, play: { from: 0, end: 2, speed: 2, len: 1, frames: 30, toEnd: true } }])
+    const why = await audioInputs(dir, [piece]).then(() => '', (e: Error) => e.message)
+    expect(why).toContain('The sound of holiday at another speed')
+    expect(why).not.toContain('.kapecut')
   })
 
   it('refuses a file outside the Project folder', async () => {
