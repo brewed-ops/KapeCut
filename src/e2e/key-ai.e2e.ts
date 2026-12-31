@@ -88,7 +88,7 @@ test('a key is put in, tried and kept sealed; it makes a film; then it is taken 
     const again = await keyWindow(app)
     await again.page.getByRole('button', { name: 'Take the key for small-model out' }).click()
     await expect(again.status).toContainText('The key is out of KapeCut')
-    await Promise.all([again.page.waitForEvent('close'), again.page.getByRole('button', { name: 'Not now' }).click()])
+    await Promise.all([again.page.waitForEvent('close'), again.page.getByRole('button', { name: 'Not now' }).click().catch(() => {})])
     await expect(dialog).toBeHidden()
     await expect(settings.locator('#your-key')).toContainText('None')
     expect(existsSync(join(userData, 'api-key.json'))).toBe(false)

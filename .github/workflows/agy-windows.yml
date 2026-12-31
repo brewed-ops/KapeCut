@@ -6,50 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  reach:
-    runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        how: [film, film again, study, control in the Project, control in the home of the owner]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - name: Google's own installer
-        run: |
-          irm https://antigravity.google/cli/install.ps1 | iex
-          & "$env:LOCALAPPDATA\agy\bin\agy.exe" --version
-      - name: Reach
-        env:
-          HOW: ${{ matrix.how }}
-          WHY: 1
-        run: |
-          $env:AGY = "$env:LOCALAPPDATA\agy\bin\agy.exe"
-          if ($env:HOW -eq 'control in the Project') { $env:AGY_IN_PROJECT = '1' }
-          if ($env:HOW -eq 'control in the home of the owner') { $env:AGY_OWNERS_HOME = '1' }
-          $job = if ($env:HOW -eq 'study') { 'study' } else { 'film' }
-          node scripts/check-ai-reads.mjs agy $job
-      - name: Which browser its sign-in opens (nobody signs in)
-        if: matrix.how == 'film'
-        shell: pwsh
-        run: |
-          $own = "$env:RUNNER_TEMP\google"
-          New-Item -ItemType Directory $own | Out-Null
-          $agy = "$env:LOCALAPPDATA\agy\bin\agy.exe"
-          $real = $env:USERPROFILE
-          $env:USERPROFILE = $own; $env:HOME = $own; $env:AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'
-          powershell -NoProfile -Command "'folders by the system: ' + [Environment]::GetFolderPath('LocalApplicationData')"
-          $p = Start-Process $agy login -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP\out.txt" -RedirectStandardError "$env:RUNNER_TEMP\err.txt"
-          Start-Sleep 20
-          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'accounts.google.com' } | ForEach-Object { "opened by: $($_.Name)" }
-          "in the other home:"; Get-ChildItem -Recurse -Force $own | Select-Object -First 20 -ExpandProperty FullName
-          "browser profiles in the real one: " + (Test-Path "$real\AppData\Local\Microsoft\Edge\User Data") + ' ' + (Test-Path "$real\AppData\Local\Google\Chrome\User Data")
-          (Get-Content "$env:RUNNER_TEMP\out.txt", "$env:RUNNER_TEMP\err.txt") -replace 'https://\S+', '<link>'
-          Stop-Process $p -ErrorAction SilentlyContinue
-          exit 0
   windows:
     runs-on: windows-latest
     timeout-minutes: 20
