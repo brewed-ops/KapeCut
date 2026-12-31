@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { MEMBERS, type Member } from '../crew/motion'
 import type { Sfx } from '../crew/sounds'
 import { EASES, type PartEdit } from '../viewer/edits'
@@ -234,7 +235,7 @@ export function planReplay(film: Film, still = false): Plan {
   const drawn = new Map(story?.drew.flatMap((d) => (d.again ? [] : [[d.key, d.save]])))
   const seenFrom = (i: number) => drawn.get(names[i]) ?? came(i) // with which save it is to be seen on the Stage
   const clips: Clip[] = [
-    ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: s.file })),
+    ...scenes.map((s) => ({ lane: 'scenes' as Lane, start: s.start, end: s.end, label: clipName(s.file) })),
     ...parts.map((p) => ({ lane: p.lane as Lane, start: p.start, end: p.end, label: p.label })),
   ].map((c, i) => ({ ...c, key: names[i], land: 0, flies: flies(i), work: [] }))
 

@@ -301,7 +301,7 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
       const about = v.of[i]
       const t = moments[v.picture]
       const comes = about !== null && about === v.part && !v.fix && v.own
-      const name = about === null ? scenes[v.scene]?.file ?? 'the film' : parts[about].label
+      const name = about === null ? (scenes[v.scene] ? clipName(scenes[v.scene].file) : 'the film') : parts[about].label
       add({ what: `picture ${n} piece ${i}`, says: comes ? `${name} on the Stage` : `${name} at ${seconds(t)}`, who: about === null ? 'scenes' : parts[about].lane, on: { on: 'card', v: n, i }, len: 16, clip: -1, rank: 0, at: v.a - 4 + i * 3, ...(!comes && { quiet: true as const }) })
     })
 
