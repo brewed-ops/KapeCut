@@ -29,6 +29,9 @@ The order is always: a Strip's colour, its effects in their order, the join, the
 A plain canvas is quick at laying pictures over each other and cannot do more: a colour curve that leaves skin alone, a page that curls, torn paper or grain need sums for each pixel, and there that means reading them back, which alone
 takes three quarters of a Frame at 1080p60. WebGL2 is in every Chromium, on Mac (Metal) and Windows (Direct3D). No library: it is one file of ours.
 
+In the real window on that computer, a film of 58 Scenes with every join, effect and look (`scripts/demo-effects.mjs`, `npm run measure:play`): at 1080p and 30 a second no Scene is under 28; at 1080p and 60 one is, the page turn with 54; at 4K and 30
+the effects and looks keep up but for the old film (27), and 13 of the 21 joins fall to 22 to 28, the plain push too, as two 4K Scenes draw at once. The painter alone takes 1 to 14 ms for a 1080p Frame. The Export has every Frame, however long one takes.
+
 **No graphics card.** With hardware acceleration off a Mac has no WebGL at all, not even a slow one. The Stage then shows a cross fade instead of a newer join and the Scene without its effects, and says so. The Export refuses
 before it asks where to save, as a film other than the one asked for is worse than none. Films without any of this are as before.
 

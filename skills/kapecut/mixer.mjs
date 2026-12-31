@@ -270,16 +270,18 @@ const JOIN = {
     float shade = 1. - .42 * exp(-out_ / (.34 * R)) * step(x, R);
     if (x <= 0.) return vec4(a(v).rgb * shade, 1);
     float lo = asin(x / R); q = (c + g * (f + R * lo - s)) / px + .5; if (inside(q) > .5) return vec4(a(q).rgb * mix(1., .62, 1. - cos(lo)) * shade, 1); return vec4(under.rgb * shade, 1);` },
-  paper: { blur: 18, show: `
+  paper: { blur: 12, show: `
     vec2 c = (v - .5) * px; float s = min(px.x, px.y), rip = clamp(p / .3, 0., 1.), go = even_(clamp((p - .16) / .84, 0., 1.)) * even_(clamp((p - .16) / .84, 0., 1.)), y = v.y;
     float open = go * .95 * px.x + rip * .012 * s * smoothstep(rip * 1.25, rip * 1.25 - .5, y); vec4 best = b(v); float shade = 0.; vec4 sheet = vec4(0);
     for (int i = 0; i < 2; i++) {
       float w = i == 0 ? -1. : 1.; vec2 q = turn(w * .16 * go) * (c - vec2(w * open * .86, go * go * .1 * px.y)); vec2 u = q / px + .5;
-      float line = (cloud(vec2(q.y / s * 3.2, 3.), 51) - .5) * .26 * s + (cloud(vec2(q.y / s * 26., 9.), 61) - .5) * .03 * s;
-      float torn = step(u.y, rip * 1.25), d = (q.x - line) * w, fibre = (.006 + .022 * cloud(vec2(q.y / s * 9., float(i) * 5.), 71)) * s + (noise(q / 2.2, 73) - .5) * .004 * s;
+      // The ragged line is worked out only where it can be seen: this runs for each pixel, 12 times a Frame.
+      float line = 0., fibre = .017 * s, torn = step(u.y, rip * 1.25); if (abs(q.x) < .33 * s) line = (cloud(vec2(q.y / s * 3.2, 3.), 51) - .5) * .26 * s;
+      if (abs(q.x - line) < .19 * s) { line += (cloud(vec2(q.y / s * 26., 9.), 61) - .5) * .03 * s; fibre = (.006 + .022 * cloud(vec2(q.y / s * 9., float(i) * 5.), 71)) * s + (noise(q / 2.2, 73) - .5) * .004 * s; }
+      float d = (q.x - line) * w;
       float in_ = d + (i == 0 ? fibre : 0.); float off = max(-in_, max(abs(q.y) - .5 * px.y, abs(q.x) - .5 * px.x)); if (torn < .5) off = max(-d, abs(q.y) - .5 * px.y);
       shade = max(shade, .5 * exp(-max(off, 0.) / (.03 * s)) * min(1., p * 8.));
-      if (off <= 0.) { float white = torn * smoothstep(1.2, -1.2, d - (i == 0 ? 0. : fibre)); vec3 pap = vec3(.955, .945, .92) * (.93 + .1 * noise(q / 1.7, 75)); sheet = vec4(mix(a(u).rgb, pap, white), 1); }
+      if (off <= 0.) { float white = torn * smoothstep(1.2, -1.2, d - (i == 0 ? 0. : fibre)); vec3 c = a(u).rgb; if (white > 0.) c = mix(c, vec3(.955, .945, .92) * (.93 + .1 * noise(q / 1.7, 75)), white); sheet = vec4(c, 1); }
     }
     return sheet.a > .5 ? sheet : vec4(best.rgb * (1. - shade), 1);` },
   ink: { show: `

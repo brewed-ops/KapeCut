@@ -1,6 +1,6 @@
 // Screenshots of the Effects tab (ADR 0032). Usage: node scripts/shot-effects.mjs [outDir]   (default: test-results/effects).
-// Build first. Writes: transitions.png, effects.png (two on a Scene, one open), over.png (one over the film, its row on the Timeline), colour.png, drag.png (a tile over the
-// Timeline), {light,coffee,glass}.png, small.png (1000 x 600) and tall.png.
+// Build first. Writes: transitions.png, effects.png (two on a Scene, one open), over.png (one over the film, its row on the Timeline), colour.png,
+// {light,coffee,glass}.png, small.png (1000 x 600) and tall.png.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
