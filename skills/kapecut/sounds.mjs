@@ -3,11 +3,14 @@
 // everywhere. No imports here. Its types are in src/renderer/viewer/sounds.ts.
 
 const EPS = 1e-6
+/** The most a volume may be: three times as loud as it was recorded (ADR 0031). Over 1 the whole film goes through a limiter. */
+export const MAX_VOLUME = 3
+const SOFT = 0.01 // seconds a cut comes in and goes out, so it makes no click
 
 /** The cut, the fades, the volume points, mute and lock of an entry, only those it has. key: what a message calls the entry. Throws a message for the user. */
 export function readCut(entry, key) {
   const seconds = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0
-  const { from, to, fadeIn, fadeOut, points, muted, locked, scene, part } = entry
+  const { from, to, fadeIn, fadeOut, points, muted, locked, scene, part, paced, soft } = entry
   const name = (s) => typeof s === 'string' && !!s.trim()
   if (scene !== undefined && (!name(scene) || scene.startsWith('/') || scene.split('/').includes('..'))) throw new Error(`${key}.scene must name the Scene whose picture this voice goes with`)
   if (part !== undefined && !(name(part) && scene !== undefined)) throw new Error(`${key}.part must be the id of the Part that shows the clip, beside "scene"`)
@@ -15,10 +18,10 @@ export function readCut(entry, key) {
   if (to !== undefined && !(seconds(to) && to > (from ?? 0))) throw new Error(`${key}.to must be seconds into the sound file, after "from"`)
   if (fadeIn !== undefined && !seconds(fadeIn)) throw new Error(`${key}.fadeIn must be seconds, 0 or more`)
   if (fadeOut !== undefined && !seconds(fadeOut)) throw new Error(`${key}.fadeOut must be seconds, 0 or more`)
-  for (const [name, value] of Object.entries({ muted, locked })) if (value !== undefined && typeof value !== 'boolean') throw new Error(`${key}.${name} must be true or false`)
+  for (const [name, value] of Object.entries({ muted, locked, paced, soft })) if (value !== undefined && typeof value !== 'boolean') throw new Error(`${key}.${name} must be true or false`)
   return {
     ...(from !== undefined && { from }), ...(to !== undefined && { to }), ...(fadeIn !== undefined && { fadeIn }), ...(fadeOut !== undefined && { fadeOut }),
-    ...(points !== undefined && readPoints(points, `${key}.points`)), ...(muted && { muted }), ...(locked && { locked }), ...(scene !== undefined && { scene }), ...(part !== undefined && { part }),
+    ...(points !== undefined && readPoints(points, `${key}.points`)), ...(muted && { muted }), ...(locked && { locked }), ...(scene !== undefined && { scene }), ...(part !== undefined && { part }), ...(paced && { paced }), ...(soft && { soft }),
   }
 }
 
@@ -28,13 +31,23 @@ function readPoints(points, key) {
     const { time, volume } = p ?? {}
     if (!Number.isFinite(time) || time < 0) throw new Error(`${key}[${i}].time must be seconds into the sound file, 0 or more`)
     if (i && time <= points[i - 1].time) throw new Error(`${key}[${i}].time must be after the point before it`)
-    if (!Number.isFinite(volume) || volume < 0 || volume > 1) throw new Error(`${key}[${i}].volume must be 0 to 1`)
+    if (!Number.isFinite(volume) || volume < 0 || volume > MAX_VOLUME) throw new Error(`${key}[${i}].volume must be 0 to ${MAX_VOLUME}`)
     return { time, volume }
   })
   return list.length ? { points: list } : {}
 }
 
 const pathOf = (file) => file.split('/').filter((p) => p && p !== '.').join('/')
+/** 53 bits out of a text, another one for each: two sounds with one of them are not to be met. */
+function markOf(text) {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (let i = 0; i < text.length; i++) [a, b] = [Math.imul(a ^ text.charCodeAt(i), 2654435761), Math.imul(b ^ text.charCodeAt(i), 1597334677)]
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+}
+/** Where KapeCut keeps a voice at another speed: under what a file name can take of its own, and a mark of all of it, so that no other sound has the same. */
+export const pacedFile = (file, speed) => `.kapecut/paced/${[...pathOf(file).replace(/[^\p{L}\p{N}.-]/gu, '_')].slice(0, 40).join('')}-${markOf(pathOf(file))}@${speed}.voice.flac`
 /** Whether a sound is the voice of a clip that the Scene `file` shows (ADR 0017). */
 export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(sound.scene) === pathOf(file)
 
@@ -56,22 +69,34 @@ export function outOfStep(voice, t, asked, fps, length = Infinity) {
 /**
  * The sounds of a film as they are heard, each with its `start` in Project time. A clip's voice, one with a `scene`, has its
  * start in Scene time: it plays wherever a Strip shows that Scene, the very seconds the picture is of, so no edit of the Strips
- * can part the two. It is silent on a hold and at another speed. strips: { file, start, play } in the film's order, `play` as
+ * can part the two. It is silent on a hold, and at another speed unless it is `paced`: then it is a copy of the file at that speed, as high as
+ * before, whose times are those of the copy (pace: that speed, of: the file it is a copy of). `soft`: an end where nothing of it goes on takes a moment to come and go. strips: { file, start, play } in the film's order, `play` as
  * playStrip gives it, left out for one that has no Frames. lengthOf: seconds a sound file is long, undefined while not known.
  * entry: the place in `audio` a piece is of.
  */
 export function placedSounds(audio, strips, lengthOf = () => undefined) {
   return audio.flatMap((sound, entry) => {
     if (sound.scene === undefined) return [{ ...sound, entry }]
-    const { scene: _, part: __, start, from = 0, to = Infinity, fadeIn, fadeOut, ...rest } = sound
+    const { scene: _, part: __, paced, soft, start, from = 0, to = Infinity, fadeIn, fadeOut, ...rest } = sound
     const end = start + Math.min(to, lengthOf(sound.file) ?? Infinity) - from
-    return strips.flatMap(({ file, start: at, play }) => {
-      if (!isVoiceOf(sound, file) || play?.speed !== 1) return []
+    const pieces = strips.flatMap(({ file, start: at, play }) => {
+      if (!isVoiceOf(sound, file) || !(play?.speed === 1 || (paced && play?.speed > 0))) return []
+      const { speed } = play
       const [a, b] = [Math.max(start, play.from), Math.min(end, play.end)]
       if (b - a < EPS) return []
       const [first, last] = [a - start < EPS, end - b < EPS]
-      return [{ ...rest, entry, start: at + a - play.from, from: from + a - start, to: from + b - start, ...(first && fadeIn && { fadeIn }), ...(last && fadeOut && { fadeOut }) }]
+      const piece = { ...rest, entry, start: at + a - play.from, from: from + a - start, to: from + b - start, ...(first && fadeIn && { fadeIn }), ...(last && fadeOut && { fadeOut }) }
+      if (speed === 1) return [piece]
+      const { points, length } = piece
+      return [{
+        ...piece, file: pacedFile(sound.file, speed), of: sound.file, pace: speed, start: at + (a - play.from) / speed, from: piece.from / speed, to: piece.to / speed,
+        ...(points && { points: points.map((p) => ({ ...p, time: p.time / speed })) }), ...(length !== undefined && { length: length / speed }),
+      }]
     })
+    if (!soft) return pieces
+    const end_ = (p) => p.start + p.to - p.from
+    const goesOn = (p, q) => p.pace === q.pace && Math.abs(q.from - p.to) < 1e-4 && Math.abs(q.start - end_(p)) < 1e-4
+    return pieces.map((p) => ({ ...p, ...(!pieces.some((q) => goesOn(q, p)) && { fadeIn: Math.max(SOFT, p.fadeIn ?? 0) }), ...(p.to < Infinity && !pieces.some((q) => goesOn(p, q)) && { fadeOut: Math.max(SOFT, p.fadeOut ?? 0) }) }))
   })
 }
 

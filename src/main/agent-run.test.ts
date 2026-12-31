@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { runAgent, type Run } from './agent-run'
-import { agentArgs, type AgentEvent, type AgentName } from './agents'
+import { agentArgs, type AgentEvent, type ProgramName } from './agents'
 import { HOST } from './terminal'
 
 // Every run here is of the stand-in: no real Agent, no account.
@@ -35,7 +35,7 @@ afterEach(async () => {
   rmSync(root, { recursive: true, force: true, maxRetries: 5 })
 })
 
-function start(play: string, o: { agent?: AgentName; text?: string; silence?: number; settle?: number } = {}) {
+function start(play: string, o: { agent?: ProgramName; text?: string; silence?: number; settle?: number } = {}) {
   const heard: AgentEvent[] = []
   const agent = o.agent ?? 'claude'
   const env = { ...process.env, STAND_IN: play, STAND_IN_STREAMS: at('agent-streams') }

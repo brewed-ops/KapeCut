@@ -17,7 +17,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
 `scripts/launch.mjs`, which also takes the lock and readies the computer when it is loaded, and gives all of it back when the script ends.
 `src/e2e/launch-env.test.ts` (Vitest) fails on any other file that starts Electron.
 
-- The fresh `--user-data-dir`: the app reopens the last Project from `<userData>/recent-projects.json`, and a temp
+- The fresh `--user-data-dir`: the app opens on Home with the films of `<userData>/recent-projects.json` (ADR 0034), and a temp
   folder keeps the real list untouched. `KAPECUT_PROJECT` wins over that list; `''` with a fresh folder opens none.
 - `scripts/ready-env.mjs` gets every launch past the Setup window: a temp `USERPROFILE` / `HOME` holding
   `skills/kapecut`, a dummy `codex` and `claude` on `PATH` (any Agent passes, ADR 0008; the real ones are never asked), `KAPECUT_GUIDE_SEEN=1` (the Guide's
@@ -28,6 +28,7 @@ is smaller than yours; a test of another size sets it with `page.setViewportSize
   computer without them, or pass `{"none":true}` to get the Setup window.
   `KAPECUT_TRUST=1` opens every folder without the question of ADR 0024; `trust.e2e.ts` passes `''` to test it.
   `KAPECUT_SPEECH_SOURCE` is the same for what hears speech (ADR 0023): `standInSpeech` (`src/main/stand-in-speech.ts`) says fixed words for any sound that is not silent.
+  `KAPECUT_VOICE` is the same for what speaks a film (ADR 0030): JSON with `address`, of `standInVoice` (`src/main/stand-in-voice.ts`), and `key`, for a film with a real voice that no window asks about.
 - `readyEnv()` also holds `kapecut-e2e.lock` in the git dir every worktree shares, so runs from parallel agents
   queue ("Waiting for another KapeCut e2e or shot run") instead of starving each other into timeouts. A crashed run's
   lock is taken over once its pid is gone. Run the specs your change touches; CI runs the full suite. An edit to `skills/kapecut/SKILL.md` touches

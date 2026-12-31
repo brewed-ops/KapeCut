@@ -42,8 +42,8 @@ describe('roll', () => {
   })
   test('the start of a Scene is the end of the one before; the ends of the film are no cut', () => {
     expect(can('roll', [A, B], 1, 'start').to(3)).toEqual(can('roll', [A, B], 0, 'end').to(3))
-    expect(of('roll', [A, B], 0, 'start')).toMatch(/a\.html is the first Scene/)
-    expect(of('roll', [A, B], 1, 'end')).toMatch(/b\.html is the last Scene/)
+    expect(of('roll', [A, B], 0, 'start')).toMatch(/^a is the first clip/)
+    expect(of('roll', [A, B], 1, 'end')).toMatch(/^b is the last clip/)
   })
 })
 
@@ -81,8 +81,8 @@ describe('slide', () => {
     expect(is.slice(96)).toEqual(was.slice(96))
   })
   test('the first and the last Scene have only one neighbour, so they stay', () => {
-    expect(of('slide', [A, B], 0)).toMatch(/a\.html is the first Scene/)
-    expect(of('slide', [A, B], 1)).toMatch(/b\.html is the last Scene/)
+    expect(of('slide', [A, B], 0)).toMatch(/^a is the first clip/)
+    expect(of('slide', [A, B], 1)).toMatch(/^b is the last clip/)
   })
 })
 
@@ -115,16 +115,16 @@ test('a neighbour that is off is passed over and stays as it is; one that is off
   const off = { file: 'b.html', off: true }
   expect(can('roll', [A, off, C], 0).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, { ...C, from: 0.7 }])
   expect(can('slide', [A, off, 'd.html', off, C], 2).to(6).scenes).toEqual([{ ...A, to: 1.7 }, off, 'd.html', off, { ...C, from: 0.7 }])
-  expect(of('slide', [off, A, C], 1)).toMatch(/first Scene/)
-  for (const how of ['roll', 'slip', 'slide'] as const) expect(of(how, [A, off, C], 1)).toMatch(/b\.html is turned off/)
+  expect(of('slide', [off, A, C], 1)).toMatch(/first clip/)
+  for (const how of ['roll', 'slip', 'slide'] as const) expect(of(how, [A, off, C], 1)).toMatch(/^b is turned off/)
 })
 
 test('a Scene that has not opened, or got shorter than its Strip, is named, and nothing is moved', () => {
   const film = [A, B, C]
   const closed = (n: number) => rowsOf(film).map((r, i) => (i === n ? { ...r, total: undefined } : r))
-  for (const how of ['roll', 'slip', 'slide'] as const) expect(adjust(how, film, closed(1), 1, FPS, 'end')).toMatch(/b\.html has not opened/)
-  expect(adjust('roll', film, closed(1), 0, FPS, 'end')).toMatch(/b\.html has not opened/)
-  expect(adjust('slide', film, closed(2), 1, FPS, 'end')).toMatch(/c\.html has not opened/)
+  for (const how of ['roll', 'slip', 'slide'] as const) expect(adjust(how, film, closed(1), 1, FPS, 'end')).toMatch(/^b has not opened/)
+  expect(adjust('roll', film, closed(1), 0, FPS, 'end')).toMatch(/^b has not opened/)
+  expect(adjust('slide', film, closed(2), 1, FPS, 'end')).toMatch(/^c has not opened/)
   expect(typeof adjust('slip', film, closed(2), 1, FPS, 'end')).toBe('object') // its neighbours have no part in it
   const short = { file: 'b.html', from: 5 }
   expect(of('roll', [A, short], 0)).toMatch(/b\.html got shorter/)

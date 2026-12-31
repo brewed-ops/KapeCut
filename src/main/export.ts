@@ -56,7 +56,7 @@ async function remux(current: Job) {
       const bad = [...audio].sort((a, b) => b.path.length - a.path.length).find((a) => err.includes(a.path))
       console.error(`[kapecut] ffmpeg failed (${code}): ${err.trim().slice(-2000)}`)
       const full = /No space left on device/i.test(err)
-      fail(new Error(bad ? `the sound ${bad.file} could not be read. Take it out or put in another, then export again` : full ? 'the disk is full. Make some room, then export again' : 'the MP4 could not be written. Export again, or pick another folder'))
+      fail(new Error(bad ? `the sound ${bad.of ?? bad.file} could not be read. Take it out or put in another, then export again` : full ? 'the disk is full. Make some room, then export again' : 'the MP4 could not be written. Export again, or pick another folder'))
     })
   })
 }

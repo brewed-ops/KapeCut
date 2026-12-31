@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
 import { ASK_LABELS } from '../agent/asks'
@@ -47,8 +48,6 @@ type Options = {
   turned(): void
   /** Brings the Notes to the front of the panels they share a place with. */
   show(): void
-  /** The Project opened with Notes in it: they come before the Crew log. */
-  prefer(): void
   /** Has these open Notes fixed, by number: asks the user's AI, or copies the prompt for it. True once that is done. */
   fix(open: number[]): Promise<boolean>
 }
@@ -303,7 +302,7 @@ export function wireNotes(o: Options) {
     return [x > view.width / 2 ? 0 : right, y > top + frame.height / 2 ? top : low]
   }
   const label = (n: number, at: Pick<Here, 'scene' | 'sceneTime'>, m: Mark) =>
-    `Note ${n} · ${at.scene} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
+    `Note ${n} · ${clipName(at.scene)} · ${at.sceneTime.toFixed(2)}s · ${kindOf(m)}` +
     (m.range ? ` ${m.range.start.toFixed(2)}-${m.range.end.toFixed(2)}s` : '')
 
   // A copy of the Frame on screen at Design size, taken when the Mark is placed, before anything can redraw it.
@@ -619,7 +618,7 @@ export function wireNotes(o: Options) {
         // Merged like a write (the user owns the list and text, Claude the done it changed), so an open edit keeps its
         // Note. At open, or after an unreadable file, there is nothing of the user's to keep: the file is taken as is.
         file = readable ? mergeNotes(file, file, disk) : parseNotes(disk)
-        if (!readable) (say(''), file.notes.length && o.prefer()) // clears only the read error, never a save error still true
+        if (!readable) say('') // clears only the read error, never a save error still true
         readable = true
       } catch (e) {
         readable = false

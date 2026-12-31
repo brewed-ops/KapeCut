@@ -1,35 +1,58 @@
-import type { AgentName } from '../../main/agents'
+import type { AgentName, ProgramName } from '../../main/agents'
 import type { Problem, Progress, State } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
+import type { KeyInfo, KeyProblem } from './services'
 
 // What Connect your AI says (#112), in plain words: no program, terminal or command is named.
 
 /**
- * The two choices, the first shown first. Read on the makers' own pages on READ; look again before a release:
+ * The choices, the first shown first. Read on the makers' own pages on READ; look again before a release:
  * - ChatGPT: help.openai.com/en/articles/11369540 has Codex, its command line too, in every plan with Free; the price list
  *   (learn.chatgpt.com/docs/pricing) names only the desktop app for Free. So a free account may work, and no more is said.
  * - Claude: code.claude.com/docs/en/setup: "The free claude.ai plan does not include Claude Code access."
+ * - Google: antigravity.google/docs has the program for a personal account, and its terms allow another program to run it as it is.
  */
-export const READ = '2026-12-29'
+export const READ = '2026-12-31'
 export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
+  { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
+  { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
 ]
-export const nameOf = (agent: AgentName) => CHOICES.find((c) => c.agent === agent)!.name
+let keyed = 'Your AI'
+/** The service of the user's API key, which is what that AI is called. */
+export const nameKey = (key: KeyInfo | null) => void (keyed = key?.name ?? 'Your AI')
+export const nameOf = (agent: AgentName) => (agent === 'key' ? keyed : CHOICES.find((c) => c.agent === agent)!.name)
 export const readOn = new Date(`${READ}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
-const NOT: Record<Exclude<State, 'ready'>, string> = { missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan' }
+/** The account in use, by the name the user gave it, when that AI has more than one here. Else ''. */
+export const accountSays = (now: Connected | null, agent: AgentName | null | undefined) => {
+  const its = now?.accounts.filter((a) => a.agent === agent) ?? []
+  return its.length > 1 ? its.find((a) => a.used)!.name : ''
+}
+
+const NOT: Record<Exclude<State, 'ready'>, string> = { 'not-here': 'not on this computer', missing: 'not signed in', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan', unknown: 'could not be checked' }
 /** The control that names the AI that will work. now: null while nobody knows yet. not: why that one cannot start. */
 export function pickSays(now: Connected | null): { name: string; not?: string; act: 'Change' | 'Pick' | 'Connect' } {
   if (!now) return { name: 'Your AI', act: 'Pick' }
   if (now.used) return { name: nameOf(now.used), act: 'Change' }
+  if (now.picked === 'key') return { name: 'Your AI', not: 'has no key', act: 'Change' }
   if (now.picked) return { name: nameOf(now.picked), not: NOT[now.states[now.picked] as keyof typeof NOT] ?? NOT.missing, act: 'Change' }
-  return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'None connected yet', act: 'Connect' }
+  return CHOICES.some((c) => now.states[c.agent] === 'ready') ? { name: 'Not picked yet', act: 'Pick' } : { name: 'Connect your AI', act: 'Connect' }
 }
-/** The rows of its list. on: the one in use. */
-export const listSays = (now: Connected | null) =>
-  CHOICES.map(({ agent, name }) => ({ agent, name, state: !now ? 'Checking' : now.states[agent] === 'ready' ? 'Signed in' : 'Connect', on: !!now && (now.picked ?? now.used) === agent }))
-/** The other one, when it can start at once. */
+/** The choices this computer has. */
+export const choices = (now: Connected | null) => CHOICES.filter((c) => now?.states[c.agent] !== 'not-here')
+const standsAs = (state: State) => (state === 'unknown' ? 'Could not check' : 'Connect')
+/** The rows of its list, one for each account of an AI that has more than one here. on: the one in use. */
+export const listSays = (now: Connected | null): { agent: AgentName; account?: string | null; name: string; state: string; on: boolean }[] =>
+  choices(now).flatMap(({ agent, name }) => {
+    const on = !!now && (now.picked ?? now.used) === agent
+    const its = now?.accounts.filter((a) => a.agent === agent) ?? []
+    if (its.length > 1) return its.map((a) => ({ agent, account: a.id, name, state: a.state === 'ready' ? a.name : `${a.name}, ${NOT[a.state as keyof typeof NOT]}`, on: on && a.used }))
+    if (agent === 'key' && now?.key) name = now.key.name
+    return [{ agent, name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? standsAs(now.states[agent]) : agent === 'key' ? 'With your key' : 'Signed in', on }]
+  })
+/** Another one, when it can start at once. */
 export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */
 export const switchedSays = (to: AgentName, atWork: AgentName | null) => (atWork && atWork !== to ? `${nameOf(to)} works from the next thing you ask for.` : '')
@@ -41,14 +64,37 @@ export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on th
 export const readsSays = (now: Connected | null) =>
   !now?.readsAll ? '' : `${now.readsAll === 'windows' ? 'On Windows, ChatGPT' : 'This version of ChatGPT'} can read every file you can open on this computer, not only your film.`
 
-/** step: which of the three it is at, from 0. */
-export function progressView(agent: AgentName, p: Progress): { step: number; title: string; text: string; status: string; button?: string } {
+/** That the model of the user's key has no eyes, '' when it has. */
+export const blindSays = (key: KeyInfo | null | undefined) =>
+  !key || key.sees ? '' : `${key.name} cannot see pictures${key.name === key.model ? '' : ' with this model'}. It still makes your film, but it does not know what your photos show or how its film looks.`
+/** What the user is to know of a key that was just taken, '' for nothing. */
+export const takenSays = (key: KeyInfo | null) => [blindSays(key), key && !key.kept ? 'This computer has no safe place for a key, so KapeCut forgets it when you close it.' : ''].filter(Boolean).join(' ')
+
+/** Why a key was not taken, in one sentence. name: the service. here: it is on this computer. */
+export const keyProblemSays = (why: KeyProblem, name: string, here = false) =>
+  ({
+    key: `${name} did not take this key. Copy all of it once more, or make a new one. A new one may need a minute.`,
+    may: `This key may not do what KapeCut needs. Change what it may do on ${name}’s page, then try again.`,
+    credit: `The key is right, but there is no credit at ${name}. Add some on its website, then try again.`,
+    limit: `${name} takes no more from this key for now. Try again later.`,
+    model: `${name} does not have this model for you.`,
+    tools: 'This model cannot work with files, so it cannot make a film. Use another one.',
+    busy: `${name} is busy right now. Try again in a minute.`,
+    offline: here ? 'Nothing answers there. Is the program open, and its server on?' : `${name} could not be reached. Check your connection and try again.`,
+    address: 'KapeCut does not send a key there. The address begins with https://, or http://localhost for this computer.',
+    unknown: `${name} said no and did not say why. Try again, or use another model.`,
+  })[why]
+
+/** step: which of the three it is at, from 0. adds: one more account of it. */
+export function progressView(agent: ProgramName, p: Progress, adds = false): { step: number; title: string; text: string; status: string; button?: string } {
   const name = nameOf(agent)
   if (p.kind === 'signing-in')
     return {
       step: 2,
       title: `Sign in to ${name}`,
-      text: 'Sign in on the page that opened in your browser. KapeCut goes on by itself when you are done. It never sees your password.',
+      text: adds
+        ? 'A page opened in your browser. It may know the account you have here already: change to the other one there first. KapeCut never sees your password.'
+        : 'Sign in on the page that opened in your browser. KapeCut goes on by itself when you are done. It never sees your password.',
       status: 'Closed the page?',
       button: 'Open it again',
     }
@@ -60,8 +106,8 @@ export function progressView(agent: AgentName, p: Progress): { step: number; tit
   }
 }
 
-/** One sentence and one button. pick: back to the two choices; again: the same one once more. */
-export function problemView(agent: AgentName, why: Problem): { title: string; text: string; button: string; does: 'again' | 'pick' } {
+/** One sentence and one button. pick: back to the choices; again: the same one once more. */
+export function problemView(agent: ProgramName, why: Problem): { title: string; text: string; button: string; does: 'again' | 'pick' } {
   const name = nameOf(agent)
   return {
     offline: { title: 'No internet', text: 'KapeCut could not reach the internet, so check your connection and try again.', button: 'Try again', does: 'again' },
@@ -69,9 +115,11 @@ export function problemView(agent: AgentName, why: Problem): { title: string; te
     full: { title: 'No room left', text: `There is not enough free space on this computer for ${name}, so make some room and try again.`, button: 'Try again', does: 'again' },
     install: { title: 'Not finished', text: `${name} could not be made ready on this computer.`, button: 'Try again', does: 'again' },
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
+    unknown: { title: `${name} could not be checked`, text: `${name} did not answer in time, so KapeCut does not know whether you are signed in. This computer may be busy.`, button: 'Try again', does: 'again' },
+    'same-account': { title: 'That one is here already', text: `The page signed in the ${name} account that KapeCut has, so change to the other one on that page, or sign out there first.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {
       title: 'This plan does not work here',
-      text: agent === 'claude' ? 'Claude needs a paid plan, and this account does not show one.' : 'This ChatGPT account’s plan does not work here.',
+      text: agent === 'claude' ? 'Claude needs a paid plan, and this account does not show one.' : `This ${name} account’s plan does not work here.`,
       button: 'Pick another',
       does: 'pick',
     },

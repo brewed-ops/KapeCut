@@ -1,6 +1,6 @@
 # Security
 
-Found a way for a Project, a Scene or an update to do more than it should? Please report it in private, not in an issue:
+Found a way for a Project, a pack, a Scene or an update to do more than it should? Please report it in private, not in an issue:
 [open a private report](https://github.com/brewed-ops/KapeCut/security/advisories/new).
 
 Say which version and system you use, and the steps or a small Project that shows it.

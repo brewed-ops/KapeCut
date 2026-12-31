@@ -18,19 +18,18 @@ export function wireUndo(o: {
   inTurn(job: () => Promise<unknown>): Promise<unknown>
   /** project.json was written: read it again. Settles once the page shows it. */
   changed(): Promise<unknown>
-  /** Says why something did not happen, until the next message. */
+  /** Says why something did not happen; '' when that is over. */
   say(text: string): void
 }) {
   let names: UndoNames = {}
-  kapecut.project.onUndoNames((now) => ((names = now), menusChanged()))
+  kapecut.project.onUndoNames((now) => ((names = now), menusChanged(), drawButtons()))
   // A pointer held down is a drag: it writes from what it began with, so undo waits for it. One that was pressed in another
   // window and only passes over is none.
   let held = false
   for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const)
     window.addEventListener(type, (e) => void (held = (held || type === 'pointerdown') && type !== 'pointercancel' && e.buttons > 0), true)
 
-  let said = false // the message showing is one of these: the next step that goes well clears it
-  const say = (text: string) => ((said = !!text), o.say(text))
+  const { say } = o
   const wait = (verb: string) => `${verb} once the Export is done`
   const command = (way: Way): Command => {
     const [Verb, did] = way === 'undo' ? ['Undo', 'Undid'] : ['Redo', 'Redid']
@@ -43,7 +42,7 @@ export function wireUndo(o: {
       const who = taken.under ? `"${taken.under}" came after it and` : 'your AI or another app'
       if (taken.kept === 'all') return say(`${Verb} ${taken.name} changed nothing: ${who} changed the same thing since, and that was kept`)
       if (taken.kept === 'some') say(`${did} ${taken.name}, but not all of it: ${who} changed some of it since, and that was kept`)
-      else if (said) say('')
+      else say('') // it went well: why the last one did not is over
       toast(`${did} ${taken.name}`)
     }
     const run = () => {
@@ -62,5 +61,19 @@ export function wireUndo(o: {
       },
     }
   }
-  provide({ undo: command('undo'), redo: command('redo') })
+  const both = { undo: command('undo'), redo: command('redo') }
+  provide(both)
+
+  // The same two on the Timeline, for who does not look in a menu. Their names stay, and the title names the edit.
+  const buttons = (['undo', 'redo'] as const).map((way) => ({ way, button: document.getElementById(way) as HTMLButtonElement | null }))
+  for (const { way, button } of buttons) button?.addEventListener('click', () => both[way].run())
+  function drawButtons() {
+    for (const { way, button } of buttons) {
+      if (!button) continue
+      const next = names[way]
+      button.disabled = !next
+      button.title = `${next ? both[way].label?.() : way === 'undo' ? 'Nothing to undo' : 'Nothing to redo'} (${way === 'undo' ? '' : 'Shift+'}${document.documentElement.dataset.platform === 'darwin' ? 'Cmd' : 'Ctrl'}+Z)`
+    }
+  }
+  drawButtons()
 }

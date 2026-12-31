@@ -151,6 +151,9 @@ field by its name, so a new field of a Strip or a sound needs no line there.
 - The film without hand edits is not on disk, so when a Project opens it is worked out: a Strip's settings, a sound's cut and fades,
   every marker and all of `edits.json` count as the user's. A sound's place and volume and the order of the Scenes count only
   once they were changed in KapeCut since then, as the Agent sets those too. What was saved while KapeCut was closed is not compared.
+- What is said once for the whole film (its name, where it is posted, Sound follows, the captions with each thing about them) counts the same way, value by value.
+- KapeCut notes what the user put in themselves and which of those values they set (`.kapecut/film/by-hand.json`), so this holds when the Project is opened again: on disk a clip of
+  theirs looks like a Scene of the AI's. "Keep it" takes it off that note.
 - A Run notes the settings of the Scenes the AI wrote (`.kapecut/film/by-ai.json`). One that is still as it is there is not the user's. Any
   other value is: a missing or old note makes KapeCut ask once too often, never lose a hand edit.
 

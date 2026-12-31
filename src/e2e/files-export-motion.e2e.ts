@@ -36,6 +36,7 @@ async function withApp(run: (page: Page, dir: string) => Promise<void>) {
   const out = join(outDir, 'out.mp4')
   const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
   try {
+    await page.locator('#files-all').click() // text and pages are among all files
     await expect(page.locator('#file-list li[data-file="notes.txt"]')).toBeVisible()
     await run(page, dir)
   } finally {
@@ -82,12 +83,13 @@ test('the current Scene highlight slides to the new row on the --dur-l spring, b
       top: (el.querySelector('[aria-current]')!.parentElement as HTMLElement).offsetTop,
     }))
     expect(at.translate).toBe(`${at.left}px ${at.top}px`)
-    // A row above that grows later (a thumbnail landing, fonts) pushes the current row down: the highlight follows.
+    // A tile above that grows later (a thumbnail landing, fonts) pushes the current one down: the highlight follows.
     // A style rule, not an inline style, so a reload that rebuilds the rows (slow CI) keeps it.
-    await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { textContent: '#scene-list > li:first-child img { margin-top: 40px }' })))
+    await page.evaluate(() => document.head.append(Object.assign(document.createElement('style'), { textContent: '#scene-list > li:first-child { grid-column: 1 / -1 }' })))
     const place = () =>
       list.evaluate((el) => [el.style.getPropertyValue('--current-y'), `${(el.querySelector('[aria-current]')!.parentElement as HTMLElement).offsetTop}px`])
-    await expect.poll(place).toEqual([`${at.top + 40}px`, `${at.top + 40}px`])
+    await expect.poll(async () => parseFloat((await place())[1])).toBeGreaterThan(at.top + 20)
+    await expect.poll(async () => { const [y, top] = await place(); return y === top }).toBe(true)
   })
 })
 

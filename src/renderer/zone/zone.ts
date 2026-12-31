@@ -11,6 +11,8 @@ export const PLATFORMS: readonly { id: PlatformId; name: string; source: string;
 /** The apps for a wide film: no numbers, so no safe zone. */
 export const WIDE_PLATFORMS: readonly { id: PlatformId; name: string }[] = zones.WIDE_PLATFORMS
 export const nameOf = (id: PlatformId) => [...PLATFORMS, ...WIDE_PLATFORMS].find((p) => p.id === id)!.name
+/** A film's shape in words: 9:16, 16:9, 1:1, 4:5, or its Design size. */
+export const ratioOf = ({ w, h }: Size) => ([[9, 16], [16, 9], [1, 1], [4, 5]] as const).filter(([x, y]) => Math.abs(w / h - x / y) < 0.005).map(([x, y]) => `${x}:${y}`)[0] ?? `${w} x ${h}`
 /** Whether a film is 9:16, the only shape with a safe zone. */
 export const isNineSixteen: (size: Size) => boolean = zones.isNineSixteen
 /** project.json's `platforms`, each once. Throws a message fit to show the user. */

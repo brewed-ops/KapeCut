@@ -47,17 +47,17 @@ test('a long thought says how long, is told apart from one nobody hears of, and 
 
 test('a page being written says which Scene and how many lines, and is written only once it is there', () => {
   const t = hear('claude', start, begins('b.html'), types('b.html', 'one\ntwo\n'), types('b.html', 'three'))
-  expect(at(t, 9, ['a.html', 'b.html'])).toMatchObject({ label: 'Writing Scene 2: 3 lines', tag: 'writing Scene 2' })
+  expect(at(t, 9, ['a.html', 'b.html'])).toMatchObject({ label: 'Writing clip 2: 3 lines', tag: 'writing clip 2' })
   expect(at(t, 9).label).toBe('Writing “b”: 3 lines') // nobody said yet which one it is
-  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x\n'.repeat(1262)), writes('b.html')), ['b.html'])).toEqual(['Wrote Scene 1: 1,263 lines'])
-  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x'), { kind: 'failed', reason: 'stopped', message: '' }), ['b.html'])).toEqual(['Began to write Scene 1'])
+  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x\n'.repeat(1262)), writes('b.html')), ['b.html'])).toEqual(['Wrote clip 1: 1,263 lines'])
+  expect(past(hear('claude', start, begins('b.html'), types('b.html', 'x'), { kind: 'failed', reason: 'stopped', message: '' }), ['b.html'])).toEqual(['Began to write clip 1'])
   const edit = hear('claude', start, begins('b.html'), types('b.html', 'x', 'y'))
-  expect(at(edit, 9, ['b.html']).label).toBe('Changing Scene 1')
+  expect(at(edit, 9, ['b.html']).label).toBe('Changing clip 1')
 })
 
 test('ChatGPT says a page only once it is there, and that it does not tell its thoughts', () => {
   const t = hear('codex', start, thinks, { ...writes('a.html'), s: 60 })
-  expect(past(t, ['a.html'])).toEqual(['Thought about your film', 'Wrote Scene 1'])
+  expect(past(t, ['a.html'])).toEqual(['Thought about your film', 'Wrote clip 1'])
   expect(didSays(t.past[1], []).time).toBe('')
   expect(at(t, 100)).toMatchObject({ label: 'Still thinking about your film', note: 'ChatGPT does not tell what it thinks. Last heard 40 s ago.' })
 })
@@ -80,7 +80,7 @@ test('no internet and a busy service are said until something else is heard', ()
 
 test('KapeCut checks the film: which Scene, and one line once it is over', () => {
   const t = checked(hear('claude', start, { kind: 'step', doing: 'looks' }), { n: 2, of: 6 }, 3000)!
-  expect(at(t, 9, [], false)).toMatchObject({ label: 'Checking Scene 2 of 6', note: '' }) // it needs no internet
+  expect(at(t, 9, [], false)).toMatchObject({ label: 'Checking clip 2 of 6', note: '' }) // it needs no internet
   const over = hearTelling(checked(t, { n: 3, of: 6 }, 4000), { run: 1, n: 5, at: 6000, agent: 'claude', kind: 'step', doing: 'ask' })
   expect(past(over)).toEqual(['Checked your film'])
   expect(at(over, 6).label).toBe('Getting to work')

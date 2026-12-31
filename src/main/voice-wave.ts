@@ -12,7 +12,7 @@ import { run } from './study/ffmpeg'
 
 /** Where they are kept, one file for each voice. */
 export const WAVES = '.kapecut/waves'
-const VOICE = /^footage\/[^/\\]+\.voice\.flac$/
+const VOICE = /^(footage|\.kapecut\/paced)\/[^/\\]+\.voice\.flac$/ // the second: at another speed (paced.ts)
 
 const keptIn = (project: string, file: string) => {
   const path = join(hiddenHome(project), 'waves', `${basename(file)}.json`)

@@ -1,0 +1,15 @@
+/* What the app has to tell the user (messages.ts), over the foot of the window. What lies under it can still be pressed. */
+.message { position: fixed; z-index: 3; bottom: calc(var(--gutter) + 56px); left: 50%; translate: -50% 0; display: flex; align-items: flex-start; gap: 10px; width: max-content; max-width: min(620px, 100vw - 28px); padding: 8px 8px 8px 12px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel-2); box-shadow: var(--shadow); color: var(--text); font: 500 12px/var(--lead-dense) var(--sans); pointer-events: none; }
+/* Its words come into a place that is there already, or they are not read out. */
+.message:has(#files-status:empty) { padding: 0; border: 0; box-shadow: none; }
+.message:has(#files-status:empty) button { display: none; }
+#files-status { margin: 0; max-height: 40vh; overflow: auto; overflow-wrap: anywhere; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+#files-status.long { pointer-events: auto; }
+.message button { flex: none; display: grid; place-items: center; width: var(--control-h-small); height: var(--control-h-small); margin: -2px 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; pointer-events: auto; }
+.message button:hover { color: var(--text); }
+.message button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+.message svg { width: var(--control-icon-small); height: var(--control-icon-small); }
+/* Lower while a drag of a Part has nothing to say there */
+main:has(#part-note[hidden]) ~ .message { bottom: calc(var(--gutter) + 14px); }
+/* A Replay build shows the film being made, nothing else */
+main[data-replay] ~ .message { display: none; }

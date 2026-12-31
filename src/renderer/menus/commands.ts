@@ -29,6 +29,7 @@ const LIST = [
   {
     label: 'File',
     items: [
+      { id: 'home', label: 'Home' },
       { id: 'new-project', label: 'New project' },
       { id: 'new-from-template', label: 'New from template...' },
       { id: 'save-template', label: 'Save as Template...' },
@@ -67,13 +68,13 @@ const LIST = [
       { id: 'nudge-on-10', label: 'Nudge 10 Frames later', keys: ['Shift+Period'], repeat: true, edits: true },
       { id: 'part-edit', label: 'Edit the Part' },
       { id: 'part-point', label: 'Add or remove a point of the Part here', keys: ['Shift+K'], edits: true },
-      { id: 'part-back', label: "Put Part back to the Scene's values", edits: true },
+      { id: 'part-back', label: "Put Part back to the clip's values", edits: true },
       '-',
       { id: 'split', label: 'Split at the playhead', keys: ['Mod+B'], edits: true },
-      { id: 'trim-start', label: 'Trim start to the playhead', keys: ['Alt+BracketLeft'], edits: true },
-      { id: 'trim-end', label: 'Trim end to the playhead', keys: ['Alt+BracketRight'], edits: true },
-      { id: 'pick-start', label: 'Pick the start of the Scene', keys: ['Shift+BracketLeft'] },
-      { id: 'pick-end', label: 'Pick the end of the Scene', keys: ['Shift+BracketRight'] },
+      { id: 'trim-start', label: 'Cut before the playhead', keys: ['Alt+BracketLeft', 'Q'], edits: true },
+      { id: 'trim-end', label: 'Cut after the playhead', keys: ['Alt+BracketRight', 'W'], edits: true },
+      { id: 'pick-start', label: 'Pick the start of the clip', keys: ['Shift+BracketLeft'] },
+      { id: 'pick-end', label: 'Pick the end of the clip', keys: ['Shift+BracketRight'] },
       '-',
       { id: 'note', label: 'New Note', keys: ['N'] },
       { id: 'pen', label: 'Pencil Note', keys: ['P'] },
@@ -87,7 +88,7 @@ const LIST = [
     ],
   },
   {
-    label: 'Scene',
+    label: 'Clip',
     items: [
       { id: 'play', label: 'Play', keys: ['Space'] },
       { id: 'previous-frame', label: 'Previous Frame', keys: ['ArrowLeft'], repeat: true },
@@ -101,26 +102,27 @@ const LIST = [
       { id: 'range-clear', label: 'Clear the range', keys: ['Shift+X'] },
       { id: 'loop', label: 'Loop', keys: ['Shift+L'] },
       '-',
-      { id: 'previous-scene', label: 'Previous Scene' },
-      { id: 'next-scene', label: 'Next Scene' },
-      { id: 'move-earlier', label: 'Move Scene earlier', keys: ['Alt+ArrowLeft'], edits: true },
-      { id: 'move-later', label: 'Move Scene later', keys: ['Alt+ArrowRight'], edits: true },
-      { id: 'delete-scene', label: 'Delete Scene...', keys: ['Delete', 'Backspace'], edits: true },
-      { id: 'put-back', label: 'Put a removed Scene back', edits: true },
+      { id: 'previous-scene', label: 'Previous clip' },
+      { id: 'next-scene', label: 'Next clip' },
+      { id: 'move-earlier', label: 'Move clip earlier', keys: ['Alt+ArrowLeft'], edits: true },
+      { id: 'move-later', label: 'Move clip later', keys: ['Alt+ArrowRight'], edits: true },
+      { id: 'delete-scene', label: 'Delete clip...', keys: ['Delete', 'Backspace'], edits: true },
+      { id: 'put-back', label: 'Put a removed clip back', edits: true },
       '-',
       { id: 'speed', label: 'Speed...', keys: ['Shift+F'], edits: true },
       { id: 'hold', label: 'Hold the picture at the playhead', keys: ['H'], edits: true },
-      { id: 'scene-off', label: 'Turn Scene off', keys: ['V'], edits: true },
+      { id: 'scene-off', label: 'Turn clip off', keys: ['V'], edits: true },
       { id: 'join', label: 'Join at the cut', edits: true },
       { id: 'join-fade', label: 'Cross fade at the cut', keys: ['Shift+J'], edits: true },
+      { id: 'effects', label: 'Transitions, effects and colour', keys: ['E'] },
       '-',
       // A Frame at a time, ten with Shift. One key rolls the cut that is picked, or with no end picked slides the Scene.
       { id: 'roll-back', label: 'Roll the cut a Frame earlier', keys: ['Alt+Comma', 'Shift+Alt+Comma'], repeat: true, edits: true },
       { id: 'roll-on', label: 'Roll the cut a Frame later', keys: ['Alt+Period', 'Shift+Alt+Period'], repeat: true, edits: true },
-      { id: 'slide-back', label: 'Slide Scene a Frame earlier', instead: 'roll-back', repeat: true, edits: true },
-      { id: 'slide-on', label: 'Slide Scene a Frame later', instead: 'roll-on', repeat: true, edits: true },
-      { id: 'slip-scene-back', label: 'Slip Scene a Frame earlier', instead: 'slip-back', repeat: true, edits: true },
-      { id: 'slip-scene-on', label: 'Slip Scene a Frame later', instead: 'slip-on', repeat: true, edits: true },
+      { id: 'slide-back', label: 'Slide clip a Frame earlier', instead: 'roll-back', repeat: true, edits: true },
+      { id: 'slide-on', label: 'Slide clip a Frame later', instead: 'roll-on', repeat: true, edits: true },
+      { id: 'slip-scene-back', label: 'Slip clip a Frame earlier', instead: 'slip-back', repeat: true, edits: true },
+      { id: 'slip-scene-on', label: 'Slip clip a Frame later', instead: 'slip-on', repeat: true, edits: true },
       '-',
       { id: 'post-to', label: 'Post to', edits: true },
       { id: 'safe-zone', label: 'Show safe zone', keys: ['S'] },
@@ -129,17 +131,18 @@ const LIST = [
       { id: 'editable-prompt', label: ASK_LABELS.editable },
       { id: 'restyle-prompt', label: ASK_LABELS.redraw },
       { id: 'part-lanes', label: 'Show Part Lanes' },
-      { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+'], repeat: true },
-      { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-'], repeat: true },
+      { id: 'zoom-in', label: 'Zoom in on the Timeline', keys: ['+', 'Mod++'], repeat: true },
+      { id: 'zoom-out', label: 'Zoom out of the Timeline', keys: ['-', 'Mod+-'], repeat: true },
       { id: 'zoom-fit', label: 'Fit the Timeline', keys: ['Shift+Z'] },
     ],
   },
   {
     label: 'Sound',
     items: [
+      { id: 'voice', label: 'Voice...' },
       { id: 'add-audio', label: 'Add audio at the playhead', edits: true },
       { id: 'mute', label: 'Mute audio', keys: ['M'] },
-      { id: 'sound-follows', label: 'Sound follows the Scenes', edits: true },
+      { id: 'sound-follows', label: 'Sound follows the clips', edits: true },
       '-',
       { id: 'slip-back', label: 'Slip sound a Frame earlier', keys: ['BracketLeft'], repeat: true, edits: true },
       { id: 'slip-on', label: 'Slip sound a Frame later', keys: ['BracketRight'], repeat: true, edits: true },
@@ -151,6 +154,7 @@ const LIST = [
       { id: 'add-point', label: 'Add volume point at the playhead', edits: true },
       { id: 'remove-point', label: 'Remove volume point at the playhead', edits: true },
       '-',
+      { id: 'free-sound', label: 'Take the sound off its clip', edits: true },
       { id: 'mute-sound', label: 'Mute selected sounds', edits: true },
       { id: 'solo-sound', label: 'Solo selected sounds (listening only)' },
       { id: 'lock-sound', label: 'Lock selected sounds', edits: true },
@@ -160,6 +164,8 @@ const LIST = [
     label: 'Crew',
     items: [
       { id: 'connect', label: 'Connect my AI program' },
+      { id: 'your-crew', label: 'Your Crew' },
+      { id: 'panels-back', label: 'Put the panels back' },
       { id: 'live-cursors', label: 'Live cursors' },
       { id: 'crew-sounds', label: 'Crew sounds' },
       { id: 'replay-build', label: 'Replay build', keys: ['R'] },
@@ -278,6 +284,12 @@ const keyText = (key: string, mac: boolean) => {
   return parts.join(mac ? '' : '+')
 }
 
+/** The keys of a command as they are written on this keyboard. */
+export const keysOf = (id: CommandId, mac: boolean) => {
+  const row = rows.find((r) => r.id === id)!
+  return (row.keys ?? rows.find((r) => r.id === row.instead)?.keys ?? []).map((k) => keyText(k, mac)).join(' or ')
+}
+
 /** Every command with a key, menu by menu, for the Guide: from the list itself, so it has them all. */
 export const keyList = (mac: boolean) =>
   MENUS.map((m) => ({
@@ -313,6 +325,12 @@ let changed = () => {}
 /** What the menus show may have changed. Cheap to call often: watchers hear once per batch, and only of a real change. */
 export const menusChanged = () => changed()
 
+/** A command as a button beside a menu has it. */
+export const commandNow = (id: CommandId) => ({ label: commands[id]?.label?.() ?? rows.find((r) => r.id === id)!.label, enabled: can(commands[id]) && !commands[id]?.gone?.(), checked: commands[id]?.checked?.() })
+const also: (() => void)[] = []
+/** Called when what the menus show has changed. */
+export const watchCommands = (f: () => void) => void also.push(f)
+
 let behind = (_el: HTMLElement) => false
 /** Focuses what a screen starts with. Under an open menu it waits: the menu stays, and the focus goes there after it. */
 export const focusFirst = (el: HTMLElement) => void (behind(el) || el.focus())
@@ -332,6 +350,7 @@ export function watchMenus(mac: boolean, seen: (model: MenuModel) => void, typin
       if (now === last) return
       last = now
       seen(model)
+      for (const f of also) f()
     })
   }
   changed()

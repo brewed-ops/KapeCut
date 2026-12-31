@@ -1,0 +1,40 @@
+/* The Effects tab (ADR 0032) at the left: the tiles, and what a press goes on. */
+#effects p { margin: 0; color: var(--muted); font-size: 11px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
+.fx-finder { flex: none; display: grid; gap: 4px; padding: 2px 9px 6px; }
+#effects .kinds button { height: var(--control-h-small); padding: 0 6px; border: 0; border-radius: var(--radius); background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); cursor: pointer; }
+#effects .kinds button:hover { color: var(--text); }
+#effects .kinds button[aria-pressed='true'] { background: var(--panel-2); color: var(--accent); }
+#fx-search { width: 100%; height: var(--control-h-small); padding: 0 var(--control-pad-x-small); border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel-2); color: var(--text); font: 500 11px/var(--lead-label) var(--sans); }
+#fx-search::placeholder { color: var(--dim); }
+
+.fx-scroll { flex: 1 1 0; min-height: 96px; padding: 2px 9px 9px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
+.fx-scroll h3 { margin: 8px 0 5px; color: var(--dim); font: 500 10px/var(--lead-label) var(--mono); letter-spacing: var(--track-mono); }
+.fx-scroll h3:first-child { margin-top: 2px; }
+.fx-group { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px 6px; }
+.fx-tile { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 11px/var(--lead-label) var(--sans); text-align: left; cursor: pointer; }
+.fx-tile[draggable='true'] { cursor: grab; }
+.fx-tile canvas { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; outline: 1px solid var(--frame); outline-offset: -1px; background: var(--stage); }
+.fx-tile span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fx-tile:hover { color: var(--text); }
+.fx-tile[aria-pressed='true'] { color: var(--accent); }
+.fx-tile[aria-pressed='true'] canvas { outline: 2px solid var(--accent); }
+
+.fx-foot { flex: none; display: grid; gap: 4px; padding: 7px 9px 9px; border-top: 1px solid var(--frame); }
+#fx-flash { flex: none; padding: 7px 9px; border-top: 1px solid var(--frame); color: var(--accent); }
+.fx-where { display: flex; gap: 2px; margin-left: -6px; }
+#effects .fx-where button { white-space: nowrap; }
+
+#effects :is(button, input):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.strips > .fx-drop { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* The effects over the film on the Timeline: a row there while the film has one, as the markers'. */
+.stretch-lane { flex: none; position: relative; height: calc(var(--rows, 1) * 15px - 2px); }
+.tl-track:has(> .stretch-lane[data-lane]) { gap: 2px; }
+.stretch-lane button { position: absolute; top: calc(var(--row, 0) * 15px); height: 13px; padding: 0 8px; border: 1px solid var(--dim); border-radius: 3px; background: var(--panel-2); color: var(--text); font: 600 9px/var(--lead-label) var(--sans); text-align: left; overflow: hidden; cursor: grab; touch-action: none; }
+.stretch-lane button:active:not(:disabled) { scale: none; }
+.stretch-lane .picked::after { content: ''; position: absolute; inset: -1px; border: 2px solid var(--accent); border-radius: inherit; pointer-events: none; }
+.stretch-lane span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stretch-lane i { position: absolute; top: 0; bottom: 0; width: min(6px, 34%); cursor: ew-resize; }
+.stretch-lane i.start { left: 0; border-left: 2px solid var(--muted); }
+.stretch-lane i.end { right: 0; border-right: 2px solid var(--muted); }
+.stretch-lane button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 1px; z-index: 1; }

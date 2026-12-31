@@ -24,12 +24,13 @@ it('ends in one plain sentence and what to do next', () => {
   expect(end({ kind: 'failed', reason: 'wrong-plan', message: 'x' }).next).toEqual(['another'])
   expect(end({ kind: 'failed', reason: 'old', message: 'x' }).next).toEqual(['update', 'another'])
   expect(end({ kind: 'failed', reason: 'settings', message: 'x' }).next).toEqual(['another', 'go-on'])
-  expect(end({ kind: 'plan-used-up', message: 'x' }).next).toEqual(['go-on', 'another'])
+  expect(end({ kind: 'plan-used-up', message: 'x.' })).toEqual({ text: 'x. What is there is yours: you can change and export it by hand.', next: ['go-on', 'another', 'by-hand'] })
+  expect(end({ kind: 'plan-used-up', message: 'x.' }, false).text).toBe('x. You can also make the film yourself.')
 })
 
 it('the other AI comes first when it is signed in and the one that worked cannot go on', () => {
   const next = (e: AgentEvent) => runSays(news({ kind: 'started' }, e), true, '', true).next
-  expect(next({ kind: 'plan-used-up', message: 'x' })).toEqual(['another', 'go-on'])
+  expect(next({ kind: 'plan-used-up', message: 'x' })).toEqual(['another', 'go-on', 'by-hand'])
   expect(next({ kind: 'needs-sign-in', message: 'x' })).toEqual(['another', 'sign-in'])
   expect(next({ kind: 'failed', reason: 'wrong-plan', message: 'x' })).toEqual(['another'])
   expect(next({ kind: 'failed', reason: 'stopped', message: 'x' })).toEqual(['go-on'])

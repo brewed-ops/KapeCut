@@ -101,9 +101,9 @@ it('a step with nothing left to take back is dropped, so the one before it comes
 it('what cannot be undone says so once, before the edits under it can be reached', () => {
   const f = film()
   f.edit('Move sound', { n: 1 })
-  f.list.addFixed('Delete Scene', 'Its page is in the trash')
-  expect(f.list.names()).toEqual({ undo: { name: 'Delete Scene', cannot: 'Its page is in the trash' } })
-  expect(f.go('undo')).toEqual({ name: 'Delete Scene', cannot: 'Its page is in the trash' })
+  f.list.addFixed('Delete clip', 'Its page is in the trash')
+  expect(f.list.names()).toEqual({ undo: { name: 'Delete clip', cannot: 'Its page is in the trash' } })
+  expect(f.go('undo')).toEqual({ name: 'Delete clip', cannot: 'Its page is in the trash' })
   expect(f.now()).toEqual({ n: 1 })
   expect(f.list.names()).toEqual({ undo: { name: 'Move sound' } })
   f.go('undo')

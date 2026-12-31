@@ -1,6 +1,7 @@
 import { $ } from '../dom'
 import { menusChanged, provide } from '../menus/commands'
 import type { FilmBeat } from '../viewer/events'
+import { isCaption, isOver, laneOf } from '../over/over'
 import { PART_LANES, type FilmPart } from '../viewer/parts'
 import { frameAt, frameCount } from '../viewer/project-time'
 import { wireMovesLane } from './moves-lane'
@@ -9,11 +10,15 @@ import { partRows } from './part-rows'
 const CLEAR = 13 // px from an end of a clip to the middle of a point: a trim handle and half a point
 const TINY = 2 * CLEAR + 12 // px: a clip narrower than this has no room for a press beside its points, so it gets theirs
 
+/** What a row of the Timeline is called beside it. */
+export const rowName = (lane: string) => ({ over: 'on top', scenes: 'clips' })[lane] ?? lane
+
 /**
  * The Part Lanes (#72, ADR 0009): a row per kind of Part in #part-lanes, between the Scene strips and the Audio lanes,
  * with a clip per Part; Parts of a Lane that are on together get a row of it each (part-rows.ts). Shown once a Scene has
  * Parts, until the user hides them. An element with data-lane="<name>" gets its label at the Timeline's left from
  * timeline-ui.ts. Their styles are part-lanes.css.
+ * Captions and what lies over the film have a row each above the clips (part-lanes.css), whatever the button says.
  * The moves Lane under them comes and goes with them; a film with beats but no Parts has it alone.
  * A clip of a Part that can be edited has an end to grab at either side; part-drag.ts moves it.
  * goTo: shows a clip's first Frame and picks it, from the keyboard. picked: whether it is. changed: the rows came or went, so the Timeline lays out anew.
@@ -64,10 +69,11 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     const active = document.activeElement
     const focused = clips.find((c) => c.el.contains(active))?.key
     const onPoint = active instanceof HTMLElement ? active.dataset.n : undefined
-    clips = (seen ? all : []).map((part, i) => {
+    const own = (part: FilmPart) => isOver(part) || isCaption(part) // the user's: in sight also while the Parts of the clips are not
+    clips = all.flatMap((part, i) => (seen || own(part) ? [{ part, i }] : [])).map(({ part, i }) => {
       const key = keys[i]
       // One that a drag brings into another Strip has no row yet: it waits in the first.
-      const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(part.lane) ?? 1 } : placed.get(part)!
+      const { row, rows } = kept ? { row: kept.rows.get(key) ?? 0, rows: kept.lanes.get(laneOf(part)) ?? 1 } : placed.get(part)!
       const el = Object.assign(document.createElement('button'), { title: `${part.label}, ${part.start.toFixed(2)}s to ${part.end.toFixed(2)}s${part.edited ? '\nChanged by hand. Edit > Put Part back takes that out' : ''}` })
       el.append(Object.assign(document.createElement('span'), { textContent: part.label })) // a Scene's own words: text, never markup
       if (ghosts.includes(part)) {
@@ -96,16 +102,16 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     clipOf = new Map(clips.map((c) => [c.part, c]))
     const last = new Map<string, (typeof clips)[number]>()
     for (const c of clips) {
-      const key = `${c.part.lane} ${c.row}`
+      const key = `${laneOf(c.part)} ${c.row}`
       const before = last.get(key)
       if (before && !kept) before.next = c.part.start
       last.set(key, c)
     }
     box.replaceChildren(
-      ...(clips.length ? PART_LANES : []).map((lane) => {
+      ...(clips.length ? [...(all.some(isCaption) ? ['captions' as const] : []), ...(all.some(isOver) ? ['over' as const] : []), ...(seen && all.some((part) => !own(part)) ? PART_LANES : [])] : []).map((lane) => {
         const row = document.createElement('div')
         row.dataset.lane = lane
-        const own = clips.filter((c) => c.part.lane === lane)
+        const own = clips.filter((c) => laneOf(c.part) === lane)
         row.style.setProperty('--rows', String(kept?.lanes.get(lane) ?? own[0]?.rows ?? 1))
         row.append(...own.map((c) => c.el)) // in film order, so Tab goes by time
         return row
@@ -134,7 +140,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     },
     /** Parts are being dragged, or no more. */
     hold(on: boolean) {
-      kept = on ? { rows: new Map(clips.map((c) => [c.key, c.row])), lanes: new Map(clips.map((c) => [c.part.lane, c.rows])) } : undefined
+      kept = on ? { rows: new Map(clips.map((c) => [c.key, c.row])), lanes: new Map(clips.map((c) => [laneOf(c.part), c.rows])) } : undefined
       stale = true
     },
     /** Another selection. */

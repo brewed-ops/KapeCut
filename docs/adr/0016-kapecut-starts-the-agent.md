@@ -3,7 +3,7 @@
 **Why.** Until now the user started an Agent in a terminal and pasted a prompt (ADR 0005, 0008). Most people who want a video
 cannot do that. So a button in KapeCut may now start the Agent the user already has: Claude Code or Codex. This changes that one
 point. Files stay the truth: Scenes, the handshake, the Session file and the Activity log work as before, and so does an Agent
-started by hand. There is still no server and no account of ours.
+started by hand. There is still no server and no account of ours. ADR 0028 adds Google's program and a model by the user's API key.
 
 **What it does.** One **Run** at a time, only after the user pressed a button. `agents.ts` knows each program's flags and reads its
 lines, `agent-run.ts` starts and ends it, `agent-bridge.ts` is the page's side. The unmodified program is found on PATH and started

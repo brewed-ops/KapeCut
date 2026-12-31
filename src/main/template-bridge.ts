@@ -8,9 +8,10 @@ import { exporting } from './export'
 import { ranged } from './ranged'
 import { fileUnder } from './file-under'
 import { writeWhole } from './owned-writes'
+import { dropPack, handlePacks } from './pack-bridge'
 import { addFixed } from './project-files'
 import { dropOldStages, dropStage, encodedIn, finishTemplate, lookAtFilm, renameTemplate, stageTemplate, type Loaded, type Pick, type Stage } from './save-template'
-import { changeStyle, dropStyle, listAllTemplates, readStyle, templateAt, type Roots } from './templates'
+import { changeStyle, dropStyle, listAllTemplates, ownId, readStyle, templateAt, type Roots } from './templates'
 
 // What the page may do with Templates (ADR 0011): the wall, the Style, and the user's own (#85). The page names a Template by
 // its id on the list, and a file of the open film by its place in the Project; never a path.
@@ -108,14 +109,15 @@ export function handleTemplates(roots: Roots, projectDir: () => string | null, r
     if (was?.stage) await dropStage(was.stage.dir)
     return was?.stage?.lost() ?? []
   }
-  // A page that reloads or crashes never ends its save.
+  // A page that reloads or crashes never ends its save, nor answers for the pack it opened.
   const watched = new WeakSet<WebContents>()
   const watch = (page: WebContents) => {
     if (watched.has(page)) return
     watched.add(page)
-    const drop = () => void stop().catch((e) => log(`Could not remove a half-saved Template: ${e}`))
+    const drop = () => void Promise.all([stop(), dropPack()]).catch((e) => log(`Could not remove a half-saved Template: ${e}`))
     page.on('did-navigate', drop).on('render-process-gone', drop).on('destroyed', drop)
   }
+  handlePacks({ own, list, mine, idOf: ownId, watch })
   const running = () => {
     if (!job?.stage || !job.file) throw new Error('No Template is being saved')
     return { ...job, stage: job.stage, file: job.file }

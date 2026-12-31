@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { boxOf } from './box'
 import { answerSave, launch } from './launch'
-import { item, native, open, pick as pickItem } from './menu'
+import { crewTab, item, native, open, pick as pickItem } from './menu'
 import { pngPixel } from './scene-pixel'
 
 // A Part changed on the Stage and in the Motion panel (#103). The card holds the words; the dot is apart from both and gives no
@@ -81,7 +81,7 @@ test('a click on the Stage picks the Part, the same as on the Timeline; a second
     await expect(tag(page)).toHaveText('Hello')
     await expect(clip(page, 'Hello')).toHaveClass(/picked/)
     await expect(page.locator('#tl-selected')).toHaveText('1 Part selected')
-    await expect(page.locator('#motion-part')).toHaveText('Hello')
+    await expect(page.locator('#controls-name')).toHaveText('Hello')
     await expect(page.locator('#part-stage .handle:visible')).toHaveCount(4)
     // It lies on the card, and says so.
     await expect(page.locator('#part-stage .next')).toHaveText('1 of 2')
@@ -232,7 +232,7 @@ test('the arrow keys move it by a pixel, with Shift by ten, and step Frames agai
     await page.keyboard.press('Shift+ArrowDown')
     await expect.poll(() => edits(dir)).toEqual({ dot: { x: 851, y: 110 } })
     await page.keyboard.press('Delete')
-    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its Scene/)
+    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its clip/)
     await page.keyboard.press('Escape')
     await expect(frames(page)).toHaveCount(0)
     await page.keyboard.press('ArrowRight')
@@ -457,7 +457,7 @@ test('a Part that cannot be edited says so and offers the prompt; a Replay build
     await expect(page.locator('#part-note')).toBeVisible()
     await expect(page.locator('#part-note')).toContainText('"old" cannot be moved by hand yet')
     await expect(page.locator('#part-note-prompt')).toBeVisible()
-    await expect(page.locator('#motion-locked')).toBeVisible()
+    await expect(page.locator('#film-editable')).toBeVisible()
     expect(edits(dir)).toBeUndefined()
   }, { scenes: ['a.html', 'old.html'] }))
 
@@ -475,7 +475,7 @@ for (const [w, h] of [[1600, 900], [1080, 1920]] as const)
         for (const [label, x, y] of [['A line', 150, 80], ['card', w - 60, h - 60]] as const) {
           await click(page, w / 2, h - 30, w)
           await click(page, x, y, w)
-          await expect(page.locator('#motion-part')).toContainText(label)
+          await expect(page.locator('#controls-name')).toContainText(label)
           await expect(page.locator('#part-controls')).toBeVisible()
           const s = await boxOf(page.locator('#stage'))
           const parts = await page.locator('#part-stage .handle:visible, #part-stage .tag').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
@@ -487,7 +487,7 @@ for (const [w, h] of [[1600, 900], [1080, 1920]] as const)
           const cut = await page.locator('#part-controls, #part-controls :is(.row, label, .eases button, .eases .name, .head)').evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.className || el.textContent))
           expect(cut).toEqual([])
           if (width === 1440) expect(await page.locator('#part-controls').evaluate((el) => el.scrollHeight - el.clientHeight - (el.querySelector<HTMLElement>('.past:not([hidden])')?.offsetHeight ?? 0)), 'all of it shows').toBeLessThanOrEqual(4)
-          expect(await page.locator('#motion > .titlebar').first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+          expect(await page.locator('#controls > .titlebar').first().evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
         }
       }
     }, { w, h }))
@@ -520,15 +520,15 @@ for (const way of ['the menu', 'the key, in a drag'] as const)
     rmSync(out, { force: true })
   })
 
-test('Edit the Part, in the Edit menu, opens the Motion panel at the first field of the picked Part', () =>
+test('Edit the Part, in the Edit menu, brings the controls back at the first field of the picked Part', () =>
   withFilm(async (page, dir) => {
     await open(page, 'Edit')
     await expect(item(page, 'Edit the Part')).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     await clip(page, 'dot').click()
-    await page.setViewportSize({ width: 1000, height: 600 }) // the side panels share one column as tabs
-    await page.getByRole('tab', { name: 'Notes' }).click()
-    await expect(page.locator('#motion')).toBeHidden()
+    await page.setViewportSize({ width: 1000, height: 600 })
+    await crewTab(page, 'Notes')
+    await expect(page.locator('#part-controls')).toBeHidden()
     await pickItem(page, 'Edit', 'Edit the Part')
     await expect(control(page, 'Left')).toBeFocused()
     await page.keyboard.press('ControlOrMeta+a')

@@ -70,6 +70,8 @@ export function knownProjects(file: string, before: () => string[]) {
       return !!found
     },
     add,
+    /** Where they were seen last. */
+    paths: () => list().map((k) => k.path),
   }
 }
 

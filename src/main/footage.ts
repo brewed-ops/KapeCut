@@ -8,6 +8,7 @@ import { staysUnder } from './file-under'
 import { forgetCopied, markCopied, move, readToChange, writeAtomic } from './owned-writes'
 import { makeReady, roomFor, type Picture } from './convert'
 import { putFile } from './film/files'
+import { readFlac } from './flac-part'
 import { fontName, kindOf, looksOwn, PLAYS, SOUND_EXT, svgWhole, whyNot, type Kind } from './footage-kinds'
 import { readerOf, run } from './reference'
 import type { Trash } from './templates'
@@ -22,8 +23,8 @@ const HOME = '.kapecut'
 const FOLDER = 'footage'
 const LIST = 'footage.json'
 const STAGED = 'footage-new-'
-const MAX_BYTES = 4 * 2 ** 30
-const MAX_MINUTES = 20 // a film may use all of a voice, and what it uses is in memory: up to 23 MB a minute
+const MAX_BYTES = 32 * 2 ** 30 // over an hour as a phone films it. What the disk has room for is looked at too
+const MAX_MINUTES = 120 // its voice is decoded a stretch at a time (ADR 0031), and its wave is 50 numbers a second
 const MAX_FOLLOW = 10 // minutes: every Frame of it is looked at (#116)
 const MAX_CLIPS = 500 // files of any kind
 const MAX_IMAGE = 100 * 2 ** 20
@@ -33,6 +34,7 @@ const MAX_FONT = 30 * 2 ** 20
 /** Where the small pictures of the user's pictures and fonts are, one for each. */
 export const SMALL = `${HOME}/small`
 const MARGIN = 200 * 2 ** 20 // bytes left free on the disk
+const NO_ROOM = 2 ** 20 // bytes: the disk is as good as full
 const VOICE_RATE = 200_000 // bytes a second, the most a voice takes on the disk
 
 const FULL = 'the disk is full. Make some room, then add it again'
@@ -46,6 +48,8 @@ type Found = { path: string; name: string; size: number; when: number; gone: boo
 type Kept = Clip & { size?: number; when?: number }
 
 const there = async (path: string) => !!(await lstat(path).catch(() => null))
+/** The same, but one that cannot be looked at now, as in a folder a cloud keeps, counts as there: what goes off the list for that would never come back. */
+const notGone = (path: string) => lstat(path).then(() => true, (e: NodeJS.ErrnoException) => !['ENOENT', 'ENOTDIR'].includes(e.code ?? ''))
 
 /** True for a file on disk that KapeCut takes as one of the user's own by what is in it, and a folder that holds one. */
 export async function isOwn(path: string): Promise<boolean> {
@@ -84,13 +88,13 @@ const home = (project: string) => {
 /** An Asset and the file it was made from. music: it was looked at, and is no voice. */
 type KeptAsset = Asset & { size?: number; when?: number; music?: true }
 type List = { clips: Kept[]; files: KeptAsset[] }
-/** What is on the list and still on the disk. Throws when that cannot be read: every change of the list starts from here. */
+/** What is on the list and not gone from the disk. Throws when that cannot be read: every change of the list starts from here. */
 async function readList(project: string): Promise<List> {
   const { clips, files } = (await readToChange(join(home(project), LIST), 2 ** 20)) ?? {}
   // Anyone can write there: only plain names in footage/ count.
   const own = (path: unknown) => typeof path === 'string' && /^footage\/[^/\\]+$/.test(path) && !/^footage\/\.+$/.test(path)
   const good = (c: Kept | null) => !!c && own(c.file) && (c.voice === null || own(c.voice)) && typeof c.name === 'string' && [c.seconds, c.width, c.height].every(Number.isFinite)
-  const is = async (path: string) => staysUnder(project, join(project, path)) && (await there(join(project, path)))
+  const is = async (path: string) => staysUnder(project, join(project, path)) && (await notGone(join(project, path)))
   const list: List = { clips: [], files: [] }
   for (const c of Array.isArray(clips) ? clips : []) if (good(c) && (await is(c.file)) && (!c.voice || (await is(c.voice)))) list.clips.push(c)
   for (const f of Array.isArray(files) ? files : []) {
@@ -244,20 +248,25 @@ export const moveClip = (project: string, file: unknown) =>
     if (clip) await writeList(project, { clips: kept.filter((c) => c !== clip), files })
   })
 
-/** The picture of a clip (null: none), its length in seconds (0: not known), and which sound to take. */
-async function probe(file: string, input: string[], stop: AbortSignal) {
+const LATE = 0.1 // seconds: a file that starts later than this was cut out of a longer one
+/** The picture of a clip (null: none), its length in seconds (0: not known), which sound to take, and the second it starts at when that is not 0. timed: its times are kept, so that second counts. */
+async function probe(file: string, input: string[], stop: AbortSignal, timed = false) {
   let out = ''
-  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,color_space,color_transfer,field_order:stream_disposition=attached_pic:format=duration', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
-  type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string; color_space?: string; color_transfer?: string; field_order?: string; disposition?: { attached_pic?: number } }
-  const { streams = [], format } = JSON.parse(out) as { streams?: Stream[]; format?: { duration?: string } }
-  const seconds = Number(format?.duration) || 0
+  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,color_space,color_transfer,field_order,start_time:stream_disposition=attached_pic:format=duration,start_time', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
+  type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string; color_space?: string; color_transfer?: string; field_order?: string; start_time?: string; disposition?: { attached_pic?: number } }
+  const { streams = [], format } = JSON.parse(out) as { streams?: Stream[]; format?: { duration?: string; start_time?: string } }
   const video = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic)
+  // Sound that begins a moment before the picture has only its own lead-in there.
+  const [starts, shows] = [Number(format?.start_time) || 0, Number(video?.start_time) || 0]
+  const start = !timed || starts < LATE ? 0 : shows - starts < LATE ? Math.max(starts, shows) : starts
+  const end = Number(format?.duration) || 0
+  const seconds = end > start ? end - start : end // some files give their end for their length
   const [n, d] = (video?.avg_frame_rate ?? '').split('/').map(Number)
   const picture: Picture | null = video ? { width: video.width ?? 0, height: video.height ?? 0, rate: n > 0 && d > 0 ? Math.min(240, n / d) : 30, seconds, matrix: video.color_space, transfer: video.color_transfer, interlaced: /^(tt|bb|tb|bt)$/.test(video.field_order ?? '') } : null
   const sounds = streams.filter((s) => s.codec_type === 'audio')
   // Newer phones write a second sound that ffmpeg has no name for, beside the plain one.
   const take = Math.max(0, sounds.findIndex((s) => s.codec_name && s.codec_name !== 'unknown'))
-  return { picture, sound: sounds.length > 0, take, codec: sounds[take]?.codec_name ?? '', seconds }
+  return { picture, sound: sounds.length > 0, take, codec: sounds[take]?.codec_name ?? '', seconds, start }
 }
 
 /** A name a Scene can write in its page as it is: letters, numbers, dots, dashes. */
@@ -289,6 +298,7 @@ type Options = {
 export async function takeFootage(project: string, paths: string[], o: Options): Promise<Taken> {
   const room = o.room ?? (async () => ((s) => s.bavail * s.bsize)(await statfs(project)))
   const done: Taken = { added: [], already: [], refused: [], stopped: false }
+  const unheard: NonNullable<Taken['unheard']> = []
   const dir = home(project)
   const follow = o.into === 'follow'
   if (follow && paths.length !== 1) throw new Error('Pick one video to follow. Everything else goes in Your files')
@@ -329,7 +339,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
         if (same) done.already.push(asClip(same))
         else if (has) done.already.push(asAsset(has))
         else {
-          const clip = await takeOne(project, f, tmp, { ...o, room, progress, into: o.into ?? 'footage' })
+          const clip = await takeOne(project, f, tmp, { ...o, room, progress, into: o.into ?? 'footage', unheard: (part) => unheard.push({ name: f.name, part }) })
           done.added.push(clip)
         }
       } catch (e) {
@@ -349,7 +359,7 @@ export async function takeFootage(project: string, paths: string[], o: Options):
     if (isNew) await rmdir(dir).catch(() => {})
     if (noFolder) await rmdir(join(project, FOLDER)).catch(() => {})
   }
-  return { ...done, stopped: o.signal.aborted }
+  return { ...done, ...(unheard.length && { unheard }), stopped: o.signal.aborted }
 }
 
 const copyTo = (f: Found, to: string, signal: AbortSignal, each: (part: number) => void) => {
@@ -456,10 +466,10 @@ async function takeAsset(project: string, f: Found, kind: Exclude<Kind, { what: 
 const isLogo = (name: string) => /(^|[^\p{L}])logo/iu.test(name)
 
 /** Makes one clip and its voice in tmp, then moves both into footage/. */
-async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 'progress' | 'room'> & { room: () => Promise<number> } & { progress: (part: number, making?: boolean) => void }): Promise<Own> {
+async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 'progress' | 'room'> & { room: () => Promise<number>; progress: (part: number, making?: boolean) => void; unheard: (part: boolean) => void }): Promise<Own> {
   if (f.gone) throw new Unusable('it is not there any more')
   if (!f.size) throw new Unusable('it is empty')
-  if (f.size > MAX_BYTES) throw new Unusable('it is over 4 GB. Use a shorter clip')
+  if (f.size > MAX_BYTES) throw new Unusable('it is over 32 GB. Use a shorter clip')
   const follow = o.into === 'follow'
   const kind = await kindOf(f.path)
   if (kind === undefined) throw new Unusable('KapeCut may not read it')
@@ -474,15 +484,16 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
   const opens = kind.reader === 'mov' || kind.reader === 'matroska' // the app has a reader for it
   // The reader is named: a text that is really a playlist would have ffmpeg open other files.
   const input = ['-protocol_whitelist', 'file', '-f', kind.reader]
-  // The times of the file are kept (copyts), so second 0 of the voice is second 0 of the picture: a clip trimmed on a phone
-  // still holds what was cut off. The other kinds may start at any second: there ffmpeg counts both from the first.
-  const timed = [...(opens ? ['-copyts'] : []), ...input, '-i']
   const broken = (e: unknown) => {
     if (o.signal.aborted || (e as NodeJS.ErrnoException).code === 'ENOSPC') throw e
     console.error(`[kapecut] A clip could not be read: ${e instanceof Error ? e.message : e}`)
     throw new Unusable('it is broken or not complete')
   }
-  const info = await probe(f.path, [...input, '-i'], o.signal).catch(broken)
+  const info = await probe(f.path, [...input, '-i'], o.signal, opens).catch(broken)
+  // The times of the file are kept (copyts), so second 0 of the voice is second 0 of the picture: a clip trimmed on a phone
+  // still holds what was cut off. One cut out of a long recording counts from where it starts. The other kinds may start at any
+  // second: there ffmpeg counts both from the first.
+  const timed = [...(opens ? ['-copyts', ...(info.start ? ['-itsoffset', String(-info.start)] : [])] : []), ...input, '-i']
   if (!info.picture && info.sound && !follow) return takeAsset(project, f, { what: 'sound', reader: kind.reader }, tmp, o)
   if (!info.picture) throw new Unusable(info.sound ? 'it has only sound, no picture' : 'it has no picture')
   const [most, what] = follow ? [MAX_FOLLOW, 'video'] : [MAX_MINUTES, 'clip']
@@ -490,6 +501,8 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
   if (info.seconds > most * 60 + 1) throw new Unusable(tooLong)
   if ((await o.room()) < (opens ? f.size : roomFor(info.picture)) + (info.sound ? info.seconds * VOICE_RATE : 0) + MARGIN) throw new Unusable(FULL)
 
+  // ffmpeg's last words do not always say it.
+  const isFull = async (e: unknown) => /No space left|not enough space/i.test(String(e)) || (await o.room()) < NO_ROOM
   const { base, ext: own } = plainName(f.name, kind.reader)
   markCopied(tmp) // the app's work, not the Agent's
   try {
@@ -504,7 +517,15 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
     let seen: Look | undefined
     let part = 0 // of the work, once the picture is there
     if (opens) {
-      await copyTo(f, join(tmp, name), o.signal, (part) => o.progress(0.4 * part))
+      // One that starts later is written anew, its pictures as they are, so that it starts at 0: the app counts from there.
+      const copy = info.start
+        ? run('ffmpeg', ['-v', 'error', '-nostdin', ...timed, f.path, '-map', '0:V:0', '-c', 'copy', join(tmp, name)], { stop: o.signal })
+        : copyTo(f, join(tmp, name), o.signal, (part) => o.progress(0.4 * part))
+      await copy.catch(async (e) => {
+        if (!info.start || o.signal.aborted || (await isFull(e))) throw e
+        await rm(join(tmp, name), { force: true })
+        console.error(`[kapecut] A clip that starts late could not be copied: ${e instanceof Error ? e.message : e}`)
+      })
       part = 0.4
       seen = await look(name).catch((e) => {
         if (o.signal.aborted) throw e
@@ -517,8 +538,8 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
       const from = part
       o.progress(from, true)
       if ((await o.room()) < roomFor(info.picture) + MARGIN) throw new Unusable(FULL)
-      const made = await makeReady(tmp, [...timed, f.path], info.picture, { stop: o.signal, each: (done) => o.progress(from + (0.85 - from) * done, true) }).catch((e) => {
-        if (/No space left|not enough space/i.test(String(e))) throw e
+      const made = await makeReady(tmp, [...timed, f.path], info.picture, { stop: o.signal, each: (done) => o.progress(from + (0.85 - from) * done, true) }).catch(async (e) => {
+        if (await isFull(e)) throw new Unusable(FULL)
         return broken(e)
       })
       if (!made) throw new Unusable(NO_ENCODER)
@@ -527,21 +548,29 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
       seen = await look(name)
     }
     const video = join(tmp, name)
-    const sound = info.sound ? join(tmp, 'voice.flac') : null
+    const flac = join(tmp, 'voice.flac')
+    let sound = info.sound ? flac : null
     if (sound) {
       // Sound may start late or have holes, which aresample fills with silence. Its own limit for a hole is 0.1 s, which would
       // hide three Frames. From the user's own file: a clip made ready has no sound.
-      await run('ffmpeg', ['-v', 'error', '-nostdin', ...timed, f.path, '-map', `0:a:${info.take}`, '-af', 'aresample=48000:async=1:min_hard_comp=0.01:first_pts=0', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', '-progress', 'pipe:1', sound], {
+      const listen = (more: string[]) => run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...more, ...timed, f.path, '-map', `0:a:${info.take}`, '-af', 'aresample=48000:async=1:min_hard_comp=0.01:first_pts=0', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', '-progress', 'pipe:1', flac], {
         stop: o.signal,
         each: (data) => {
           const at = Number(/out_time_us=(\d+)/.exec(String(data))?.[1] ?? 0) / 1e6
           if (info.seconds) o.progress(part + (0.95 - part) * Math.min(1, at / info.seconds))
         },
-      }).catch((e) => {
-        if (/No space left|not enough space/i.test(String(e)) || o.signal.aborted) throw e
-        console.error(`[kapecut] The sound of a clip could not be read: ${e instanceof Error ? e.message : e}`)
-        throw new Unusable('its sound cannot be read')
       })
+      // A sound that cannot be read is no reason to do without the picture: what can be read of it is taken, else the clip has no voice.
+      const lost = async (e: unknown) => {
+        if (o.signal.aborted) throw e
+        if (await isFull(e)) throw new Unusable(FULL)
+        console.error(`[kapecut] The sound of a clip could not be read: ${e instanceof Error ? e.message : e}`)
+        return true
+      }
+      const bad = await listen([]).then(() => false, lost)
+      const none = bad && (await listen(['-max_error_rate', '1']).then(() => false, lost))
+      if (none || !(await readFlac(flac))) sound = null // its track may be there and hold nothing
+      if (bad) o.unheard(!!sound)
     }
     o.progress(0.95)
     if (o.signal.aborted) throw new Error('stopped')

@@ -68,7 +68,7 @@ test('taps and typing by keyboard: words are only ever added, one Undo takes a t
       // Tab goes as the eye does, to the end and Start.
       for (let i = 0; i < 6; i++) await page.keyboard.press('Tab')
       await expect(tap(page, 'Funny')).toBeFocused()
-      for (const next of [look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Add your files' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
+      for (const next of [page.getByRole('button', { name: 'Add a voice' }), look(page).getByRole('button'), footage(page).getByRole('button', { name: 'Add your files' }), page.getByRole('button', { name: 'Back' }), page.getByRole('button', { name: /^Your AI: / }), start(page)]) {
         await page.keyboard.press('Tab')
         await expect(next).toBeFocused()
       }
@@ -166,7 +166,7 @@ test('Start: the AI gets files and no word of the user, is seen at work, stopped
 
     writeFileSync(join(dir, 'go-on.txt'), '')
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
-    await expect(page.locator('#crew-list').getByText('Wrote Scene 1')).toBeVisible()
+    await expect(page.locator('#crew-list').getByText('Wrote clip 1')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible()
     writeFileSync(join(dir, 'end.txt'), '')
     await expect(status(page)).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 30_000 }) // two checks of the film before it

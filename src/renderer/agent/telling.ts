@@ -12,7 +12,7 @@ import { PLAN, type Doing } from './film'
  * One step. files: what it reads or writes, null for one outside the Project. lines: of the page, so far. edits: a page that was there. words: the AI's own for
  * it. n, of: the Scene KapeCut checks. cut: it was not done when it ended. doing: what the Run was at.
  */
-type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks'; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
+type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks' | 'voices'; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
 /** heard: ms, when anything last came. now: null once the Run is over. words: the last ones of the AI's own. past: oldest first. */
 export type Telling = { run: number; agent: AgentName; doing: Doing; now: Act | null; past: Act[]; heard: number; words?: { text: string; at: number }; waits?: 'offline' | 'busy' }
 
@@ -50,7 +50,7 @@ export function hearTelling(was: Telling | null, news: AgentNews): Telling {
   if (news.kind === 'waits') return { ...t, waits: news.why }
   t.waits = undefined
   if (ENDS.includes(news.kind)) return next(news.kind !== 'done' && checks(t) ? { ...t, now: null } : t, null, at)
-  if (news.kind === 'step') return { ...next(t, act(news.doing === 'looks' ? 'checks' : 'starts', at), at), doing: news.doing }
+  if (news.kind === 'step') return { ...next(t, act(news.doing === 'looks' ? 'checks' : news.doing === 'voice' ? 'voices' : 'starts', at), at), doing: news.doing }
   if (!t.now) return t
   if (news.kind === 'thinks') return t.now.does === 'thinks' ? t : next(t, act('thinks', at), at)
   if (news.kind === 'says' || news.kind === 'thought') {
@@ -84,7 +84,7 @@ export function howLong(ms: number) {
   return [s >= 60 && `${Math.floor(s / 60)} min`, s % 60 && s < 3600 && `${s % 60} s`].filter(Boolean).join(' ')
 }
 
-const sceneSays = (file: string, scenes: readonly string[]) => (scenes.includes(file) ? `Scene ${scenes.indexOf(file) + 1}` : `“${pageName(file)}”`)
+const sceneSays = (file: string, scenes: readonly string[]) => (scenes.includes(file) ? `clip ${scenes.indexOf(file) + 1}` : `“${pageName(file)}”`)
 /** What a file is to the user. */
 function topic(file: string | null, scenes: readonly string[]): string {
   if (!file) return ''
@@ -103,10 +103,11 @@ const LOOKS = ['pictures of your film', 'your clips', 'your files']
 function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: string, did: string] {
   const both = (now: string, did: string, rest: string): [string, string] => [`${now} ${rest}`, `${did} ${rest}`]
   if (a.does === 'starts') return ['Getting to work', '']
+  if (a.does === 'voices') return ['Making the voice', 'Made the voice']
   if (a.does === 'thinks') return both('Thinking about', 'Thought about', doing === 'ask' ? 'your change' : 'your film')
   if (a.does === 'readies') return ['Preparing a command', '']
   if (a.does === 'runs') return both('Running', 'Ran', a.files.length > 1 ? `${a.files.length} commands` : 'a command')
-  if (a.does === 'checks') return [a.n ? `Checking Scene ${a.n} of ${a.of}` : 'Checking your film', 'Checked your film']
+  if (a.does === 'checks') return [a.n ? `Checking clip ${a.n} of ${a.of}` : 'Checking your film', 'Checked your film']
   if (a.does === 'reads') {
     const all = a.files.map((f) => topic(f, scenes))
     const known = [...new Set(all.filter(Boolean))]
@@ -134,7 +135,7 @@ export function nowSays({ now, past, agent, doing, heard, waits }: Telling, ms: 
   if (!now) return null
   const name = nameOf(agent)
   const [lasts, silent] = [Math.max(0, ms - now.from), Math.max(0, ms - heard)]
-  const ours = now.does === 'checks' // KapeCut does that, not the AI
+  const ours = now.does === 'checks' || now.does === 'voices' // KapeCut does that, not the AI
   const [thinks, commands] = [now.does === 'thinks', now.does === 'runs']
   const why = ours ? undefined : waits ?? (online ? undefined : 'offline')
   const step = words(now, scenes, doing)[0]

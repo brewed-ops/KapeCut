@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_NOTES, WAYS, type Brief, type Followed } from '../renderer/new-project/brief'
+import { readVoice } from '../renderer/voice/voice'
 import { staysUnder } from './file-under'
 import { forgetCopied, markCopied, readToChange, writeAtomic } from './owned-writes'
 
@@ -38,10 +39,12 @@ function asFollowed(project: string, f: Followed | null | undefined): Followed |
 }
 const clean = (project: string, b: Partial<Brief>): Brief => {
   const follow = asFollowed(project, b.follow)
+  const voice = readVoice(b.voice)
   return {
     way: WAYS.find((w) => w === b.way) ?? null,
     notes: typeof b.notes === 'string' ? b.notes.slice(0, MAX_NOTES) : '',
     ...(typeof b.captions === 'boolean' && { captions: b.captions }),
+    ...(voice && { voice }),
     follow,
     ...(follow && b.studied === true && { studied: true }),
   }

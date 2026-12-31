@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { placedSounds } from '../renderer/viewer/sounds'
 import { audioInputs, filterFromFile, readRange, remuxArgs, type AudioInput } from './mix'
 import { ffmpegVersion } from './setup-checks'
 
@@ -197,6 +198,13 @@ describe.skipIf(skip)('audioInputs', () => {
     )
   })
 
+  it('names the clip of the user when its copy at another speed is gone, never a file KapeCut made itself', async () => {
+    const [piece] = placedSounds([{ file: 'footage/holiday.voice.flac', scene: 'a.html', start: 0, volume: 1, paced: true }], [{ file: 'a.html', start: 0, play: { from: 0, end: 2, speed: 2, len: 1, frames: 30, toEnd: true } }])
+    const why = await audioInputs(dir, [piece]).then(() => '', (e: Error) => e.message)
+    expect(why).toContain('The sound of holiday at another speed')
+    expect(why).not.toContain('.kapecut')
+  })
+
   it('refuses a file outside the Project folder', async () => {
     for (const file of ['../tone.wav', '.', 'a\\..\\..\\tone.wav'])
       await expect(audioInputs(dir, [{ file, start: 0, volume: 1 }])).rejects.toThrow('must be inside the Project folder')
@@ -207,7 +215,7 @@ describe.skipIf(skip)('audioInputs', () => {
   })
 
   it('refuses anything but numbers for start and volume, which go into the filter string', async () => {
-    for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 2 }, { start: NaN, volume: 1 }])
+    for (const bad of [{ start: '0,amovie=x', volume: 1 }, { start: 0, volume: '1[x]' }, { start: -1, volume: 1 }, { start: 0, volume: 4 }, { start: NaN, volume: 1 }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', ...bad }])).rejects.toThrow('bad start or volume')
     for (const bad of [{ from: '0,x' }, { from: 1, to: 1 }, { fadeOut: -1 }, { length: '1' }, { length: Infinity }])
       await expect(audioInputs(dir, [{ file: 'tone.wav', start: 0, volume: 1, ...bad }])).rejects.toThrow('Audio file tone.wav')

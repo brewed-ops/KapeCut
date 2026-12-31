@@ -9,14 +9,18 @@
   <body data-ours spellcheck="false">
     <header>
       <h1><svg viewBox="10 12 43 40" aria-hidden="true"><path class="bar" d="M10 12h9v40h-9z" /><path d="M42 12h11L35 32l18 20H42L25 32z" /></svg>Kape<b>Cut</b></h1>
+      <!-- Back to all films (ADR 0034), while one is open: home/home-ui.ts -->
+      <button id="go-home" title="Home: all your films" hidden><svg data-icon="home"></svg><span>Home</span></button>
       <!-- File, Edit, Scene, Sound, Crew (#67): menus/menus-ui.ts -->
       <nav id="menus" role="menubar" aria-label="Menus"></nav>
+      <!-- All versions and what each brought; its dot says that a newer one is out: whats-new/whats-new-ui.ts, whats-new/whats-new.css -->
+      <button id="whats-new" aria-haspopup="dialog">What's new<i aria-hidden="true"></i></button>
       <span id="project">No Project open</span>
       <span class="eyebrow" id="export-status" role="status"></span>
       <!-- After an Export: the folder with the file in it. export/export-ui.ts names it as this OS does -->
       <button id="export-show" hidden></button>
-      <!-- The Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
-      <div id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></div>
+      <!-- What the Crew does, Code, Motion and Notes, in the right panel's place: panels/tabs.ts. In it the Crew's dock (#75): crew/crew-ui.ts, crew/crew.css -->
+      <button id="your-crew" aria-label="Your Crew" aria-pressed="false" title="Your Crew: what it does, the code, the motion and your Notes"><span>Your Crew</span><span id="crew-dock" aria-hidden="true"><canvas id="crew-dots"></canvas></span></button>
       <span id="agent-status" role="status" hidden><i></i><span class="name" data-label="AI" aria-hidden="true"></span><span class="faces" id="agent-status-faces" aria-hidden="true"></span><span id="agent-status-text"></span></span>
       <select id="resolution" aria-label="Export resolution" disabled></select>
       <!-- In Export's place while KapeCut runs the user's AI (#119): agent/run-ui.ts, agent/run.css -->
@@ -62,17 +66,17 @@
           <li><span class="eyebrow">02</span><p><b>Pick how to begin.</b> <span class="button-name">Follow a video</span> to drop in a video you like and your own files. <span class="button-name">From scratch</span> to say in your own words what it is about.</p></li>
           <li><span class="eyebrow">03</span><p><b>Add your files if you have some:</b> photos, logo, music, clips. Add notes too: your shop's name, your colours, how it should end. When you talk in your clips, KapeCut asks once if you want captions. Only after <span class="button-name">Yes</span> does it get what that needs, once, almost 600 MB.</p></li>
           <li><span class="eyebrow">04</span><p><b>Let it look at the video you follow.</b> KapeCut finds its cuts, moves and colours, and shows you what it found. Nothing of that video goes into yours.</p></li>
-          <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The AI that will do the work is named beside it, and you can change it there. The first time you sign in, in your browser. Then the Crew builds your film: each Scene shows up as soon as it is done.</p></li>
-          <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
-          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag sounds and Parts by their middle, and make them longer or shorter by their ends. A Scene gets shorter by its ends too. To put Scenes in another order, drag their pictures under Scenes at the left. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
-          <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> <span class="button-name">Post to</span> above the picture says which app. Turn on <span class="button-name">Safe zone</span> beside it to see what that app's own buttons cover, and keep words out of there. It is never in your video.</p></li>
+          <li><span class="eyebrow">05</span><p><b>Press</b> <span class="button-name">Start</span> and watch. The AI that will do the work is named beside it, and you can change it there. The first time you sign in, in your browser. Then the Crew builds your film: each clip shows up as soon as it is done.</p></li>
+          <li><span class="eyebrow">06</span><p><b>Ask for a change:</b> write it in the box under the picture, for example "make the title bigger". Or pause, press <span class="button-name"><svg data-icon="location"></svg>Note</span> in that box and click the spot, then <span class="button-name">Ask your AI</span> under Notes.</p></li>
+          <li><span class="eyebrow">07</span><p><b>Move things by hand:</b> on the Timeline, drag sounds and Parts by their middle, and make them longer or shorter by their ends. A clip gets shorter by its ends too. To put clips in another order, pull one along its row. <span class="button-name">Undo</span> in the Edit menu takes any of it back.</p></li>
+          <li><span class="eyebrow">08</span><p><b>Check where you post it:</b> with nothing picked, the panel at the right says which app. Turn on <span class="button-name">Safe zone</span> under the picture to see what that app's own buttons cover, and keep words out of there. It is never in your video.</p></li>
           <li><span class="eyebrow">09</span><p><b>Export</b> the finished video with <span class="button-name">Export<svg data-icon="export"></svg></span> at the top right. The button beside its name then shows you the file.</p></li>
         </ol>
         <h3>Good to know</h3>
         <ul class="tips">
-          <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, beside Library.</li>
+          <li><b>Templates</b> are ready-made looks. Pick one before you start, or give your film another one later in <span class="button-name">Templates</span>, at the foot of the tabs at the left. <span class="button-name">Effects</span> is there too.</li>
           <li><span class="button-name">Replay build</span> shows the Crew putting your finished film together again, then plays it large. Nice to record. <span class="button-name">Crew sounds</span> in the Crew menu turns its sounds off.</li>
-          <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each Scene once. It usually finishes sooner, but the first picture comes later.</li>
+          <li><b>In a hurry?</b> Turn off <span class="button-name">Build the film live</span> under Settings in the File menu. Your AI then saves each clip once. It usually finishes sooner, but the first picture comes later.</li>
           <li>You use another AI program beside KapeCut? <span class="button-name">Connect my AI program</span> in the Crew menu.</li>
         </ul>
         </section>
@@ -102,14 +106,19 @@
                 <button id="change-ai" aria-describedby="your-ai">Change</button>
               </div>
               <div class="row">
+                <div><span>API key</span><p id="your-key">None. For an AI service where you make a key.</p></div>
+                <button id="change-key" aria-describedby="your-key">Add</button>
+              </div>
+              <div class="row">
                 <div><label for="idle-minutes">Idle minutes</label><p id="idle-hint">The header says that your AI is idle after this long with no activity.</p></div>
                 <input id="idle-minutes" type="number" min="1" max="120" step="1" required aria-describedby="idle-hint" />
               </div>
               <div class="row">
-                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each Scene once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. It counts from the next time your AI starts. The named arrows that move over the film are not part of it: Live cursors in the Crew menu shows or hides them at once.</p></div>
+                <div><span id="live-build-label">Build the film live</span><p id="live-build-hint">On, your AI saves the film in steps and you watch it grow. Off, it saves each clip once: it usually finishes sooner and uses less of your AI plan, but the first picture comes later. It counts from the next time your AI starts. The named arrows that move over the film are not part of it: Live cursors in the Crew menu shows or hides them at once.</p></div>
                 <button id="live-build" role="switch" aria-checked="true" aria-labelledby="live-build-label" aria-describedby="live-build-hint"><i aria-hidden="true"></i></button>
               </div>
             </div>
+            <div id="accounts" hidden><h2>Accounts</h2><div class="card"></div></div>
             <h2>Projects</h2>
             <div class="card">
               <div class="row">
@@ -156,12 +165,24 @@
       </div>
     </dialog>
     <main id="main">
-      <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
+      <!-- What can be added: named tabs, and beside them what the one in front has (panels/rail.ts, panels/panels.css). -->
       <div class="side window">
+        <div id="rail" role="tablist" aria-label="Add to your film" aria-orientation="vertical">
+          <button role="tab" data-tab="media" aria-controls="files"><svg data-icon="media"></svg>Media</button>
+          <button role="tab" data-tab="sound" aria-controls="files"><svg data-icon="music-note-2"></svg>Sound</button>
+          <button role="tab" data-tab="words" aria-controls="words"><svg data-icon="words"></svg>Words</button>
+          <button role="tab" data-tab="effect" aria-controls="effects"><svg data-icon="effects"></svg>Effects</button>
+          <button role="tab" data-tab="join" aria-controls="effects"><svg data-icon="joins"></svg>Transitions</button>
+          <button role="tab" data-tab="captions" aria-controls="captions"><svg data-icon="captions"></svg>Captions</button>
+          <button role="tab" data-tab="look" aria-controls="effects"><svg data-icon="colour"></svg>Colour</button>
+          <button role="tab" data-tab="templates" aria-controls="templates"><svg data-icon="templates"></svg>Templates</button>
+        </div>
+        <div class="shelf" id="shelf">
+        <!-- Library (files/files-ui.ts, library/library.css) over the Scenes (scenes/scenes-ui.ts, scenes/scenes.css). -->
         <!-- Files dropped anywhere on the window are copied into the Project and listed here; audio drags onto the Timeline. -->
-        <section class="files" id="files" data-tab="Library" data-place="library" hidden>
+        <section class="files" id="files" aria-label="Library" hidden>
           <div class="titlebar">
-            <span class="title">Library</span>
+            <span class="title" id="files-title">Media</span>
             <button id="files-add" class="filter" aria-label="Add your files" title="Add your files: photos, logo, music, clips, fonts (or drop them on the window)"><svg data-icon="add"></svg></button>
           </div>
           <p id="files-path"></p>
@@ -170,48 +191,72 @@
             <progress id="footage-bar" max="1" aria-label="Copying files"></progress>
             <button id="footage-stop">Stop</button>
           </div>
-          <p id="files-status" role="status"></p>
-          <p id="files-empty" hidden>Add your files: photos, logo, music, clips. Press + or drop them on the window. Drag a sound onto the Timeline.</p>
+          <div id="files-empty" hidden><p>Add your files: photos, logo, music, clips, or drop them on the window. A click on one puts it into your film.</p><button id="files-first" class="fx-button" type="button">Add files</button></div>
+          <div id="sound-empty">
+            <p>No sounds in your film yet. Add music or any sound file, or drop one on the window. Or pick a voice, and your AI reads the words of your film aloud.</p>
+            <button id="sound-add" class="fx-button" type="button">Add a sound</button><button id="sound-voice" class="fx-button" type="button">Add a voice</button>
+          </div>
           <ul id="file-list" aria-label="Library"></ul>
+          <!-- What cannot go into the film by itself: pages, texts, fonts -->
+          <button id="files-all" type="button" aria-pressed="false" title="Also show the files that cannot go into the film by themselves: pages, texts, fonts, and where the folder is">All files</button>
         </section>
         <!-- The Templates tab (#83): style/templates-tab.ts fills it, style/templates-tab.css -->
-        <section id="templates" aria-label="Templates" data-tab="Templates" data-place="library" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
+        <section id="templates" aria-label="Templates" hidden><div class="titlebar"><span class="title">Templates</span></div></section>
+        <!-- The Effects tab (ADR 0032): effects/effects-ui.ts fills it, effects/effects.css -->
+        <section id="effects" aria-label="Effects" hidden><div class="titlebar"><span class="title" id="effects-title">Effects</span></div></section>
         <section class="scenes">
-          <div class="titlebar"><span class="title">Scenes</span></div>
-          <p class="waiting" id="scenes-waiting" hidden>Your AI puts the Scenes here once you connect it.</p>
+          <div class="titlebar"><span class="title">Clips</span></div>
+          <p class="waiting" id="scenes-waiting" hidden>Your AI puts the clips here once you connect it.</p>
           <p id="scenes-status" role="status"></p>
-          <ol id="scene-list" aria-label="Scenes"></ol>
+          <ol id="scene-list" aria-label="Clips"></ol>
           <div id="spare-scenes" hidden>
             <h3 class="eyebrow" id="spare-title">Not in the film</h3>
             <ul id="spare-list" aria-labelledby="spare-title"></ul>
           </div>
         </section>
-        <!-- The film's colours (#73): now/now-ui.ts, which puts them under Motion in the tall window. -->
+          <!-- Ready words and shapes to lay over the film (ADR 0031): over/words-ui.ts, over/over.css -->
+          <section id="words" aria-label="Words" hidden>
+            <div class="titlebar"><span class="title">Words</span></div>
+            <p id="words-says">Click one to put it over your film where the playhead is. Then change it in Motion.</p>
+            <div id="words-looks"></div>
+            <button id="words-picture" type="button" title="You can also drop one on the film">Add a picture, logo or clip on top</button>
+          </section>
+          <!-- Captions switched on, styled and put right by hand (ADR 0031): captions/captions-tab.ts -->
+          <section id="captions" aria-label="Captions" hidden>
+            <div class="titlebar"><span class="title">Captions</span></div>
+            <div id="captions-body"></div>
+          </section>
+        <!-- The film's colours (#73): now/now-ui.ts. Under Colour, and in sight while the Crew builds a film. -->
         <section id="light" hidden>
           <div class="titlebar"><span class="title">Light</span></div>
           <ul id="swatches" aria-label="Light"></ul>
         </section>
+        </div>
       </div>
       <div id="view">
       <section class="window">
-        <div class="titlebar">
-          <span class="title">Stage</span>
-          <span class="eyebrow" id="scene-name"></span>
-          <span id="on-screen"></span>
-          <span class="tools" id="note-tools" hidden>
-            <button id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
-              <svg data-icon="location"></svg><span class="label">Note</span>
-            </button>
-            <button id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
-              <svg data-icon="pen"></svg><span class="label">Pencil</span>
-            </button>
-            <button id="post-to" aria-haspopup="dialog" aria-expanded="false" aria-label="Where it will be posted" title="Where it will be posted" disabled><span id="post-to-now">Post to</span><span class="short">Post to</span></button>
-            <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span><span class="safe">Safe </span>zone</span></button>
-          </span>
-          <span class="eyebrow" id="scene-count"></span>
-        </div>
         <div id="stage-well" tabindex="-1" role="group" aria-label="Your film"><div class="stage" id="stage"><!-- Two Scenes at once, at a join (#107): viewer/joins.ts --><canvas id="stage-join" aria-hidden="true" hidden></canvas><div class="zone" id="zone" aria-hidden="true" hidden></div><div class="part-stage" id="part-stage" role="group" aria-label="Parts on the Stage" aria-description="The arrow keys move the picked Part by a pixel, with Shift by ten. Enter types its words" hidden></div><div class="marks" id="marks"></div><div class="paused" id="export-paused" role="status" hidden><span class="eyebrow">Exporting</span><p>Preview is paused until it finishes</p></div></div></div>
-        <!-- Until the Agent is connected (agent/status-ui.ts); from then on the Crew menu copies the prompt again. -->
+        <!-- Under the picture: the time, play, then its safe zone, shape and full screen (main.ts, zone/zone-ui.ts). What is in sight is in the clock's title: now/now-ui.ts -->
+        <div class="titlebar" id="play-row">
+          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span><span id="sight"><span id="scene-name"></span> <span id="scene-count"></span> <span id="on-screen"></span></span></span>
+          <div class="transport" id="transport" hidden>
+            <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
+            <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
+            <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
+            <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
+          </div>
+          <div id="play-end">
+            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
+            <span class="tools"><button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button></span>
+            <span class="tools" id="note-tools" hidden>
+              <button id="safe-zone" role="switch" aria-checked="false" aria-keyshortcuts="S" title="Safe zone (S): shows what the app you post it on covers. It is never in your video" disabled><i aria-hidden="true"></i><span>Safe zone</span></button>
+            </span>
+            <span class="tools" id="film-tools">
+              <button id="format" title="The film's shape. Click for its settings"></button>
+              <button id="full-screen" aria-label="Full screen" aria-pressed="false" title="Full screen: the film alone. Escape leaves"><svg data-icon="full-screen"></svg></button>
+            </span>
+          </div>
+        </div>
         <div id="run-bar" role="group" aria-label="Your AI" hidden>
           <i aria-hidden="true"></i>
           <div id="run-words"><div id="run-says"><button id="run-all" aria-expanded="false" aria-controls="run-says" hidden>Read all</button><p id="run-text" role="status"></p><p id="run-did"></p></div><p id="run-faults"></p></div>
@@ -222,22 +267,33 @@
         <!-- A change in the user's own words (#118): agent/ask-ui.ts -->
         <form id="ask-bar" hidden>
           <div class="pop" id="ask-log" role="dialog" aria-label="What you asked for" tabindex="-1" hidden><ol id="ask-list"></ol></div>
-          <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
-          <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Ask for a change"></textarea>
-          <button class="primary" id="ask-send" disabled>Ask</button>
+          <div id="ask-box">
+            <div id="ask-line">
+              <button type="button" id="ask-about" title="Ask about the whole film instead"><span></span><svg data-icon="dismiss"></svg></button>
+              <textarea id="ask-text" rows="1" maxlength="2000" aria-label="Ask for a change" aria-describedby="ask-says" placeholder="Say what to change"></textarea>
+            </div>
+            <div id="ask-row">
+              <div id="ask-ideas" role="group" aria-label="Ideas"></div>
+              <button type="button" id="ask-past" aria-expanded="false" aria-controls="ask-log" title="What you asked for, and what your AI said" hidden></button>
+              <span class="tools" id="mark-tools">
+                <button type="button" id="note" aria-label="Note" aria-pressed="false" aria-keyshortcuts="N" title="Note (N): click or drag on the Frame, drag on the Timeline for a span ([ and ] by keyboard), Enter marks the middle">
+                  <svg data-icon="location"></svg><span class="label">Note</span>
+                </button>
+                <button type="button" id="pen" aria-label="Pencil Note" aria-pressed="false" aria-keyshortcuts="P" title="Pencil Note (P): draw on the Frame, as many lines as you need">
+                  <svg data-icon="pen"></svg><span class="label">Pencil</span>
+                </button>
+              </span>
+              <button id="ask-send" aria-label="Ask" title="Ask (Enter)" disabled><svg data-icon="arrow-up"></svg></button>
+            </div>
+          </div>
           <p id="ask-says" role="status"></p>
         </form>
+        <!-- Before the first Scene, until the Agent is connected (agent/status-ui.ts); from then on the list of AIs in the ask box and the Crew menu copy the prompt. -->
         <div id="connect-bar" hidden>
           <button class="primary connect" id="connect" title="Copies what your own AI program needs to work on this Project"><svg data-icon="plug-disconnected"></svg>Connect my AI program</button>
           <span class="model-warning" id="connect-warning">Results depend on the AI model you use</span>
         </div>
       </section>
-      <!-- Where it will be posted (#88): zone/zone-ui.ts, zone/zone.css -->
-      <div class="pop" id="zone-pop" role="dialog" aria-labelledby="zone-title" tabindex="-1" hidden>
-        <span class="eyebrow" id="zone-title">Where will you post it?</span>
-        <div id="zone-platforms"></div>
-        <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
-      </div>
       <!-- The words of a Part, typed beside it on the Stage (#103): stage/stage-edit.ts, stage/stage-edit.css -->
       <form class="pop" id="words-pop" aria-labelledby="words-title" hidden>
         <span class="eyebrow" id="words-title">Words</span>
@@ -257,7 +313,25 @@
         <p id="parts-none" hidden>This Scene lists no Parts.</p>
         <ol id="part-list" aria-label="Parts of this Scene"></ol>
       </section>
-      <!-- The Code panel (#71): code/code-ui.ts, code/code.css. While it is hidden, Notes takes its room. -->
+      <!-- The controls of what is picked, and of the film while nothing is: controls/controls-ui.ts, controls/controls.css. The way to what the Crew has is Your Crew -->
+      <section class="window" id="controls" aria-label="Controls" data-tab="Controls">
+        <div class="titlebar"><span class="title" id="controls-title">Film</span><button type="button" class="more" id="controls-more" aria-haspopup="menu" aria-label="What can be done with it" title="More" hidden><svg data-icon="more"></svg></button></div>
+        <p id="controls-about"><b id="controls-name"></b><span id="controls-meta"></span></p>
+        <div id="controls-pages" role="tablist" aria-label="Controls of the clip" hidden></div>
+        <div id="controls-body" hidden></div>
+        <div id="controls-film">
+          <div class="film-row"><span class="eyebrow">Captions</span><span id="film-captions-now"></span><button type="button" class="fx-button" id="film-captions">Change</button></div>
+          <!-- Where it will be posted (#88): zone/zone-ui.ts, zone/zone.css -->
+          <div id="zone-pop" role="group" aria-labelledby="zone-title" tabindex="-1">
+            <span class="eyebrow" id="zone-title">Where will you post it?</span>
+            <div id="zone-platforms"></div>
+            <p id="zone-why">Shades what each app covers. A guide only: the apps publish these numbers for ads, not for normal posts.</p>
+          </div>
+          <div id="film-editable" hidden><p>Some Parts of this film cannot be edited by hand yet. Your AI can change that.</p><button type="button" class="fx-button" title="Your AI makes the Parts of this film editable and keeps the picture"></button></div>
+          <p>Pick a clip, words, a sound or a transition to change it here.</p>
+        </div>
+      </section>
+      <!-- The Code panel (#71): code/code-ui.ts, code/code.css. -->
       <section class="window" id="code" aria-label="Code" data-tab="Code" hidden>
         <div class="titlebar"><span class="title">Code</span><span class="eyebrow" id="code-file"></span><span class="eyebrow note">read only</span></div>
         <p id="code-problem" role="status" hidden></p>
@@ -268,13 +342,11 @@
         <div id="motion-curve" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="motion-dot"></i></div>
         <p id="motion-none"></p>
         <div id="motion-about"><span id="motion-time"></span></div>
-        <!-- With a Part picked its controls come here (#103): now/part-controls.ts, now/part-controls.css -->
         <p id="motion-pick" hidden>Click it on the Stage or its clip on the Timeline to change it.</p>
         <!-- A Part from before kcParts (#104) -->
-        <div id="motion-locked" hidden><span>This Part cannot be edited by hand yet. Your AI can change that.</span><button id="motion-editable" title="Your AI makes the Parts of this film editable and keeps the picture">Copy prompt</button></div>
       </section>
       <!-- The Crew log (#76): crew/live-ui.ts -->
-      <section class="window" id="crew-log" aria-label="Crew log" data-tab="Crew log" data-place="log">
+      <section class="window" id="crew-log" aria-label="Crew log" data-tab="Log" data-place="log">
         <div class="titlebar"><span class="title">Crew log</span></div>
         <p id="crew-empty">What your AI does shows here, step by step.</p>
         <div id="crew-lines" role="log" aria-label="Crew log" tabindex="0"><ol id="crew-list"></ol></div>
@@ -289,7 +361,7 @@
         </div>
       </section>
       <aside class="window notes" id="notes" aria-label="Notes" data-tab="Notes" data-place="log">
-        <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><span class="eyebrow file">notes.json</span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
+        <div class="titlebar"><span class="title">Notes</span><span class="eyebrow" id="notes-told" role="status"></span><button id="hide-done" class="filter" aria-pressed="false" aria-label="Hide done Notes" title="Hide done Notes"><svg data-icon="eye-off"></svg></button></div>
         <p id="notes-empty" hidden>No Notes yet. Pause on a Frame, press <b>N</b>, then click or drag on the picture, or drag on the Timeline for a span (<b>[</b> and <b>]</b> by keyboard). <b>P</b> draws on the picture.</p>
         <p id="notes-status" role="status"></p>
         <ol id="note-list" aria-label="Notes"></ol>
@@ -298,31 +370,36 @@
       <section class="window timeline" id="timeline" hidden>
         <div class="titlebar">
           <span class="title" id="tl-title">Timeline</span>
-          <span id="clock" hidden><span id="time">0.00s</span><span id="total"></span><span id="frame-no">F 0</span><span id="play-state">Paused</span><span id="replay-state" role="status"></span></span>
-          <div class="transport" id="transport" hidden>
-            <button id="back" aria-label="Previous Frame"><svg data-icon="previous-frame"></svg></button>
-            <button id="play" aria-label="Play" title="Play or pause (Space). L plays forward and J backward, each press faster: 2x, 4x, up to 8x. K stops"><svg data-icon="play.play pause.pause"></svg></button>
-            <button id="fwd" aria-label="Next Frame"><svg data-icon="next-frame"></svg></button>
-            <!-- one name; aria-pressed says the state (the toggle-button pattern). Shown when the Project has Audio files. -->
-            <button id="mute" aria-label="Mute audio" aria-pressed="false" title="Mute audio (editor only)" hidden><svg data-icon="speaker-0 speaker-1.on speaker-mute.off"></svg></button>
-            <input id="scrub" type="range" min="0" value="0" aria-label="Project time" />
-          </div>
+          <!-- Undo and Redo in sight (#91): menus/undo-ui.ts -->
+          <span class="tools" id="tl-steps" hidden>
+            <button id="undo" aria-label="Undo" disabled><svg data-icon="arrow-undo"></svg></button>
+            <button id="redo" aria-label="Redo" disabled><svg data-icon="arrow-undo"></svg></button>
+          </span>
+          <!-- What is done most to a clip, at the playhead: timeline/tools-ui.ts -->
+          <span class="tools" id="tl-tools" hidden>
+            <button data-command="split" aria-label="Split"><svg data-icon="split"></svg><span class="label">Split</span></button>
+            <button data-command="trim-start" aria-label="Cut before"><svg data-icon="cut-before"></svg></button>
+            <button data-command="trim-end" aria-label="Cut after"><svg data-icon="cut-after"></svg></button>
+            <button data-command="remove" aria-label="Delete"><svg data-icon="delete"></svg></button>
+            <button data-command="marker" aria-label="Marker"><svg data-icon="marker"></svg></button>
+          </span>
           <!-- Replay build (#78): replay/replay-ui.ts, replay/replay.css -->
-          <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="history"></svg><span class="label">Replay build</span></button>
+          <button id="replay" title="Replay build (R): watch the Crew build this film" aria-keyshortcuts="R" disabled><svg data-icon="crew-arrows"></svg><span class="label">Replay build</span></button>
           <span class="zoom" id="zoom">
             <!-- shown when a Scene has Parts -->
             <button id="part-lanes-toggle" aria-pressed="true" title="Show or hide the Part Lanes" hidden>Parts</button>
             <button id="snap" aria-pressed="true" aria-keyshortcuts="Shift+N" title="Snapping (Shift+N): what you drag on the Timeline catches on cuts, clips, beats, markers and the playhead, and a Part on the Stage on its middle, its edges and the safe zone. Hold Alt (Option on a Mac) to skip it">Snap</button>
-            <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a Scene, the sounds and markers after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
+            <button id="sound-follows" aria-label="Sound follows" aria-pressed="false" title="Sound follows: when you trim, add or remove a clip, the sounds, markers, effects and things on top after it move with it. Off, they stay where they are"><svg data-icon="music-note-2"></svg></button>
             <button id="zoom-out" aria-label="Zoom out (-)"><svg data-icon="zoom-out"></svg></button>
+            <input id="zoom-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Zoom" title="How close you see the Timeline. The mouse wheel with Ctrl or Cmd does it too" />
             <button id="zoom-in" aria-label="Zoom in (+)"><svg data-icon="zoom-in"></svg></button>
             <button id="zoom-fit"><svg data-icon="zoom-fit"></svg><span class="label">Fit</span></button>
           </span>
           <span id="spec"></span>
         </div>
-        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your AI makes the first Scene.</p>
+        <p class="tl-waiting" id="tl-waiting" hidden>The Timeline fills when your AI makes the first clip.</p>
         <!-- The Scenes that are still to come (#118): timeline/to-come.ts; before the first one they stand here -->
-        <ol id="to-come-first" aria-label="Scenes to come" hidden></ol>
+        <ol id="to-come-first" aria-label="Clips to come" hidden></ol>
         <p id="tl-selected" role="status"></p>
         <!-- Hand edits a save from outside changed (#105): timeline/hand-lost-ui.ts, timeline/hand-lost.css -->
         <div role="status"><div id="hand-lost" hidden><span id="hand-lost-text"></span><button id="hand-lost-keep" title="Leaves the film as it was saved">Keep it</button><button id="hand-lost-back" title="Your own values again; everything else that was saved stays. Undo takes it back">Put mine back</button></div></div>
@@ -343,9 +420,11 @@
               </div>
               <!-- The markers (#95): timeline/markers.ts, timeline/markers.css -->
               <div class="marker-lane" id="marker-lane" hidden></div>
+              <!-- The effects over the film (ADR 0032): timeline/stretch-lane.ts, effects/effects.css -->
+              <div class="stretch-lane" id="stretch-lane" hidden></div>
               <div class="note-lane" id="note-lane" data-lane="notes"></div>
-              <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Scenes on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
-              <ol id="to-come" aria-label="Scenes to come" hidden></ol>
+              <div class="strips" id="strips" data-lane="scenes" role="listbox" aria-label="Clips on the Timeline" aria-multiselectable="true" aria-orientation="horizontal"></div>
+              <ol id="to-come" aria-label="Clips to come" hidden></ol>
               <!-- The joins between Scenes (#107): timeline/join-ui.ts, timeline/join.css -->
               <div class="joins" id="joins"></div>
               <!-- The Part Lanes (#72): timeline/part-lanes.ts, timeline/part-lanes.css -->
@@ -359,6 +438,8 @@
               <!-- Beside a picked Scene that is off (#98): timeline/pace.ts, timeline/pace.css -->
               <button class="turn-on" id="turn-on" title="Puts it back in the film (V)" hidden></button>
               <div class="drop-at" id="drop-at" hidden></div>
+              <!-- Where a carried clip would land: timeline/strip-drag.ts, timeline/strip-drag.css -->
+              <div class="strip-gap" id="strip-gap" aria-hidden="true" hidden></div>
               <div class="tl-around" id="tl-around" hidden></div>
               <!-- What a drag caught on (#95): timeline/snapping.ts, timeline/snapping.css -->
               <div class="snap-at" id="snap-at" aria-hidden="true" hidden><span id="snap-label"></span></div>
@@ -367,28 +448,25 @@
         </div>
       </section>
     </main>
+    <!-- What the app has to tell the user: messages/messages-ui.ts, messages/messages.css -->
+    <div class="message"><div role="status"><p id="files-status"></p></div><button id="message-close" aria-label="Close this message" title="Close"><svg data-icon="dismiss"></svg></button></div>
     <!-- A marker's name (#95), over the marker: timeline/markers.ts -->
     <form class="pop" id="marker-pop" popover aria-labelledby="marker-pop-title">
       <span class="eyebrow" id="marker-pop-title"></span>
       <input type="text" aria-label="Marker name" placeholder="Name" maxlength="60" autocomplete="off" />
       <div class="row"><button type="button" id="marker-remove">Remove</button><button class="primary">Save</button></div>
     </form>
-    <!-- What a join is (#107), over it: timeline/join-ui.ts -->
-    <div class="pop" id="join-pop" popover role="dialog" aria-labelledby="join-pop-title">
-      <span class="eyebrow" id="join-pop-title"></span>
-      <select id="join-kind" aria-label="Kind of join"></select>
-      <label hidden>Colour<input type="color" id="join-colour" /></label>
-      <div class="row"><button type="button" id="join-remove">Remove</button></div>
-    </div>
     <!-- How fast a Scene plays (#98), over the Scene: timeline/pace.ts, timeline/pace.css -->
     <form class="pop" id="speed-pop" popover novalidate aria-labelledby="speed-title">
       <span class="eyebrow" id="speed-title"></span>
       <div class="row"><input type="number" min="0.25" max="4" step="0.05" aria-label="Speed" aria-describedby="speed-says" autocomplete="off" /><span>x</span><span id="speed-says" role="status"></span><button class="primary">Set</button></div>
       <div class="row" role="group" aria-label="Common speeds"><button type="button" data-speed="0.25">0.25x</button><button type="button" data-speed="0.5">0.5x</button><button type="button" data-speed="1">1x</button><button type="button" data-speed="2">2x</button><button type="button" data-speed="4">4x</button></div>
-      <p>Under 1 is slower, over 1 is faster. Or hold F and drag an end of the Scene.</p>
+      <p>Under 1 is slower, over 1 is faster. Or hold F and drag an end of the clip.</p>
     </form>
     <!-- What a slip shows of its Scene (#97), over it while it is dragged: timeline/adjust-ui.ts, timeline/adjust.css -->
     <div id="slip-ends" popover="manual" aria-hidden="true"><figure><img alt="" hidden /><figcaption></figcaption></figure><figure><img alt="" hidden /><figcaption></figcaption></figure></div>
+    <!-- Home (ADR 0034), in the editor's place while no film is open: home/home-ui.ts fills it, home/home.css -->
+    <section id="home" aria-labelledby="home-title" hidden></section>
     <!-- The first screen of a new Project (#113), in the editor's place: new-project/new-project-ui.ts fills it -->
     <section id="new" aria-labelledby="new-title" hidden></section>
     <!-- The second one, after Follow a video (#115): new-project/follow-ui.ts fills it -->
@@ -401,7 +479,7 @@
     <canvas id="crew-layer" aria-hidden="true" hidden></canvas>
     <!-- The confirm before a Scene is deleted (#17): its trash icon or the Delete key opens it. Cancel comes first, so it takes the focus. main.ts -->
     <dialog class="confirm" id="delete-scene" aria-labelledby="delete-scene-title" closedby="any">
-      <h2 class="eyebrow" id="delete-scene-title">Delete Scene</h2>
+      <h2 class="eyebrow" id="delete-scene-title">Delete clip</h2>
       <p id="delete-scene-text"></p>
       <p class="detail">Its page moves to the trash.</p>
       <p id="delete-scene-status" role="status"></p>
@@ -439,6 +517,28 @@
       <ol id="connect-ai-steps"><li>Download</li><li>Set up</li><li>Sign in</li></ol>
       <p id="connect-ai-status" role="status"></p>
       <div class="row"><button class="primary" id="connect-ai-action"></button><button id="connect-ai-later">Not now</button></div>
+    </dialog>
+    <!-- What's new (ADR 0006): every version, and on top the newer one when there is one -->
+    <dialog id="news-panel" class="window" aria-labelledby="news-title" closedby="any" tabindex="-1">
+      <div class="titlebar"><span class="title">What's new</span><button id="news-close" aria-label="Close What's new"><svg data-icon="dismiss"></svg></button></div>
+      <div id="news-body" tabindex="0" role="group" aria-labelledby="news-title">
+        <h2 id="news-title">What is new in <b>KapeCut.</b></h2>
+        <div id="news-update" hidden></div>
+        <ol id="news-list" aria-label="Versions"></ol>
+        <button id="news-all" hidden>See all versions</button>
+      </div>
+    </dialog>
+    <div role="status"><div id="update-notice" hidden></div></div>
+    <!-- Who speaks the film (ADR 0030). voice/voice-ui.ts -->
+    <dialog id="voice" aria-labelledby="voice-title" closedby="any">
+      <h2 id="voice-title" tabindex="-1"></h2>
+      <ul id="voice-list" role="radiogroup" aria-labelledby="voice-title"></ul>
+      <p id="voice-more">Or have every line spoken for you, in English, Tagalog and many more languages, also in your own voice. That is done by ElevenLabs, with your own account there.</p>
+      <p id="voice-status" role="status"></p>
+      <button type="button" id="voice-key"></button>
+      <p class="own"><button type="button" id="voice-own">Make a copy of your own voice at ElevenLabs</button> <span id="voice-own-says"></span></p>
+      <p id="voice-uses"></p>
+      <div class="row"><button class="primary" id="voice-use"></button><button id="voice-later">Not now</button></div>
     </dialog>
     <!-- One toast for the app ("Prompt copied"); toast() in dom.ts shows it. -->
     <!-- The live region stays in the page; the pill inside it appears, so screen readers announce it. -->

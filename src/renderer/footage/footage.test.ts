@@ -15,6 +15,13 @@ test('what came of adding clips is said in a few words, each refused one with it
   expect(takenSays(taken({ added: [clip('a.mp4')], stopped: true }))).toBe('Stopped. Added a.mp4')
 })
 
+test('a clip that came in without its sound is named, also when there are many', () => {
+  const quiet = (...names: string[]) => names.map((name) => ({ name, part: false }))
+  expect(takenSays(taken({ added: [clip('a.mp4')], unheard: quiet('a.mp4') }))).toBe('Added a.mp4. a.mp4 came in without sound, as KapeCut cannot read its sound')
+  expect(takenSays(taken({ added: ['a', 'b', 'c', 'd'].map(clip), unheard: quiet('a', 'b', 'c', 'd') }))).toBe('Added 4 clips. 4 clips came in without sound, as KapeCut cannot read theirs')
+  expect(takenSays(taken({ added: [clip('a.mp4')], unheard: [{ name: 'a.mp4', part: true }] }))).toBe('Added a.mp4. Parts of the sound of a.mp4 are missing, as the file is damaged there')
+})
+
 test('with more clips than the AI gets pictures of, the user is told', () => {
   expect(unseenSays(12)).toBe('')
   expect(unseenSays(13)).toBe('Your AI sees pictures of your first 12 clips. Of the last one it only knows the name and the length.')

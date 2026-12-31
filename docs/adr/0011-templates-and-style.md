@@ -131,6 +131,7 @@ Style in use by it. A film keeps its copy, old name included, when its Template 
 - **Whole or not at all.** All of it is made in a hidden folder that no list shows, read by the one reader, then renamed. A failure,
   a Stop, a reload or a crash leaves no Template.
 - A film with no guide or no motion helper cannot be saved: the window says which, and copies the Style prompt.
+- One of them can be sent to somebody as one file, a pack: ADR 0029.
 
 **Wispy in many Templates.** A Template must be whole by itself, so each that shows Wispy ships its own `wispy.js`, as with
 `kc-parts.js`. The source is `resources/wispy/wispy.js`, outside what the installer packs; `npm run wispy:copy` copies it and a

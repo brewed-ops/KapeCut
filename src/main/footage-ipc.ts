@@ -5,9 +5,10 @@ import { handle, tell } from './app-sender'
 import { guessOlder, moveClip, needTools, readAssets, readFootage, removeFootage, setVoice, takeFootage } from './footage'
 import type { Trash } from './templates'
 import type { VideoTools } from './video-tools'
+import { pacedVoice } from './paced'
 import { voiceWave } from './voice-wave'
 
-const LOOK = 60_000 // ms the page has to open a clip and draw two pictures of it
+const LOOK = 10 * 60_000 // ms the page has to open a clip and draw two pictures of it. Long, as a slow computer is no reason to turn a clip away: the user has Stop, and this only ends a decoder that hangs
 
 /**
  * The user's own clips (#114): the page's side of footage.ts, one job at a time. Paths come from the preload, which takes them from a
@@ -115,6 +116,11 @@ export function handleFootage(o: { project: () => string | null; trash: Trash; b
   handle('footage:wave', (_e, file: unknown) => {
     const dir = o.project()
     return dir ? voiceWave(dir, file, o.tools.state().kind === 'ready') : null
+  })
+  handle('footage:pace', async (_e, file: unknown, speed: unknown) => {
+    const dir = open()
+    await o.tools.ready(new AbortController().signal)
+    return pacedVoice(dir, file, speed)
   })
   handle('footage:move', (_e, file: unknown) => moveClip(open(), file))
   handle('footage:checked', (_e, id: unknown, seen: Look | null, why: unknown) => {

@@ -55,7 +55,7 @@ await film(1920, 1080, async (page, shoot) => {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await page.mouse.click(...(await at(2)))
-  await page.locator('#join-pop').waitFor()
+  await page.locator('#controls-title', { hasText: 'Transition' }).waitFor()
   await shoot('pop')
   await page.keyboard.press('Escape')
   for (const theme of ['light', 'coffee', 'glass', 'dark']) {

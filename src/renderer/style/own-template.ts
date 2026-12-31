@@ -1,5 +1,6 @@
 import { kapecut } from '../bridge'
 import { $, errorText, lockConfirm } from '../dom'
+import { sharePack } from './pack-ui'
 import { MAX_NAME, type ListedTemplate } from './template'
 
 const PAGE = `<dialog class="confirm" id="rename-template" aria-labelledby="rename-template-title" closedby="any">
@@ -41,16 +42,17 @@ function ask(id: 'rename-template' | 'delete-template', act: () => Promise<void>
 }
 
 /**
- * Rename and Delete under the picked Template, in host, for one the user saved (#85). changed: the list on disk is another now.
+ * Share, Rename and Delete under the picked Template, in host, for one the user saved (#85). changed: the list on disk is another now.
  * Returns what shows them for a Template, or hides them.
  */
 export function ownTemplateActions(host: HTMLElement, changed: () => unknown) {
   if (!document.getElementById('rename-template')) document.body.insertAdjacentHTML('beforeend', PAGE)
   const row = Object.assign(document.createElement('div'), { className: 'tpl-own', hidden: true })
-  const [rename, remove] = ['Rename', 'Delete'].map((textContent) => Object.assign(document.createElement('button'), { textContent }))
-  row.append(rename, remove)
+  const [share, rename, remove] = ['Share', 'Rename', 'Delete'].map((textContent) => Object.assign(document.createElement('button'), { textContent }))
+  row.append(share, rename, remove)
   host.append(row)
   let t: ListedTemplate | undefined
+  share.onclick = () => void sharePack(t!)
   rename.onclick = () => {
     const { id, name } = t!
     const input = $('rename-template-name') as HTMLInputElement

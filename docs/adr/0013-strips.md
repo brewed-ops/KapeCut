@@ -23,7 +23,8 @@ in project.json is a **Strip**: one place of a Scene in the film, saying which p
   Only after its own AI wrote does KapeCut take such a field out (`src/main/film/mend.ts`), as that user cannot; a sound in it
   goes to `audio`. What it cannot put right by itself it asks the AI to.
 - `join`: how the Strip comes in from the one before it, over `length` seconds: `fade`, `dip` (with a `color`, black left out),
-  `push` or `wipe` (with a `side`, the right left out). See Joins below. A new kind is added to `JOINS` with the code that draws it.
+  `push` or `wipe` (with a `side`, the right left out). See Joins below. A new kind is added to `JOINS` with the code that draws it. The newer ones, `color` and
+  `effects` are in ADR 0032.
 
 **One place knows which moment a Frame shows: `sceneLayout`** (`src/renderer/viewer/scene-layout.ts`). It takes the entries
 with the lengths the Scenes report and answers for the Stage, the Export, Notes, Parts, beats and thumbnails. The rules for

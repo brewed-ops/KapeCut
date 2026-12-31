@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Day 7, the next one</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, day, high, tall, narrow } = motion.page()
+      const { SET } = motion
+
+      window.TOTAL = 4.7
+      window.EVENTS = [{ name: 'leaf', t: 0.1 }, { name: 'the sun goes out', t: 2.2 }, { name: 'facepalm', t: 3.2 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'out', lane: 'light', label: 'the sun goes out', from: 2.2 },
+          { id: 'wide', lane: 'camera', label: 'the hill by day', from: 0, to: 2.9, see: [0, 0.8], zoom: 1.06, narrow: { fit: [-0.56, 0.88] }, push: 0.05 },
+          { id: 'near', lane: 'camera', label: 'close on both', from: 2.9, see: [0.16, 0.62], zoom: 1.6, narrow: { fit: [-0.48, 0.84] }, push: 0.05 },
+          { id: 'kid', lane: 'layout', label: 'the kid', color: '#ff5436', wear: { top: 'scarf', hair: 'tuft' }, from: 0, ...at(narrow ? -0.02 : -0.3), acts: [['sit', -2, 9, { seat: 0.38 }], ['happy', -1, 2.1], ['look', 0.2, 1.5, { at: 'courier' }], ['wave', 0.5, 1.8], ['surprised', 2.3, 3.1], ['look', 2.3, 3.2, { at: [0.2, 1.7] }], ['flat', 2.8, 6], ['facepalm', 3.2, 6]] },
+          { id: 'courier', lane: 'layout', label: 'the courier', color: '#1fa594', wear: { top: 'shirt', hat: 'cap', bag: '#8e5bd0' }, from: 0, ...at(narrow ? 0.34 : 0.62, 0, 0.46, 1.06), facing: 'left', acts: [['sit', -2, 9, { seat: 0.38 }], ['happy', -1, 2.1], ['talk', 0.3, 1.9, { to: 'kid' }], ['surprised', 2.35, 3.3], ['look', 2.35, 3.3, { at: [0.2, 1.7] }], ['look', 3.4, 6, { at: 'us' }], ['flat', 3, 6], ['shrug', 3.45, 6]] },
+          { id: 'day', lane: 'type', text: 'DAY\n7', was: 'DAY\n6', from: 0, to: 2.9, ...day(), color: '#ff5436' },
+          { id: 'line-1', lane: 'type', text: 'The moon is *fine* now.', from: 0.4, to: 2.2, ...line({ leaf: true }), color: '#fff3d6', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'About *the sun*...', from: 3, to: 20, ...line(), color: '#fff3d6', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          const s = t - p.out.from
+          const dark = s < 0 ? 0 : s < 0.07 ? 0.8 : s < 0.16 ? 0.15 : s < 0.22 ? 0.9 : s < 0.3 ? 0.4 : 1
+          motion.light('day', 'dark', dark)
+          const sky = () => SET.sun(g, narrow ? 0.1 : 0.2, tall ? 1.13 : high, narrow ? 0.17 : 0.24, t, 1 - dark)
+          motion.place(g, t, cam, 'hill', { sky, glow: 0.1 + 0.4 * dark }, () => {
+            SET.bench(g, 0.16, 0, narrow ? 1.15 : 1.5)
+            motion.people(g, t, p)
+            if (!narrow) motion.mark(g, t, p, 'courier', '!', 2.35, 2.9)
+          })
+          motion.leaf(g, t, p.day)
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

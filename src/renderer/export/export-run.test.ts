@@ -9,7 +9,12 @@ vi.mock('./export-video', () => ({
   canEncodeVideo: async (w: number) => w < 4000,
   exportVideo: async (o: any) => {
     let at = 0
-    await drawEachFrame({ ...o, add: (scene: any) => o.sink.write(Uint8Array.of(scene.canvas), at++) })
+    const picture = async (t: number) => {
+      const { file, sceneTime } = o.layout.locate(t)
+      await o.page(file).renderAt(sceneTime)
+      return o.page(file).canvas
+    }
+    await drawEachFrame({ ...o, picture, add: (canvas: any) => o.sink.write(Uint8Array.of(canvas), at++) })
   },
 }))
 
@@ -63,7 +68,7 @@ async function run({ strips = [{ file: 'a.html', total: 0.1 }, { file: 'b.html',
     renderAt: (t: number) => { if (file === 'b.html' && Math.round(t * 30) === throws) throw new Error('b.html broke') },
   })
   const end = await runExport({
-    film: { name: 'My: film', fps: 30, audio: [], strips },
+    film: { name: 'My: film', fps: 30, design: { w: 1080, h: 1920 }, audio: [], strips },
     range, tools, size: { w, h: 100, scale },
     writer: file.writer,
     shown: (file) => (file === shut ? null : page(file)),
@@ -119,7 +124,7 @@ describe('ends before a file is asked for', () => {
     ['a Scene that is not open', { shut: 'b.html' }, { is: 'refused', why: 'Scene b.html is not open. Fix its Scene error, save, then Export' }, []],
     ['no video tools', { tools: async () => false }, { is: 'refused', why: 'The video tools are missing or too old. Get the newest ones, then restart KapeCut' }, ['checks']],
     ['a size this computer cannot make', { w: 4000 }, { is: 'refused', why: 'This computer cannot make a video of 4000x100 at 30 fps. Pick a smaller size beside Export' }, ['checks']],
-    ['every Scene off', { strips: [{ file: 'a.html', total: 1, off: true }] }, { is: 'failed', why: 'Every Scene is turned off, so there is nothing to export' }, ['checks']],
+    ['every Scene off', { strips: [{ file: 'a.html', total: 1, off: true }] }, { is: 'failed', why: 'Every clip is turned off, so there is nothing to export' }, ['checks']],
     ['no length', { strips: [{ file: 'a.html', total: 0 }] }, { is: 'failed', why: 'The video has no length. Set window.TOTAL in a Scene, save, then Export' }, ['checks']],
     ['a range past the end', { range: { from: 6, to: 9 } }, { is: 'failed', why: 'The range is past the end of the film' }, ['checks']],
   ])('%s', async (_what, setup, end, steps) => {

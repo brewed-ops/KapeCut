@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Day 6, the way there</title>
+    <style>html, body { margin: 0; } canvas { display: block; }</style>
+  </head>
+  <body>
+    <canvas id="c" width="1920" height="1080"></canvas>
+    <script src="../kc-parts.js"></script>
+    <script src="../motion.js"></script>
+    <script src="../people.js"></script>
+    <script src="../places.js"></script>
+    <script>
+      const { at, line, day, high, tall, narrow } = motion.page()
+      const { SET, C } = motion
+
+      window.TOTAL = 4.5
+      window.EVENTS = [{ name: 'trip', t: 1.1 }, { name: 'on the ground', t: 1.6 }, { name: 'caught', t: 2.3 }]
+      window.renderAt = kcParts(
+        [
+          { id: 'park', lane: 'camera', label: 'the park', from: 0, to: 3, see: [-0.2, 0.8], zoom: 1, narrow: { who: 'bulb', stand: true, see: [-0.08, 0], zoom: 1.02 }, push: 0.05, hits: [[1.62, 0.02]] },
+          { id: 'near', lane: 'camera', label: 'close on the courier', from: 3, who: 'courier', see: [0.2, -0.14], zoom: 2.05, narrow: { see: [-0.08, -0.06], zoom: 1.95 }, push: 0.06 },
+          { id: 'kid', lane: 'layout', label: 'the kid', color: '#ff5436', wear: { top: 'scarf', hair: 'tuft' }, from: 0, ...at(-0.6), acts: [['carry', 0, 0, { thing: 'bulb' }], ['happy', -1, 0.9], ['sad', 1.9, 6], ['run', -0.5, 1.1, { start: -2.3, to: -1.1 }], ['trip', 1.1, 6, { stay: true }], ['lose', 1.2, 1.5, { thing: 'bulb', to: 'courier', high: tall ? 0.45 : 0.75 }]] },
+          { id: 'courier', lane: 'layout', label: 'the courier', color: '#1fa594', wear: { top: 'shirt', hat: 'cap', bag: '#8e5bd0' }, from: 0, ...at(0.72, 0, 0.46, 1.06), facing: 'left', acts: [
+            ['look', 0.1, 1.2, { at: 'kid' }], ['surprised', 1.25, 2.4], ['look', 1.25, 2.5, { at: 'bulb' }], ['jump', 1.55, 2.95, { up: 0, high: 0.24 }], ['catch', 1.65, 2.9, { thing: 'bulb' }], ['scared', 2.7, 3.9], ['look', 3.1, 6, { at: 'us' }], ['happy', 3.9, 6],
+          ] },
+          { id: 'bulb', lane: 'layout', label: 'the bulb', from: 0, ...at(0.45, 0.4, 0.2, 0.31), thing: 'bulb', color: '#ffc531' },
+          { id: 'day', lane: 'type', text: 'DAY\n6', was: 'DAY\n5', from: 0, to: 3, ...day(), color: '#ff5436' },
+          { id: 'line-1', lane: 'type', text: 'It goes *very well*.', from: 0.4, to: 3, ...line({ leaf: true }), color: '#fff3d6', ease: 'pop' },
+          { id: 'line-2', lane: 'type', text: 'It goes *all right*.', from: 3.2, to: 20, ...line(), color: '#fff3d6', ease: 'pop' },
+        ],
+        motion.film((g, t, p, cam) => {
+          motion.light('evening')
+          motion.place(g, t, cam, 'park', { sky: () => SET.sun(g, tall ? 0.05 : narrow ? 0.26 : -0.3, high, 0.2, t), crowdAt: [-1.32, 1.35], narrow: { crowdAt: [1.35] }, treeAt: -1.75, benchAt: 1.45 }, () => {
+            SET.bush(g, -1.0, 0, 0.16, C.WOOD)
+            motion.people(g, t, p)
+            motion.puff(g, -0.4, 0, t - 1.6)
+            motion.mark(g, t, p, 'courier', '!', 1.3, 2)
+            motion.mark(g, t, p, 'courier', 'sweat', 2.9, 4)
+          })
+          motion.leaf(g, t, p.day)
+          motion.say(g, t, p['line-1'])
+          motion.say(g, t, p['line-2'])
+        }),
+      )
+      window.ready = motion.ready
+      motion.still()
+    </script>
+  </body>
+</html>

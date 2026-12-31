@@ -13,6 +13,7 @@
   /* Lane and Crew (#66): the one exception to the single accent, only for Lanes, Crew and Light swatches (docs/design/look.md).
      Glass uses these as they are; Coffee and Light set their own. crew-colours.test.ts holds the contrast. */
   --crew-scenes: #958cf0; --crew-layout: #cdbb94; --crew-type: #ecc94b; --crew-camera: #efe9dc;
+  --crew-over: var(--crew-code); --crew-captions: var(--crew-type); --look-ground: #3b3733; /* a quiet stand-in for a film behind a ready look, the same in every theme, as looks are made for pictures */
   --crew-light: #e88a4c; --crew-sound: #7ccf9b; --crew-code: #a9b6ee; --crew-review: #6cc0c4;
   --on-crew: #12100e; /* text on any of the eight, in every theme */
   /* The Code panel (#71): the rest of its text is --text, --muted and --dim. Mixed from each theme's own tokens. */
@@ -38,7 +39,10 @@
   --header-h: 40px;
   --header-pad: 14px; /* the header's own inset: the logo, the Mac's window buttons */
   --title-h: 26px; /* a panel's title row */
-  --timeline-h: 252px; /* every Lane shows; more Audio files scroll */
+  --rail-w: 72px; /* the left tabs */
+  --shelf-w: clamp(252px, 23.6vw, 400px); /* those and what the one in front has */
+  --panel-w: clamp(240px, 20.6vw, 312px); /* what is picked */
+  --timeline-h: 252px; /* every Lane shows; more Audio files scroll. Higher windows give the clips their pictures: panels.css */
   --gutter: 8px; /* the window's outer margin around the panels */
   --stage: #050403; /* around the picture on the Stage */
   --display: 'Archivo Black', 'Geist', sans-serif;
@@ -47,6 +51,7 @@
   /* Control sizes (#71): every button, select, pill and input reads its height, padding, gap, icon and label size here, so a size change is one edit. */
   --control-h: 28px; /* labelled controls */
   --control-h-export: 32px;
+  --control-h-play: 32px; /* the one that is pressed most, in the middle under the picture */
   --control-h-icon: 26px; /* icon-only, square */
   --control-h-small: 22px; /* in-row buttons: Library tiles, list filters, a Note's actions */
   --control-h-tile: 14px; /* a Scene tile's trash: in its corner, clear of its middle */

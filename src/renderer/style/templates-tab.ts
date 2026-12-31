@@ -6,6 +6,7 @@ import { ASK_LABELS } from '../agent/asks'
 import { isOurs, onOurs } from '../agent/ours'
 import { menusChanged, provide } from '../menus/commands'
 import { ownTemplateActions } from './own-template'
+import { offerPack } from './pack-ui'
 import { offerReference } from './reference-ui'
 import type { ListedTemplate, Style } from './template'
 import { useTemplate } from './use-template'
@@ -18,7 +19,7 @@ const PAGE = `
     <div id="templates-details"><b id="templates-name"></b><p id="templates-line"></p><p class="about" id="templates-good"></p><p class="about" id="templates-bring"></p></div>
     <p id="templates-status" role="status"></p>
     <button class="primary" id="templates-use"></button>
-    <button class="primary" id="templates-prompt" title="Your AI redraws the Scenes in this Style"></button>
+    <button class="primary" id="templates-prompt" title="Your AI redraws the clips in this Style"></button>
   </div>`
 
 type Options = {
@@ -84,7 +85,7 @@ export function wireTemplatesTab(o: Options) {
       if (!(await useTemplate(t))) return
       await refresh()
       await o.changed(style)
-      if (o.scenes().length) status.textContent = isOurs() ? 'Your Scenes are still in the old look and may not draw. Your AI can redraw them:' : 'Your Scenes are still in the old look and may not draw. Paste this into your AI:'
+      if (o.scenes().length) status.textContent = isOurs() ? 'Your clips are still in the old look and may not draw. Your AI can redraw them:' : 'Your clips are still in the old look and may not draw. Paste this into your AI:'
       else toast(`${t.name} is the look of your film now`)
     } catch (e) {
       status.textContent = errorText(e)
@@ -100,16 +101,17 @@ export function wireTemplatesTab(o: Options) {
 
   use.addEventListener('click', change)
   offerReference(panel.querySelector('.tpl-foot')!, panel, async (now) => (await refresh(), o.changed(now)))
+  offerPack($('templates-scroll'), (id) => reread(id))
   prompt.addEventListener('click', copy)
   panel.addEventListener('keydown', (e) => void wall.key(e)) // handled here, so the arrows and Space do not reach the transport
   provide({ 'restyle-prompt': { run: copy, enabled: () => !!style && o.scenes().length > 0, label: () => (isOurs() ? ASK_LABELS.redraw : 'Copy Restyle prompt') } })
   onOurs(() => (prompt.innerHTML = isOurs() ? 'Ask your AI to redraw' : `${icon('copy')}Restyle prompt`))
   onSaved('style', ({ what }) => what === 'style' && void refresh())
 
-  /** The Templates on disk are others now (#85). The picked one stays picked. */
-  const reread = async () => {
+  /** The Templates on disk are others now (#85). The picked one stays picked, unless `to` is. */
+  const reread = async (to?: string) => {
     if (!all) return // never read yet
-    const was = wall.picked()?.id
+    const was = to ?? wall.picked()?.id
     all = await kapecut.templates.list()
     await refresh()
     wall.fill(all, all.find((t) => t.id === was) ?? current())

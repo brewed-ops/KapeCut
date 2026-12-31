@@ -8,6 +8,8 @@ const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknow
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
 import { fakeAgent } from '../e2e/fake-agent'
 import { handleAgent, type AgentNews } from './agent-bridge'
+import type { Service } from './key/store'
+import { says, standInChat, uses } from './stand-in-chat'
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }) // each run starts Node, slow on a busy machine
 const at = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
@@ -19,6 +21,8 @@ let answer: boolean
 let asked: string[]
 let news: AgentNews[]
 let agent: ReturnType<typeof handleAgent>
+let service: Service | null
+let hasKey: boolean
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-desk-')))
   project = join(root, 'film')
@@ -27,13 +31,14 @@ beforeEach(() => {
   fakeAgent(bin, at('stand-in-agent.mjs'))
   vi.stubEnv('PATH', bin)
   vi.stubEnv('MY_TOKEN', 'sk-secret-123456')
-  ;(answer = true), (asked = []), (news = [])
+  ;(answer = true), (asked = []), (news = []), (service = null), (hasKey = false)
   agent = handleAgent({
     project: () => project,
     data: join(root, 'data'),
     reads: [join(root, 'bin')],
     tell: (n) => news.push(n),
     ask: async (name) => (asked.push(name), answer),
+    key: { has: () => hasKey, get: async () => service, fetch },
   })
 })
 afterEach(async () => {
@@ -146,4 +151,21 @@ test('its temp folder goes with the run', async () => {
   await heard('done')
   await vi.waitFor(() => expect(readdirSync(join(root, 'data')).some((f) => f.startsWith('kapecut-run-'))).toBe(false))
   expect(existsSync(project!)).toBe(true)
+})
+test('an AI by API key works on the Project with no program, reads the instructions, and its key is nowhere in it', async () => {
+  await expect(call('agent:start', 'key', 'x')).rejects.toThrow('no API key')
+  hasKey = true
+  writeFileSync(join(root, 'bin', 'how.md'), 'How to make a film')
+  await call('agent:start', 'key', 'x')
+  await heard('needs-sign-in') // the system did not give it out
+  const chat = await standInChat((_b, n) => (n ? says('Done') : uses([['Write', { file_path: 'a.html', content: '<p>' }], ['Read', { file_path: join(root, 'bin', 'how.md') }]])))
+  service = { service: 'other', address: chat.address, model: 'm', sees: true, key: 'key-of-the-user' }
+  await vi.waitFor(() => expect(agent.busy()).toBe(false))
+  await call('agent:start', 'key', 'Make a film')
+  await heard('done')
+  await chat.close()
+  expect(readFileSync(join(project!, 'a.html'), 'utf8')).toBe('<p>')
+  expect(chat.asked[1].body.messages[4].content).toContain('How to make a film')
+  const disk = readdirSync(root, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), 'utf8')).join('')
+  expect(disk + JSON.stringify(news)).not.toContain('key-of-the-user')
 })

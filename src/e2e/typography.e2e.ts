@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launch } from './launch'
+import { crewTab } from './menu'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -54,6 +55,7 @@ test('every text role takes its tracking and leading from the type tokens, and a
   const { app, page } = await launch({ project: dir })
   try {
     await page.setViewportSize({ width: 1280, height: 800 }) // a small screen (macOS CI) opens a window under 1200 px, where Notes is a tab
+    await crewTab(page, 'Notes')
     await expect(page.locator('#note-list .jump')).toBeVisible()
     expect(await offTokens(page)).toEqual([])
 

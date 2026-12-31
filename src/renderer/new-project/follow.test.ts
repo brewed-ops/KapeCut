@@ -16,6 +16,9 @@ it('names what was not added and why, and nothing when all went well', () => {
   expect(refusedSays(taken({ already: [clip, clip] }))).toBe('These files are here already.')
   expect(refusedSays(taken({ refused: ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name, why: 'it is empty' })) }))).toBe('5 files were not added. a: it is empty. b: it is empty. c: it is empty. And 2 more.')
   expect(refusedSays(taken({ stopped: true }))).toBe('')
+  const quiet = { added: [clip], unheard: [{ name: 'a.mp4', part: false }] }
+  expect(refusedSays(taken(quiet))).toBe('a.mp4 came in without sound, as KapeCut cannot read its sound.')
+  expect(refusedSays(taken({ ...quiet, refused: [{ name: 'b.mp4', why: 'it is empty' }] }))).toBe('b.mp4 was not added: it is empty. a.mp4 came in without sound, as KapeCut cannot read its sound.')
 })
 
 it('says what each file is', () => {

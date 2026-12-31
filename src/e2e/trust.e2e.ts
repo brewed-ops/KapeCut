@@ -70,16 +70,17 @@ test('a Project of somebody else: nothing of it runs before the answer, no leave
     }
   }))
 
-test('a Project of the user’s own from before this version opens without a question, at launch and from the list; another folder in its place does not', () =>
+test('a Project of the user’s own from before this version opens without a question, from Home and from the list; another folder in its place does not', () =>
   withRoot(async (root) => {
     const [mine, other] = [film(root, 'Mine'), film(root, 'Other')]
     const userData = join(root, 'user')
     mkdirSync(userData)
     writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([mine, other])) // all an older KapeCut left
-    const first = await launch({ userData, env: ASKS })
+    const first = await launch({ userData, env: ASKS, waitForExport: false })
     try {
       await answer(first.app, 'Do not open')
-      expect(await ran(first.page)).toBe(true)
+      await first.page.locator('#home').getByRole('button', { name: /^Mine/ }).click()
+      await expect.poll(() => ran(first.page), { timeout: 15_000 }).toBe(true)
       await recent(first.page, 'Other')
       await expect(first.page.locator('#project')).toContainText('Other', { timeout: 15_000 })
       expect(await asked(first.app)).toEqual([])
@@ -96,11 +97,12 @@ test('a Project of the user’s own from before this version opens without a que
     } finally {
       await first.app.close()
     }
-    // The last Project opened by itself is asked about too.
+    // On Home it is asked about too, and nothing of it ran for its still.
     const next = await launch({ userData, env: ASKS, waitForExport: false, onLaunch: (app) => answer(app, 'Do not open') })
     try {
+      await next.page.locator('#home').getByRole('button', { name: /^Other/ }).click()
       await expect.poll(async () => (await asked(next.app)).length, { timeout: 15_000 }).toBe(1)
-      await expect(next.page.locator('#project')).toHaveText('No Project open')
+      await expect(next.page.locator('#home')).toBeVisible()
       expect([await ran(next.page), await served(next.page)]).toEqual([false, 404])
     } finally {
       await next.app.close()

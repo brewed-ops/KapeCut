@@ -1,7 +1,7 @@
 # KapeCut
 
 **A video editor where your own AI makes the film.** You say what your video is about, or drop in a video you like.
-Your AI (ChatGPT or Claude, with your own account) builds it part by part while you watch. You ask for changes in plain
+Your AI (ChatGPT, Claude or another, with your own account) builds it part by part while you watch. You ask for changes in plain
 words, move things by hand, and export an MP4. No AI image or video model: every picture is drawn by code.
 
 [![Moving preview: in the KapeCut window, dozens of small named arrows carry clips onto the Timeline and pictures into the viewer, until the finished film bursts out over the whole window](docs/media/kapecut-replay.webp)](docs/media/kapecut-replay.mp4)
@@ -23,15 +23,22 @@ New here? Watch the [step by step tutorial](https://www.youtube.com/watch?v=CmYv
    - **From scratch**: say in your own words what it is about. Pick a look, or let your AI pick.
    - **Your files**, for both: photos, a logo, music, clips, fonts. Drop them in, a whole folder too, or add them later in the
      Library. Your AI uses them as they are.
+   - **A voice**, for both: none, your own recording, or a voice of your ElevenLabs account, your own copied one too. Your AI writes
+     the lines, KapeCut has them spoken and sets each Scene to them, with captions. It is remembered for your next film.
 3. **Captions**, if you talk in your clips or in a voice recording. KapeCut asks once.
 4. **Start.** The AI that will do the work is named beside it, and **Change** takes the other one. The first time you sign in on its maker's page. KapeCut never sees your password.
 5. **Watch it being built.** Each part shows up as soon as it is done. KapeCut then checks the film and has your AI put
    right what is wrong.
 6. **Ask for a change** in the box under the picture, or press **N**, click the spot and write a Note there.
 7. **Move things by hand.** On the Timeline, trim, split, roll, slip and slide Scenes, change their speed, hold a Frame,
-   join two with a fade; cut, fade and mix the sound. Move, trim and size the Parts inside a Scene, change their words and
+   join two with a fade; cut, fade and mix the sound. **Effects**, beside the Library, has 21 transitions, 22 effects and 14
+   colour looks to press or drag onto the film. Move, trim and size the Parts inside a Scene, change their words and
    colours. Undo takes any of it back, and your AI keeps what you set. Every key is in **Crew > Keys**.
 8. **Export** an MP4 (H.264) at 720p, 1080p, 1440p or 4K. The same code that draws the preview draws the export.
+
+**Give a look to somebody:** save your film's look with **File > Save as Template**, pick it under **Templates** and press **Share**. That
+makes one file, a pack. They drop it on their KapeCut, or press **Install a pack** under the Templates. A pack holds code and directions for
+your AI, so install packs only from people you trust.
 
 **Crew > Guide** says the same inside KapeCut. A Project is a plain folder: open it in any editor, put it in git, hand it
 to someone else.
@@ -59,8 +66,8 @@ macOS; the Terminal line skips that block ([see what it runs](scripts/install-ma
    itself. You can close Terminal.
 4. Next time, open KapeCut from **Applications** or Launchpad like any app.
 
-To update, run the same line again: **Settings > Updates** in KapeCut copies it and opens Terminal for you. It closes KapeCut,
-replaces it with the newest version and opens it.
+To update, click **Update now** when KapeCut says that a new version is out, then **Restart to update**. **Settings > Updates** has the same.
+Your film stays as it is. Up to 0.1.1, or when that does not work, run the line above again: it closes KapeCut, replaces it with the newest version and opens it.
 
 ### Windows
 
@@ -72,7 +79,9 @@ replaces it with the newest version and opens it.
 4. Follow the installer (you can keep the suggested folder) and click **Finish**. KapeCut opens.
 5. Next time, open KapeCut from the Start menu.
 
-To update, open **Settings > Updates** in KapeCut and click **Check for updates**, then **Update to v...**, then **Restart to update**.
+To update, click **Update now** when KapeCut says that a new version is out, then **Restart to update**. **Settings > Updates** has the same.
+
+**What's new**, at the top of the window, lists every version and what it brought ([the same list](CHANGELOG.md)).
 
 ### First launch (both)
 
@@ -84,12 +93,24 @@ Captions from what you say in your clips and voice recordings need one more down
 first, and gets nothing when you say no. It listens on your computer, so the sound stays there. Your AI gets
 the words as text, still pictures from your clips, and your photos and logo.
 
-Your film is made by your own AI: ChatGPT or Claude. KapeCut gets what it needs from its maker when you first press **Start**,
-and opens the sign-in page. Claude needs a paid plan; with ChatGPT a free account may be enough. What your AI does counts
-towards your plan. The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
+Your film is made by your own AI. You pick it when you first press **Start**:
 
-When KapeCut starts your AI, Claude, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
-folder. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
+- **ChatGPT, Claude** and **Google**: KapeCut gets what it needs from the maker and opens the sign-in page. Claude needs a paid
+  plan; with ChatGPT a free account may be enough. What your AI does counts towards your plan. Google decides what is allowed with a Google account,
+  and may use what you send to improve its products. What you set up in Google's Antigravity yourself (hooks, servers, rules) stays out of KapeCut.
+- **Use an API key**: DeepSeek, Gemini, OpenRouter, Grok, or any other service that speaks the same language as OpenAI's chat completions, also one on
+  your own computer, like Ollama or LM Studio. You paste a key that you make on their website, and most are paid per use. Gemini has some free use, in which
+  Google may use what you send to improve its products. You type the key in a window of its own, which no film can read. It is kept encrypted by your system and goes to that service only. Where the
+  system cannot do that, KapeCut forgets it when you close it. Not every model sees pictures: KapeCut says so before you start.
+
+A film with a voice that KapeCut has made for you needs an account at ElevenLabs, whose plan it uses. KapeCut says how many characters a film takes before it
+uses them, and never pays twice for a line that has not changed. To hear your own voice, make a copy of it on their site: only of your own, or with permission.
+Your key is kept as above, and the lines of the film go to ElevenLabs. **Sound > Voice...** has a finished film spoken ([the details](docs/adr/0030-a-films-voice.md)).
+
+The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
+
+When KapeCut starts your AI, Claude, Google, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
+folder. An AI with your API key gets files of the Project and KapeCut's instructions only, and runs no programs. ChatGPT on Windows, or through a Codex older than 0.138, can read every file you can, so open only Projects from people you trust
 ([the details](docs/adr/0024-what-a-project-and-the-ai-may-reach.md#what-the-ai-may-read)).
 
 ## Run from source
@@ -98,7 +119,8 @@ Needs:
 
 - Node 24, or 26 and newer (`npm ci` stops on any other: vitest skips Node 25)
 - ffmpeg 4.4 or newer on your PATH, with ffprobe, for the tests. The app itself fetches them when they are missing (not on Linux)
-- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code) or Codex itself, and installs it on the first Start. Others
+- an AI: KapeCut starts [Claude Code](https://claude.com/claude-code), Codex or (not on Linux) Google's Antigravity CLI itself, and installs it on the
+  first Start, or works with [your API key](docs/adr/0028-an-ai-by-api-key-and-google.md). Others
   (OpenCode, Gemini CLI, Grok CLI, Cursor Agent) work as [your own AI program](#use-your-own-ai-program)
 - optional, for Claude Code: the KapeCut skill in `~/.claude/skills/kapecut` (KapeCut installs it for you, see below)
 - optional: Chrome or Edge (an AI program you start yourself checks each Scene with a still from it; Windows ships with Edge)

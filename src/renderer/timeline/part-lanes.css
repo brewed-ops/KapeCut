@@ -1,6 +1,9 @@
 /* The Part Lanes on the Timeline (#72): rows of clips between the Scene strips and the Audio lanes. The rows are the track's
    own flex items, so all Lanes share its height; #part-lanes is empty, and takes no room, while they are hidden. */
 #part-lanes { display: contents; }
+/* Captions and what lies over the film stand above the clips, under the ruler and what is of the whole film. */
+.tl-track > :is(.ruler, .range, .marker-lane, .stretch-lane, .note-lane) { order: -2; }
+#part-lanes > :is([data-lane='captions'], [data-lane='over']) { order: -1; }
 /* --rows: as many as the Lane has Parts on at once (part-rows.ts). One is 18 to 24 px, each more adds 15 to 21. */
 #part-lanes > [data-lane] { flex: var(--rows) 0 calc(var(--rows) * 15px + 3px); max-height: calc(var(--rows) * 21px + 3px); position: relative; overflow: hidden; }
 /* A clip keeps its Lane's colour as it is, so its label stays readable; the one under the playhead is lighter, with a line
@@ -26,7 +29,7 @@
 #part-lanes button:active:not(:disabled) { scale: none; filter: brightness(var(--press-tone)); }
 #part-lanes button span { display: block; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; font: 600 11px/var(--lead-label) var(--sans); white-space: nowrap; }
 #part-lanes [data-lane='layout'] { --lane: var(--crew-layout); }
-#part-lanes [data-lane='type'] { --lane: var(--crew-type); }
+#part-lanes :is([data-lane='type'], [data-lane='captions']) { --lane: var(--crew-type); }
 #part-lanes [data-lane='camera'] { --lane: var(--crew-camera); }
 #part-lanes [data-lane='light'] { --lane: var(--crew-light); }
 .zoom :is(#part-lanes-toggle, #snap) { width: auto; padding: 0 var(--control-pad-x-small); font: 500 var(--control-font)/var(--lead-label) var(--sans); }

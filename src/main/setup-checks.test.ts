@@ -106,7 +106,7 @@ it('off Windows, adds the folders Homebrew and the Claude Code installer use, on
 
 it('on Windows, adds the folders the Claude Code and Codex installers use, once each', () => {
   const env = { USERPROFILE: 'C:\\Users\\k', LOCALAPPDATA: 'C:\\Users\\k\\AppData\\Local' }
-  expect(withWindowsInstallDirs('C:\\Windows', env)).toBe('C:\\Windows;C:\\Users\\k\\.local\\bin;C:\\Users\\k\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin')
+  expect(withWindowsInstallDirs('C:\\Windows', env)).toBe('C:\\Windows;C:\\Users\\k\\.local\\bin;C:\\Users\\k\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin;C:\\Users\\k\\AppData\\Local\\agy\\bin')
   expect(withWindowsInstallDirs('c:\\users\\K\\.local\\bin', { USERPROFILE: 'C:\\Users\\k' })).toBe('c:\\users\\K\\.local\\bin')
 })
 

@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// A stand-in for the sign-in side of Claude Code and Codex in the tests (#112): no account, no network, no browser. The folder
+// A stand-in for the sign-in side of Claude Code, Codex and Google's program in the tests (#112): no account, no network, no browser. The folder
 // STAND_IN_HOME holds its state: signed-in.txt (the plan) once signed in, and how-login.txt says how its sign-in goes.
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { createInterface } from 'node:readline'
 
 const home = process.env.STAND_IN_HOME
 const [agent, ...args] = process.argv.slice(2)
-const signed = join(home, `${agent}-signed-in.txt`)
+const own = process.env[agent === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'] || home // another account has a folder of its own
+const signed = join(own, `${agent}-signed-in.txt`)
+const mail = join(own, `${agent}-email.txt`)
 const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
 if (args.at(-1) === '--version') {
   console.log(agent === 'codex' ? `codex-cli ${read(join(home, 'codex-version.txt')) || '0.178.0'}` : '2.1.358 (Claude Code)')
@@ -15,11 +18,25 @@ if (args.at(-1) === '--version') {
 }
 appendFileSync(join(home, 'calls.txt'), `${[basename(agent), ...args].join(' ')}\n`)
 
-if (args.at(-1) === 'status') {
+if (args[0] === 'app-server') {
+  // Codex's: a line of JSON for each message, and it stays until it is ended. An old one does not know it.
+  if (read(join(home, 'codex-version.txt')) === '0.10.0') process.exit(2)
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    const { id, method } = JSON.parse(line)
+    if (method === 'initialize') console.log(JSON.stringify({ id, result: {} }))
+    if (method === 'account/read') console.log(JSON.stringify({ id, result: { account: read(signed) ? { type: 'chatgpt', email: read(mail) || 'someone@example.com', planType: read(signed) } : null, requiresOpenaiAuth: true } }))
+  })
+  await new Promise(() => {})
+}
+if (/^(--)?status$/.test(args.at(-1))) {
   const plan = read(signed)
-  if (agent === 'claude') console.log(JSON.stringify(plan ? { loggedIn: true, authMethod: 'claude.ai', email: 'someone@example.com', subscriptionType: plan === 'none' ? null : plan } : { loggedIn: false, authMethod: 'none' }))
+  if (agent === 'claude') console.log(JSON.stringify(plan ? { loggedIn: true, authMethod: 'claude.ai', email: read(mail) || 'someone@example.com', subscriptionType: plan === 'none' ? null : plan } : { loggedIn: false, authMethod: 'none' }))
   else console.error(plan ? 'Logged in using ChatGPT' : 'Not logged in')
   process.exit(plan ? 0 : 1)
+}
+if (args.at(-1) === 'logout') {
+  rmSync(signed, { force: true })
+  process.exit(0)
 }
 const how = read(join(home, 'how-login.txt')) || 'wait'
 if (how === 'offline') {
@@ -37,5 +54,5 @@ console.log('If your browser did not open, navigate to this URL to authenticate:
 // The page in the browser: done when the test writes page-done.txt, with the plan in it.
 setInterval(() => {
   const plan = read(join(home, 'page-done.txt'))
-  if (plan) (writeFileSync(signed, plan), process.exit(0))
+  if (plan) (writeFileSync(mail, read(join(home, 'page-email.txt'))), writeFileSync(signed, plan), process.exit(0))
 }, 50)

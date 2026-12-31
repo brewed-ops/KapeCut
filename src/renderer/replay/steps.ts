@@ -1,3 +1,4 @@
+import { clipName } from '../viewer/clip-name'
 import type { Member } from '../crew/motion'
 import { currentPart, fullColour, lightColours, PART_EASES } from '../viewer/parts'
 import type { Clip, Film, Rect, View } from './replay'
@@ -8,7 +9,8 @@ import { BY, type Drew, type Fix } from './story'
  * without times but for those of the Stage: replay.ts says when each is done and by which arrow. An arrow has no other work than these.
  */
 export type Spot =
-  | { on: 'zone'; zone: 'timeline' | 'stage' | 'right' | 'left'; x: number; y: number }
+  /** A thing of the window the first ones wait at before the key: a tab, a button, a corner of the Stage. */
+  | { on: 'home'; k: number }
   /** A clip: where it is carried, one of its ends, the letter that is typed, all along it, or a moment of the film on it. */
   | { on: 'clip'; i: number; at: 'body' | 'start' | 'end' | 'words' | 'along' | number }
   | { on: 'card'; v: number; i: number }
@@ -85,9 +87,10 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
   const { scenes, parts, sounds, size } = film
   const steps: Step[] = []
   const under = film.unseen
-  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the panel
+  // What is out of view is there in the end, but no arrow goes to it: it would hang at the edge of the panel, or over nothing
   const add = (s: Step) => {
-    if (under && s.on.on === 'panel' && (s.on.panel === 'scenes' ? under.tiles[s.on.k] : s.on.panel === 'parts' && s.on.k >= under.rows)) return
+    if (under && s.on.on === 'panel' && (s.on.panel === 'scenes' ? under.tiles[s.on.k] : s.on.panel === 'parts' ? s.on.k >= under.rows : under.panels.includes(s.on.panel))) return
+    if (under && s.on.on === 'code' && under.panels.includes('code')) return
     if (under && (s.on.on === 'clip' ? under.clips[s.on.i] : s.on.on === 'lane' && (s.on.lane === 'moves' ? under.moves : under.sounds[s.on.row]))) return
     steps.push(s)
   }
@@ -170,13 +173,13 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
     const c = clips[i]
     if (!c.flies) continue
     const name = `scene ${i}`
-    add({ what: `${name} comes`, says: `cut ${s.file} at ${seconds(s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 0, clip: i, rank: 0 })
+    add({ what: `${name} comes`, says: `cut ${clipName(s.file)} at ${seconds(s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 0, clip: i, rank: 0 })
     if (s.end <= s.start) continue
-    add({ what: `${name} length`, says: `${s.file} plays ${seconds(s.end - s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'end' }, len: 16, clip: i, rank: 0.2, at: c.land + 5, work: { how: 'end', from: 0.14, to: 1 } })
-    if (s.speed && s.speed !== 1) add({ what: `${name} speed`, says: `${s.file} at ${s.speed}x`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 10, clip: i, rank: 2, needs: [`${name} length`], tap: true })
+    add({ what: `${name} length`, says: `${clipName(s.file)} plays ${seconds(s.end - s.start)}`, who: 'scenes', on: { on: 'clip', i, at: 'end' }, len: 16, clip: i, rank: 0.2, at: c.land + 5, work: { how: 'end', from: 0.14, to: 1 } })
+    if (s.speed && s.speed !== 1) add({ what: `${name} speed`, says: `${clipName(s.file)} at ${s.speed}x`, who: 'scenes', on: { on: 'clip', i, at: 'body' }, len: 10, clip: i, rank: 2, needs: [`${name} length`], tap: true })
     const join = film.joins?.find((j) => j.scene === i)
-    if (join) add({ what: `${name} join`, says: `${join.kind} into ${s.file}`, who: 'scenes', on: { on: 'clip', i, at: 'start' }, len: 12, clip: i, rank: 2, needs: [`${name} length`], tap: true })
-    add({ what: `${name} listed`, says: `${s.file} in the Library`, who: 'scenes', on: { on: 'panel', panel: 'scenes', k: i }, len: 10, clip: i, rank: 2.5, tap: true })
+    if (join) add({ what: `${name} join`, says: `${join.kind} into ${clipName(s.file)}`, who: 'scenes', on: { on: 'clip', i, at: 'start' }, len: 12, clip: i, rank: 2, needs: [`${name} length`], tap: true })
+    add({ what: `${name} listed`, says: `${clipName(s.file)} in Media`, who: 'scenes', on: { on: 'panel', panel: 'scenes', k: i }, len: 10, clip: i, rank: 2.5, tap: true })
   }
 
   for (const [i, p] of parts.entries()) {
@@ -298,7 +301,7 @@ export function stepsOf({ film, clips, views, moments, here, fixes, drew, last }
       const about = v.of[i]
       const t = moments[v.picture]
       const comes = about !== null && about === v.part && !v.fix && v.own
-      const name = about === null ? scenes[v.scene]?.file ?? 'the film' : parts[about].label
+      const name = about === null ? (scenes[v.scene] ? clipName(scenes[v.scene].file) : 'the film') : parts[about].label
       add({ what: `picture ${n} piece ${i}`, says: comes ? `${name} on the Stage` : `${name} at ${seconds(t)}`, who: about === null ? 'scenes' : parts[about].lane, on: { on: 'card', v: n, i }, len: 16, clip: -1, rank: 0, at: v.a - 4 + i * 3, ...(!comes && { quiet: true as const }) })
     })
 

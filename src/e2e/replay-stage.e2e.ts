@@ -114,11 +114,11 @@ test('that it is a replay is said beside the picture, never on it: every shape o
         await start(page, 0)
         await pass(page, 1)
         const where = `${size.w} x ${size.h} in ${window.width} x ${window.height}`
-        const [badge, picture] = await page.evaluate(() => ['#replay-now .badge', '#stage'].map((s) => { const { left, top, right, bottom } = document.querySelector(s)!.getBoundingClientRect(); return { left, top, right, bottom } }))
+        const [badge, picture] = await page.evaluate(() => ['#replay-state', '#stage'].map((s) => { const { left, top, right, bottom } = document.querySelector(s)!.getBoundingClientRect(); return { left, top, right, bottom } }))
         expect(badge.right - badge.left, where).toBeGreaterThan(36)
-        expect(badge.bottom <= picture.top || badge.right <= picture.left || badge.left >= picture.right, where).toBe(true)
+        expect(badge.bottom <= picture.top || badge.top >= picture.bottom || badge.right <= picture.left || badge.left >= picture.right, where).toBe(true)
         await page.keyboard.press('Escape')
-        await expect(page.locator('#replay-now')).toBeHidden()
+        await expect(page.locator('#replay-state')).toBeHidden()
         await expect(page.locator('#note')).toBeVisible()
       }
     }, size)
@@ -137,7 +137,7 @@ test('a Scene that cannot be drawn does not stop it, and says so once the film p
   })
 })
 
-test('in the smallest window the Timeline says it is a replay, clear of the play buttons, for a tall film too', async () => {
+test('in the smallest window the clock says it is a replay, clear of the play buttons, for a tall film too', async () => {
   const tall = scene({ parts: '' }).replace('width="192" height="108"', 'width="108" height="192"')
   await withFilm({ 'one.html': tall }, async (page) => {
     await page.setViewportSize({ width: 1000, height: 700 })

@@ -2,11 +2,13 @@
 @import './tokens.css';
 /* One file per area of the window. Rules here come after them, so an equal selector here wins. */
 @import '../library/library.css';
+@import '../messages/messages.css';
 @import '../scenes/scenes.css';
 @import '../code/code.css';
 @import '../timeline/timeline.css';
 @import '../timeline/part-lanes.css';
 @import '../guide/guide.css';
+@import '../whats-new/whats-new.css';
 @import '../timeline/moves-lane.css';
 @import '../timeline/markers.css';
 @import '../timeline/snapping.css';
@@ -15,6 +17,7 @@
 @import '../timeline/to-come.css';
 @import '../timeline/pace.css';
 @import '../timeline/adjust.css';
+@import '../timeline/strip-drag.css';
 @import '../timeline/range.css';
 @import '../timeline/sound-edits.css';
 @import '../timeline/hand-lost.css';
@@ -26,15 +29,23 @@
 @import '../style/templates-tab.css';
 @import '../style/reference.css';
 @import '../style/save-template.css';
+@import '../style/pack.css';
+@import '../effects/effects.css';
 @import '../video-tools/video-tools.css';
 @import '../panels/panels.css';
+@import '../controls/controls.css';
 @import '../zone/zone.css';
 @import '../replay/replay.css';
 @import '../connect/connect.css';
 @import '../agent/run.css';
+@import '../home/home.css';
+@import '../menus/act-menu.css';
 @import '../new-project/new-project.css';
 @import '../new-project/follow.css';
 @import '../captions/ask.css';
+@import '../voice/voice.css';
+@import '../captions/captions-tab.css';
+@import '../over/over.css';
 @import '../new-project/study.css';
 
 /* A film's first Scene opens the window anew (main.ts, reopenOn): the picture of before stays until the film is there, 3 s at most. A reload has none of this. */
@@ -79,7 +90,7 @@ body {
 :root[data-theme='glass'] .segmented { background: var(--tint); } /* a see-through well, not a solid hole in the card */
 :root:is([data-theme='light'], [data-theme='glass']) :is(.window, .pop, .toast) { backdrop-filter: var(--frost); box-shadow: inset 0 1px 0 var(--edge); }
 :root:is([data-theme='light'], [data-theme='glass']) :is(.pop, .toast) { box-shadow: inset 0 1px 0 var(--edge), var(--shadow); } /* these float; panels lie side by side */
-:root:is([data-theme='light'], [data-theme='glass']) :is(#settings-panel, #guide-panel) { background: var(--panel-2); backdrop-filter: var(--frost); }
+:root:is([data-theme='light'], [data-theme='glass']) :is(#settings-panel, #guide-panel, #news-panel) { background: var(--panel-2); backdrop-filter: var(--frost); }
 
 .eyebrow {
   font: 500 11px/var(--lead-label) var(--mono);
@@ -100,7 +111,7 @@ header #export-status:not(:empty) { flex-shrink: 20; min-width: 120px; overflow-
 header > :not(#export-status, #project) { flex-shrink: 0; white-space: nowrap; } /* a long status wraps, the controls never do */
 /* The header is the window's title bar (frameless window): it drags the window, its controls do not. */
 header { -webkit-app-region: drag; user-select: none; }
-header :is(button, select, #export-status, #agent-status, #crew-dock) { -webkit-app-region: no-drag; }
+header :is(button, select, #export-status, #agent-status) { -webkit-app-region: no-drag; }
 header #export-status { user-select: text; } /* an Export error can be copied into an issue */
 /* A drag region is OS caption area, so while files are dragged over the window the header takes drops instead. */
 body:has(.files.dropping) header { -webkit-app-region: no-drag; }
@@ -128,6 +139,8 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
+/* Narrower than the window goes by itself: these give way, so the header is never wider than the window. */
+@media (width < 980px) { header > :is(#your-crew, #whats-new) { display: none; } }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */
 .win-buttons button { width: calc(var(--control-h-icon) + 8px); /* caption buttons run wider than tall */ height: var(--control-h-icon); display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .win-buttons button:hover { background: var(--panel-2); color: var(--text); }
@@ -165,7 +178,7 @@ iframe.export { position: fixed; top: 0; left: 0; border: 0; visibility: hidden;
 #menus > .menu > button { padding: 0 var(--control-pad-x-small); color: var(--muted); }
 #menus > .menu > button:is(:hover, [aria-expanded='true']) { background: var(--panel-2); color: var(--text); }
 #menus button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#menus :is(.drop, .list) { position: absolute; z-index: 2; min-width: 220px; padding: 6px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
+#menus :is(.drop, .list) { position: absolute; z-index: 4; /* over the panels' edges */ min-width: 220px; padding: 6px; background: linear-gradient(var(--panel-2) 0 0), var(--bg); /* solid where a theme's panels are not */ border: 1.5px solid var(--frame); border-radius: 12px; box-shadow: var(--shadow); }
 #menus .drop { top: calc(100% + 8px); left: 0; max-height: calc(100dvh - 52px); } /* 52px: where it opens, and a gap under it */
 #menus :is(.drop, .list) { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--frame) transparent; }
 #menus .list { position: fixed; max-width: 320px; max-height: 50dvh; } /* fixed, or a menu that scrolls would cut it off; menus-ui.ts puts it beside its item */
@@ -218,23 +231,20 @@ header #export-status.done { color: var(--accent); } /* Export done: the one amb
 header #export-status.failed { text-transform: none; letter-spacing: var(--track-mono); } /* a sentence, to be read */
 header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/var(--lead-label) var(--sans); } /* a long name is cut, the button after it never is */
 #project:has(+ .done) { min-width: 48px; flex-shrink: 20; } /* the file is mostly named after it */
-@media (max-width: 1180px) { .done ~ #crew-dock { width: 0; margin-left: -8px; } } /* a small window: the way to the finished film has the dock's room */
+@media (max-width: 1180px) { header:has(> .done) { gap: 4px; } .done ~ #your-crew { display: none; } } /* a small window: the way to the finished film has the dock's room */
 #export-show { align-self: center; height: var(--control-h); padding: 0 12px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 12px/var(--lead-label) var(--sans); cursor: pointer; }
 #export-show:hover { box-shadow: inset 0 0 0 1px var(--accent); }
 #export-show:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .primary:disabled, .transport button:disabled { opacity: 0.4; cursor: default; } /* transport: an Export runs (#123) */
 .primary:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 
-/* Library over Scenes: a long Library stops at under half, then scrolls. */
-.side { display: grid; grid-template-rows: fit-content(45%) minmax(0, 1fr); }
-.side:has(> .files[hidden]) { grid-template-rows: minmax(0, 1fr); }
-.side > section { min-height: 0; display: flex; flex-direction: column; }
-
 /* The Stage: fit() in main.ts sizes the picture to the well, centred. */
 #view { min-height: 0; display: grid; position: relative; }
 #view > .window { min-height: 0; }
-#stage-well { flex: 1; min-height: 0; margin: 0 5px 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
+#stage-well { flex: 1; min-height: 0; margin: 5px; display: grid; place-content: center; border-radius: 3px; background: var(--stage); overflow: hidden; }
 #connect-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; padding: 4px 9px 9px; }
+
+#view:not(:has(.set-up)) #connect-bar { display: none; } /* the list of AIs in the ask box has it */
 
 /* The panel: section nav on the left, a header naming the section, cards of rows
    with the label and a line about it on the left and the control on the right. */
@@ -244,11 +254,11 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 #settings-panel::backdrop { background: var(--scrim); }
 /* It grows in from a little smaller and fades out (#80). A plain transition, so closing mid-way turns it around from
    where it is; display and the top layer go only at the end of the exit, and a leaving panel takes no clicks. */
-:is(#settings-panel, #guide-panel), :is(#settings-panel, #guide-panel)::backdrop { transition-property: opacity, scale, display, overlay; transition-duration: var(--dur-m); transition-timing-function: var(--ease-spring); transition-behavior: allow-discrete; }
-:is(#settings-panel, #guide-panel):not([open]) { opacity: 0; scale: var(--pop-scale); pointer-events: none; }
-:is(#settings-panel, #guide-panel):not([open])::backdrop { opacity: 0; }
-@starting-style { :is(#settings-panel, #guide-panel)[open] { opacity: 0; scale: var(--pop-scale); } }
-@starting-style { :is(#settings-panel, #guide-panel)[open]::backdrop { opacity: 0; } }
+:is(#settings-panel, #guide-panel, #news-panel), :is(#settings-panel, #guide-panel, #news-panel)::backdrop { transition-property: opacity, scale, display, overlay; transition-duration: var(--dur-m); transition-timing-function: var(--ease-spring); transition-behavior: allow-discrete; }
+:is(#settings-panel, #guide-panel, #news-panel):not([open]) { opacity: 0; scale: var(--pop-scale); pointer-events: none; }
+:is(#settings-panel, #guide-panel, #news-panel):not([open])::backdrop { opacity: 0; }
+@starting-style { :is(#settings-panel, #guide-panel, #news-panel)[open] { opacity: 0; scale: var(--pop-scale); } }
+@starting-style { :is(#settings-panel, #guide-panel, #news-panel)[open]::backdrop { opacity: 0; } }
 /* Guide (#27): a window over the editor, in the Settings panel's motion; the steps are numbered rows, each naming its
    button as a chip drawn like the control. */
 #guide-panel { border-radius: var(--radius-float); width: min(1040px, calc(100vw - 48px)); height: min(850px, calc(100dvh - 48px)); max-height: none; max-width: none; margin: auto; padding: 0; color: var(--text); box-shadow: var(--shadow); }
@@ -307,9 +317,9 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 .segmented label:has(:checked) { background: var(--panel-2); color: var(--accent); }
 .segmented input { appearance: none; position: absolute; inset: 0; margin: 0; border-radius: inherit; cursor: pointer; }
 .segmented input:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
-#change-ai { flex-shrink: 0; height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid var(--frame); border-radius: 999px; background: none; color: var(--text); font: 600 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
-#change-ai:hover { background: var(--panel-2); }
-#change-ai:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+:is(#change-ai, #change-key, #accounts button) { flex-shrink: 0; height: var(--control-h); padding: 0 var(--control-pad-x); border: 1.5px solid var(--frame); border-radius: 999px; background: none; color: var(--text); font: 600 var(--control-font)/var(--lead-label) var(--sans); cursor: pointer; }
+:is(#change-ai, #change-key, #accounts button):hover { background: var(--panel-2); }
+:is(#change-ai, #change-key, #accounts button):focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 /* A switch, the one beside the Stage (zone/zone.css) with room to press it */
 #live-build { flex-shrink: 0; display: grid; place-items: center; width: var(--control-h-icon); height: var(--control-h-icon); padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 #live-build:hover { background: var(--panel-2); }
@@ -354,7 +364,7 @@ header #export-status.done { flex-shrink: 1; overflow: hidden; text-overflow: el
 /* fit() sets the real size; this fallback keeps an error visible when no Scene ever loads */
 .stage { width: min(360px, 70vw); aspect-ratio: 9 / 16; flex: none; position: relative; overflow: hidden; border-radius: 2px; background: var(--panel-2); }
 .stage :is(iframe, #stage-join) { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; } /* keeps keyboard focus in the app, so the transport keys work */
-.stage iframe:not(.current) { visibility: hidden; } /* preloaded Scenes stay laid out, so they can draw before a cut */
+.stage iframe:not(.current, .over) { visibility: hidden; } /* preloaded Scenes stay laid out, so they can draw before a cut */
 /* Nothing to fit yet (no Project, project.json broken, Set-up state): the message has the whole Stage. */
 main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto; }
 #stage-well:has(.error, .set-up):not(:has(iframe)) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-content: stretch; background: none; }
@@ -403,12 +413,18 @@ main .stage:not(:has(> iframe)) { width: 100%; height: 100%; aspect-ratio: auto;
 .set-up h2 { outline: none; margin: 0; font: 24px/var(--lead-display) var(--display); letter-spacing: var(--track-display); color: var(--text); }
 .set-up h2 b { color: var(--accent); font-weight: inherit; }
 .set-up p { margin: 0 auto; max-width: 46ch; }
+.begin { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; width: min(520px, 100%); margin: 8px auto 0; }
+.begin-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border: 1px solid var(--frame); border-radius: var(--radius); background: var(--panel); text-align: left; }
+.begin-card h3 { margin: 0; font: 600 14px/var(--lead-label) var(--sans); color: var(--text); }
+.begin-card p { flex: 1; margin: 0; }
+.begin-card button { display: inline-flex; align-items: center; gap: 6px; }
 .set-up .chosen { color: var(--text); }
 .set-up .chosen button { margin-left: 6px; padding: 4px 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .set-up .chosen button:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 /* The text and Connect under it stand together in the middle of the Stage. */
 #view:has(.set-up) #stage-well { flex: none; grid-template: none; margin-top: auto; }
 #view:has(.set-up):has(#connect-bar[hidden]) #stage-well { margin-bottom: auto; } /* connected: the text alone */
+#view:has(.set-up) #play-row, main:not(.open) #play-row { display: none; } /* nothing to play yet */
 #view:has(.set-up) .stage { height: auto; background: none; }
 #view:has(.set-up) #connect-bar { flex-direction: column; margin-bottom: auto; }
 
@@ -436,6 +452,10 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 #setup-status { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
 .waiting { margin: 0; padding: 4px 9px; color: var(--dim); font-size: 12px; line-height: var(--lead-dense); }
 .tl-waiting { flex: 1; margin: 0 9px 9px; border: 1.5px dashed var(--frame); border-radius: 5px; display: grid; place-items: center; color: var(--dim); font-size: 13px; line-height: var(--lead-dense); }
+/* An empty film: a row for each thing that can go in it, and what goes there. */
+.tl-waiting:has(span) { place-items: stretch; align-content: center; gap: 5px; border: 0; }
+.tl-waiting span { padding: 8px 12px; border: 1.5px dashed var(--frame); border-radius: 5px; }
+.dropping .tl-waiting span { border-color: var(--accent); }
 
 
 /* Notes (docs/design/editor-layout.md): marks over the Frame, popover at the Mark, list on the right */
@@ -463,10 +483,6 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .draft.pin, .draft .pin { background: var(--text); }
 .draft.box { border-color: var(--text); }
 
-/* What is on screen: the Scene, with its Lane's dot. */
-#scene-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-#scene-name:not(:empty)::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--crew-scenes); vertical-align: 1px; }
-#scene-count { flex: none; white-space: nowrap; }
 /* Connect your agent (#54): the Stage's one large button until the Agent is connected. */
 .connect { flex: none; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h-export); white-space: nowrap; }
 .connect svg { stroke-width: 2.4; }
@@ -516,7 +532,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }
 .pop .row { display: flex; justify-content: space-between; align-items: center; }
-.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #motion-editable, #footage-stop {
+.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #footage-stop {
   padding: 0 var(--control-pad-x-small);
   border: 1.5px solid var(--frame);
   border-radius: 8px;
@@ -529,9 +545,8 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 }
 .pop .row button { height: var(--control-h); }
 .notes .acts button { height: var(--control-h-small); }
-.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #motion-editable:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
-.notes .titlebar .file { margin-left: auto; color: var(--dim); }
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
 .notes > p b { color: var(--text); }
 #notes-status:empty { display: none; }
@@ -560,7 +575,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .notes .acts { display: flex; gap: var(--control-gap); padding: 0 6px 7px 36px; }
 
 /* The narrowest Notes (a 1000 px window): the three buttons fit in words alone. */
-.notes { container-type: inline-size; }
+.notes { position: relative; container-type: inline-size; }
 @container (max-width: 290px) {
   .notes .acts { padding-left: 8px; }
   .notes .acts .ico { display: none; }
@@ -594,11 +609,9 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 
 /* Feedback (#79): the Note just added grows into the list from its number, a Note set done gets its check popped in,
    and Copy Prompt swaps its icon for a check while it reads "Copied". Each beside a text that says so. */
-/* A Note's news shows for a moment in place of "notes.json", so no list below it moves */
-#notes-told:not(:empty) { margin-left: auto; color: var(--accent); } /* empty: no width, still a live region */
-#notes-told:not(:empty) + .file { display: none; }
-body[data-ours] :is(.notes .titlebar .file, #copy-prompt .icon) { display: none; } /* for who runs a program beside KapeCut */
-body[data-ours] #notes-told { margin-left: auto; }
+/* A Note's news lies over the list for a moment, so nothing below it moves and the tabs keep their row */
+#notes-told:not(:empty) { position: absolute; z-index: 1; top: calc(var(--title-h) + 2px); right: 9px; max-width: calc(100% - 18px); padding: 3px 7px; border-radius: 4px; background: var(--panel-2); color: var(--accent); } /* empty: no width, still a live region */
+body[data-ours] #copy-prompt .icon { display: none; } /* for who runs a program beside KapeCut */
 #copy-prompt .ok, #copy-prompt.copied .icon { display: none; }
 #copy-prompt.copied .ok { display: block; }
 #note-list li.fresh { transform-origin: left top; } /* its number's corner */
@@ -635,7 +648,7 @@ body:has(.files.dropping) #drop-overlay { display: grid; opacity: 1; scale: 1; p
 @media (prefers-reduced-motion: reduce) {
   :root { --press-scale: 1; --pop-scale: 1; --pop-from: 1; }
   *, ::before, ::after { transition-property: opacity !important; }
-  :is(#settings-panel, #guide-panel), :is(#settings-panel, #guide-panel)::backdrop { transition-property: opacity, display, overlay !important; } /* its fade out still ends in display: none */
+  :is(#settings-panel, #guide-panel, #news-panel), :is(#settings-panel, #guide-panel, #news-panel)::backdrop { transition-property: opacity, display, overlay !important; } /* its fade out still ends in display: none */
   :is(button, summary), :is(button, summary):active:not(:disabled) { transition: none; } /* the press spring would otherwise carry a disabled button's opacity change */
   :is(button, summary):active:not(:disabled) { filter: brightness(var(--press-tone)); }
   .lanes > div > .remove { transition: none; } /* its lane row's spring rule outranks the button rule above */

@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
-import type { AgentName } from './agents'
-import { codexReadsAll, connectAgent, INSTALLERS, installLine, readStatus, stateOf, whyNot, type Connecting, type Progress } from './connect'
+import { agyLives, readsLimited, type ProgramName } from './agents'
+import { codexReadsAll, connectAgent, INSTALLERS, installLine, offered, readStatus, signOut, stateOf, versionOf, whyNot, type Connecting, type Progress } from './connect'
 import { findOnPath, findProgram, makersFirst } from './setup-checks'
 import { standInComputer } from './stand-in-connect'
 
@@ -17,6 +17,7 @@ let jobs: Connecting[]
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'kapecut-connect-')))
   pc = standInComputer(root)
+  agyLives(join(root, 'google'))
   jobs = []
   const system = MAC ? '/usr/bin:/bin' : process.env.PATH
   env = { ...process.env, HOME: pc.home, USERPROFILE: pc.home, STAND_IN_HOME: pc.home, PATH: [pc.bin, join(pc.home, '.local', 'bin'), system].join(delimiter), Path: undefined }
@@ -27,14 +28,14 @@ afterEach(async () => {
   await Promise.all(jobs.map((j) => j.stop()))
   rmSync(root, { recursive: true, force: true, maxRetries: 10 })
 })
-function begin(agent: AgentName, o: { again?: boolean; renew?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
+function begin(agent: ProgramName, o: { again?: boolean; renew?: boolean; online?: () => boolean; quiet?: number; patience?: number } = {}) {
   const heard: Progress[] = []
   const job = connectAgent({ agent, again: false, online: () => true, refresh: async () => {}, on: (p) => heard.push(p), env, ...o })
   jobs.push(job)
   return { job, heard, until: (kind: Progress['kind']) => vi.waitFor(() => expect(heard.map((h) => h.kind)).toContain(kind), 40_000) }
 }
 /** The maker's installer is a stand-in from now on. Gives what the maker's line fetches it with. */
-function standInInstaller(agent: AgentName) {
+function standInInstaller(agent: ProgramName) {
   const real = INSTALLERS[agent]
   if (MAC) return `curl ${real.sh.split(' ')[2]}`
   INSTALLERS[agent] = { ...real, ps1: pc.web + real.ps1 }
@@ -47,8 +48,9 @@ test('the makers’ own one-line installers, as their pages give them, with no a
   expect(INSTALLERS).toEqual({
     claude: { sh: 'curl -fsSL https://claude.ai/install.sh | bash', ps1: 'irm https://claude.ai/install.ps1 | iex' },
     codex: { sh: 'curl -fsSL https://chatgpt.com/codex/install.sh | sh', ps1: 'irm https://chatgpt.com/codex/install.ps1 | iex' },
+    agy: { sh: 'curl -fsSL https://antigravity.google/cli/install.sh | bash', ps1: 'irm https://antigravity.google/cli/install.ps1 | iex' },
   })
-  for (const agent of ['claude', 'codex'] as const) {
+  for (const agent of ['claude', 'codex', 'agy'] as const) {
     const mac = installLine(agent, 'mac', {})
     expect([mac.file, mac.args]).toEqual(['/bin/bash', ['-c', `set -o pipefail; ${INSTALLERS[agent].sh}`]])
     const win = installLine(agent, 'win', { SystemRoot: 'D:\\Win' })
@@ -71,6 +73,7 @@ test('what each program says about the sign-in', () => {
   expect(readStatus('claude', { code: 1, out: 'unknown command' })).toBe('signed-out')
   expect(readStatus('codex', { code: 0, out: '' })).toBe('ready')
   expect(readStatus('codex', { code: 1, out: '' })).toBe('signed-out')
+  expect(readStatus('codex', { code: null, out: '' })).toBe('unknown') // ended while it was asked
 })
 
 test('why an install or a sign-in failed, from the program’s own words', () => {
@@ -82,6 +85,23 @@ test('why an install or a sign-in failed, from the program’s own words', () =>
   expect(whyNot('install', 'There is not enough space on the disk.')).toBe('full')
   expect(whyNot('install', 'Checksum verification failed')).toBe('install')
   expect(whyNot('sign-in', '')).toBe('sign-in')
+})
+
+test.skipIf(process.platform === 'linux')('Google’s: installed, signed in on the page without a terminal, and known by its own status', async () => {
+  const fetched = standInInstaller('agy')
+  pc.set('how-install', 'slow')
+  const { job, heard, until } = begin('agy')
+  await vi.waitFor(() => expect(heard).toContainEqual({ kind: 'downloading', mb: 3 }), 30_000)
+  pc.set('go-on', '')
+  await until('signing-in')
+  expect(await stateOf('agy', env)).toBe('signed-out')
+  pc.set('page-done', 'yes')
+  expect(await job.ended).toBe('ready')
+  expect(calls().filter((c) => !c.endsWith('--status'))).toEqual([fetched, 'agy login'])
+})
+test('it is offered where it was tried', () => {
+  expect((['mac', 'win', 'linux'] as const).map((os) => offered('agy', os))).toEqual([true, true, false])
+  expect(offered('codex', 'linux')).toBe(true)
 })
 
 test('there and signed in: ready at once, and nothing is installed or opened', async () => {
@@ -242,4 +262,25 @@ test('it knows where ChatGPT can read all the user can: on Windows, or a version
   const says = async (version: string) => (pc.set('codex-version', version), pc.has('codex'), utimesSync(join(pc.bin, 'codex'), 1, version.length + Number(version.split('.')[1])), codexReadsAll(env))
   expect(await says('0.137.0')).toBe('old')
   expect(await says('0.138.0')).toBeNull()
+})
+/** A program of the user's that does this. */
+const program = (name: string, does: string) => (mkdirSync(pc.bin, { recursive: true }), writeFileSync(join(pc.bin, name), `#!/bin/sh\n${does}\n`, { mode: 0o755 }), join(pc.bin, name))
+test.skipIf(!MAC)('a program that is too slow to say whether it is signed in could not be checked: no sign-in opens for it, and an added account is not taken for signed out', async () => {
+  program('codex', `echo "$@" >> "${pc.home}/calls.txt"; exec sleep 60`)
+  expect(await stateOf('codex', env, undefined, 300)).toBe('unknown')
+  program('codex', `echo "$@" >> "${pc.home}/calls.txt"; kill -9 $$`)
+  const { job, heard } = begin('codex')
+  expect(await job.ended).toBe('unknown')
+  expect(heard).toEqual([])
+  expect(await signOut('codex', join(root, 'added'), env)).toBe(false)
+  expect(calls()).not.toContain('login')
+})
+test.skipIf(!MAC)('a program that did not say its version once, on a busy computer, is asked again before it counts as an old one, and nothing of that is kept', async () => {
+  const codex = program('codex', `echo x >> "${root}/asked"; [ $(wc -l < "${root}/asked") -gt "$(cat "${root}/fails")" ] && echo codex-cli 0.178.0`)
+  const can = { project: '/p', tmp: '/t', reads: [], tools: [] }
+  writeFileSync(join(root, 'fails'), '3')
+  expect(await codexReadsAll(env)).toBeNull() // nobody knows, and it is not started so
+  expect(await versionOf('codex', codex, env)).toContain('0.178.0')
+  expect(readsLimited('mac', await versionOf('codex', codex, env), can)).toBe(true)
+  expect(readFileSync(join(root, 'asked'), 'utf8').trim().split('\n')).toHaveLength(4)
 })

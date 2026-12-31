@@ -56,7 +56,8 @@ const stage = (page: Page) =>
     const g = document.querySelector<HTMLIFrameElement>('iframe.current')!.contentDocument!.querySelector('canvas')!.getContext('2d')!
     return [48, 144].map((x) => Array.from(g.getImageData(x, 54, 1, 1).data.slice(0, 3)))
   })
-const pps = (page: Page) => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width / Number(document.querySelector('#total')!.textContent!.match(/[\d.]+/)![0]))
+/** Pixels a second. The clock's end is the last Frame, which the film shows for a Frame more. */
+const pps = (page: Page) => page.locator('#tl-track').evaluate((el) => el.getBoundingClientRect().width / (Number(document.querySelector('#total')!.textContent!.match(/[\d.]+/)![0]) + 1 / 30))
 /** Presses on a clip (its middle, or an end) and moves by seconds of film; the button stays down. */
 async function hold(page: Page, label: string, by: number, { end, n = 0, px = 0 }: { end?: 'from' | 'to'; n?: number; px?: number } = {}) {
   const box = await boxOf(clip(page, label, n))
@@ -203,10 +204,10 @@ test('Parts picked together move together; a nudge takes picked sounds along as 
     await expect(page.locator('#tl-selected')).toHaveText('1 Part selected')
     await expect(frame(page)).toHaveText('F 75')
     await page.keyboard.press('Delete')
-    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its Scene/)
+    await expect(page.locator('#files-status')).toHaveText(/A Part belongs to its clip/)
     await expect(page.locator('dialog[open]')).toHaveCount(0)
     await page.keyboard.press('ControlOrMeta+b')
-    await expect(page.locator('#files-status')).toHaveText(/A Part is cut together with its Scene/)
+    await expect(page.locator('#files-status')).toHaveText(/A Part is cut together with its clip/)
     await page.keyboard.press(',')
     await expect.poll(() => edits(dir).words?.from).toBeCloseTo(2.5 - 1 / 30, 4)
     await expect(clip(page, 'words')).toBeFocused()
@@ -257,7 +258,7 @@ test('the trim keys and menu cut the picked Parts at the playhead, as one step; 
     await expect.poll(() => edits(dir) ?? {}).toEqual({})
     await clip(page, 'card').click()
     await seek(page, 1.6)
-    await pick(page, 'Edit', 'Trim end to the playhead')
+    await pick(page, 'Edit', 'Cut after the playhead')
     await expect.poll(() => edits(dir)).toEqual({ card: { to: 1.6 } })
     // Later than it ends: it stays until there. Before it starts: there is nothing to keep.
     await seek(page, 3)
@@ -274,16 +275,17 @@ test('a changed Part has a mark, and goes back to the values of its Scene', () =
     await snapOff(page)
     await expect(clip(page, 'card')).not.toHaveClass(/edited/)
     await open(page, 'Edit')
-    await expect(item(page, "Put Part back to the Scene's values")).toHaveAttribute('aria-disabled', 'true')
+    await expect(item(page, "Put Part back to the clip's values")).toHaveAttribute('aria-disabled', 'true')
     await page.keyboard.press('Escape')
     // A value KapeCut does not know, from a newer one, stays through all of it.
     writeFileSync(join(dir, 'edits.json'), JSON.stringify({ version: 1, scenes: { 'a.html': { card: { from: 1.5, glow: 3 }, lost: { x: 1 } } } }))
     await expect(clip(page, 'card')).toHaveClass(/edited/)
     await expect(clip(page, 'card')).toHaveAttribute('aria-description', 'changed by hand')
+    await expect(clip(page, 'card')).not.toHaveAttribute('style', /translate/) // a save from outside: the Crew has put it in its new place
     await hold(page, 'card', 1)
     await page.mouse.up()
     await expect.poll(() => edits(dir)).toEqual({ card: { from: 2.5, to: 3, glow: 3 }, lost: { x: 1 } })
-    await pick(page, 'Edit', "Put Part back to the Scene's values")
+    await pick(page, 'Edit', "Put Part back to the clip's values")
     await expect.poll(() => edits(dir)).toEqual({ card: { glow: 3 }, lost: { x: 1 } })
     await expect.poll(() => span(page, 'card')).toEqual([1, 2])
     await expect(clip(page, 'card')).not.toHaveClass(/edited/)
@@ -409,11 +411,11 @@ test('a Part and a sound picked together move together, whichever is dragged, as
     await back()
 
     // By the sound: as far as the first of them goes, here the sound
-    const b = await boxOf(lane(0))
     const pull = async (by: number) => {
+      const b = await boxOf(lane(0)) // each time: a Lane that needed a row less may have scrolled it
       await page.mouse.move(b.x + 12, b.y + b.height - 5)
       await page.mouse.down()
-      await page.mouse.move(b.x + 12 + by * px, b.y + b.height - 5, { steps: 6 })
+      await page.mouse.move(b.x + 12 + by * px + 2, b.y + b.height - 5, { steps: 6 })
     }
     await pull(1)
     await expect.poll(() => span(page, 'card')).toEqual([2, 3])

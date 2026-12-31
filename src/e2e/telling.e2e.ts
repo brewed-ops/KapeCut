@@ -5,6 +5,7 @@ import { delimiter, join, resolve } from 'node:path'
 import type { crew } from '../renderer/crew/crew-ui'
 import { fakeAgent } from './fake-agent'
 import { launch } from './launch'
+import { crewTab } from './menu'
 
 // What the user's AI does is said the whole time, the same in the Crew log, under the Stage and at the cursor (ADR 0027). The AI is the stand-in.
 type Hooked = Window & { kapecutCrew: typeof crew }
@@ -94,7 +95,7 @@ test('a long thought, with words and without, a page as it is written, a picture
     // The page is made anew for the first Scene, and hears the run again
     await expect(page.locator('#scene-list > li')).toHaveCount(1, { timeout: 15_000 })
     await expect(now(page)).toBeVisible()
-    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote Scene 1', 'Put the film together'])
+    await expect.poll(() => steps(page)).toEqual(['Read what you wrote', 'Thought about your film', 'Looked at your files', 'Ran a command', 'Wrote clip 1', 'Put the film together'])
     await expect(page.locator('#crew-list').getByText('saved one.html')).toHaveCount(0) // the step says it
     // In a small window too
     await page.setViewportSize({ width: 1000, height: 600 })
@@ -161,23 +162,23 @@ test('Notes in front stay there when the AI starts, and the Crew log beside them
   writeFileSync(join(dir, 'project.json'), FILM)
   const { app, page } = await launch({ project: dir })
   const news = (e: object) => app.evaluate(({ BrowserWindow }, e) => BrowserWindow.getAllWindows()[0].webContents.send('agent:news', e), { at: Date.now(), agent: 'claude', ...e })
-  const tab = (name: string) => page.getByRole('tab', { name, exact: true })
+  const tab = (name: string) => crewTab(page, name)
   const dot = () => page.locator('#notes [aria-controls="crew-log"]').evaluate((el) => getComputedStyle(el, '::after').content)
   try {
-    await tab('Notes').click()
+    await tab('Notes')
     expect(await dot()).toBe('none')
     await news({ run: 1, n: 0, kind: 'started' })
     await expect(page.locator('#run-text')).toHaveText('Claude is making your film.')
     await expect(page.locator('#notes')).toBeVisible()
     await expect(page.locator('#crew-log')).toBeHidden()
     expect(await dot()).toBe('""')
-    await tab('Crew log').click()
+    await tab('Log')
     await expect(now(page)).toBeVisible()
     await news({ run: 1, n: 1, kind: 'done' })
     await page.reload()
     // In a small window all of them are tabs: from any other than Notes the log still comes
     await page.setViewportSize({ width: 1000, height: 640 })
-    await tab('Code').click()
+    await tab('Code')
     await news({ run: 2, n: 0, kind: 'started' })
     await expect(page.locator('#crew-log')).toBeVisible()
   } finally {
