@@ -101,7 +101,7 @@ test('clips, photos and music go in from a folder and from the Library, by mouse
     await expect(page.locator('#ask-text')).toBeVisible() // there for who wants it, and nothing pushes
     await expect(page.locator('#connect-bar')).toBeHidden()
     expect(strips(dir)).toEqual(['red', 'blue'])
-    expect(read(dir).audio).toEqual([{ file: 'footage/red.voice.flac', scene: 'red.html', part: 'clip', start: 0, volume: 1, soft: true }, { file: 'footage/song.wav', start: 0, volume: 1 }])
+    await expect.poll(() => read(dir).audio).toEqual([{ file: 'footage/red.voice.flac', scene: 'red.html', part: 'clip', start: 0, volume: 1, soft: true }, { file: 'footage/song.wav', start: 0, volume: 1, down: 0.75 }])
     // Wide in a tall film: whole, on a soft copy of itself.
     await expect.poll(() => colour(page)).toBe('F00')
     expect(await colour(page, 0.5, 0.05)).not.toBe('000')
