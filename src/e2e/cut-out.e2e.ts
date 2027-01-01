@@ -115,6 +115,7 @@ test('the pieces of a clip whose silences are cut lose their background together
     await expect.poll(() => names(dir)).toEqual(['talk.html', 'talk.html'])
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(() => names(dir)).toEqual(['talk.cut-out.html', 'talk.cut-out.html'])
+    await expect(page.locator('#toast')).toHaveText('Redid Cut out the speaker') // the film shows it: a pick before that goes with the clip that was there
 
     await pick(page, 0)
     const again = page.getByRole('button', { name: 'Cut out the speaker' })
