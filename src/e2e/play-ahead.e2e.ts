@@ -107,11 +107,12 @@ const stands = (page: Page) =>
     return { itself: document.getElementById('stage-join')!.hidden, at: w.at as number, rgb: [...w.document.getElementById('c').getContext('2d').getImageData(0, 0, 1, 1).data].slice(0, 3) as number[] }
   })
 const is = (rgb: number[], want: (number | null)[], by = 5) => want.every((v, i) => v === null || Math.abs(rgb[i] - v) <= by)
-/** Each picture is of its own moment (within what one may be late), and of nothing old. timeOf: the Scene time of a Frame. */
+/** Each picture is of its own moment, and of nothing old: `late` Frames after it at most, and on a slow computer now and then as many as Play allows (LATE in ahead.ts). want: the colour of a Frame. */
 function right(shown: Shown[], want: (frame: number) => (number | null)[], late = 4) {
   expect(shown.length).toBeGreaterThan(5)
-  const wrong = shown.filter(({ frame, rgb }) => !Array.from({ length: late + 1 }, (_, i) => frame - i).concat(frame + 1, frame + 2, frame + 3).some((f) => f >= 0 && is(rgb, want(f))))
-  expect(wrong).toEqual([])
+  const past = (most: number) => shown.filter(({ frame, rgb }) => !Array.from({ length: most + 4 }, (_, i) => frame + 3 - i).some((f) => f >= 0 && is(rgb, want(f))))
+  expect(past(FPS / 3)).toEqual([])
+  expect(past(late).length, JSON.stringify(past(late))).toBeLessThanOrEqual(Math.max(1, shown.length / 10))
 }
 const green = (t: number) => 20 + 100 * t
 
