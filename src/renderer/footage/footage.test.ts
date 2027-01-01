@@ -24,8 +24,8 @@ test('a clip that came in without its sound is named, also when there are many',
 
 test('with more clips than the AI gets pictures of, the user is told', () => {
   expect(unseenSays(12)).toBe('')
-  expect(unseenSays(13)).toBe('Your AI sees pictures of your first 12 clips. Of the last one it only knows the name and the length.')
-  expect(unseenSays(30)).toBe('Your AI sees pictures of your first 12 clips. Of the other 18 it only knows the name and the length.')
+  expect(unseenSays(13)).toBe('Your AI sees pictures of your first 12 clips. Of the last one it knows the name, the length, and the words if KapeCut hears your clips.')
+  expect(unseenSays(30)).toBe('Your AI sees pictures of your first 12 clips. Of the other 18 it knows the name, the length, and the words if KapeCut hears your clips.')
 })
 
 test('progress names the clip, and which of how many', () => {
