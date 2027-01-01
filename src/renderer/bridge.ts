@@ -1,6 +1,7 @@
 import type { AgentNews } from '../main/agent-bridge'
 import type { AgentName, ProgramName } from '../main/agents'
 import type { Ask, Left, PageAsk } from './agent/film'
+import type { Picks, Shown } from './agent/picks'
 import type { LookAt, LookJob } from './agent/look-job'
 import type { AheadAnswer, AheadAsk, AheadKept } from './viewer/ahead-job'
 import type { Problem, Progress } from '../main/connect'
@@ -356,6 +357,12 @@ export type Bridge = {
     left(): Promise<Left>
     /** The user wants the film as it is: nothing is left undone any more. No file of the film changes. */
     leave(): Promise<void>
+    /** The moments the AI picked, while they wait for the user (#152). null: none do. */
+    picks(): Promise<Shown | null>
+    /** Somebody looks at them, or changed them to these. Resolves to the ms until the film is made by itself, null: it waits for takePicks. */
+    touchPicks(picks?: Picks): Promise<number | null>
+    /** Makes the film of these, or has the AI pick others in place of some, as asked for. */
+    takePicks(picks: Picks, ask?: string): Promise<void>
     /** Called with all that was asked of this film, then on every change. */
     onAsks(cb: (all: Ask[]) => void): void
     /** For main, which can draw no Scene: answers what it asks about the film. stopped: nobody waits for the answer any more. */

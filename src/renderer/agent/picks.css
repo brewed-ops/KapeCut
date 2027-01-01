@@ -1,0 +1,48 @@
+/* The moments the AI picked from many clips (#152): a strip of pictures for each chapter, in the editor's place, as the screens of a new Project are. */
+body > #picks { grid-area: 2 / 1; }
+body:has(> #picks.open) > :is(main, #crew-layer) { visibility: hidden; } /* nobody works while the user looks */
+#picks { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 14px; width: 100%; height: 100%; max-width: 1240px; margin: auto; padding: 20px 44px 24px; opacity: 1; transition: opacity var(--dur-m) var(--ease-out); }
+@starting-style { #picks { opacity: 0; } }
+#picks > * { flex: none; }
+#picks button { cursor: pointer; }
+#picks :is(button, input, .list):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#picks .head { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; }
+#picks h2 { margin: 0; color: var(--text); font: 44px/var(--lead-display) var(--display); letter-spacing: var(--track-display); outline: none; }
+#picks .head p { margin: 0; color: var(--text); font: 600 15px/var(--lead-dense) var(--sans); font-variant-numeric: tabular-nums; }
+#picks .list { flex: 1; min-height: 0; overflow: auto; margin: 0 -6px; padding: 0 6px 12px; }
+#picks h3 { margin: 14px 0 8px; color: var(--text); font: 600 15px/var(--lead-dense) var(--sans); }
+#picks h3:first-child { margin-top: 0; }
+#picks ol { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px 12px; margin: 0; padding: 0; }
+#picks li { min-width: 0; }
+#picks .pic { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; border-radius: 6px; overflow: hidden; background: var(--panel-2); }
+#picks .pic > :is(i, video) { grid-area: 1 / 1; width: 100%; height: 100%; background-size: cover; background-position: center; object-fit: cover; }
+#picks .pic.tall > :is(i, video) { width: auto; aspect-ratio: 9 / 16; }
+#picks .pic .long { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 4px; background: var(--film-foot); color: var(--stage-handle); font: 500 12px/var(--lead-label) var(--mono); }
+#picks .acts { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+#picks .acts button { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: var(--film-foot); color: var(--stage-handle); opacity: 0; transition: opacity var(--dur-s) var(--ease-out); }
+#picks .acts .take, #picks li:is(:hover, :focus-within) .acts button, #picks .acts [aria-pressed='true'] { opacity: 1; }
+#picks li:is(:hover, :focus-within) .acts button:disabled { opacity: 0.35; cursor: default; }
+#picks .acts button:not(:disabled):hover { background: var(--accent); color: var(--bg); }
+#picks .acts svg { width: 16px; height: 16px; }
+#picks .acts .back svg { rotate: 90deg; }
+#picks .acts .on svg { rotate: -90deg; }
+#picks li b { display: block; margin-top: 6px; color: var(--text); font: 600 13px/var(--lead-dense) var(--sans); }
+#picks li p { margin: 0; color: var(--muted); font: 13px/var(--lead-dense) var(--sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+#picks .out .pic > i { opacity: 0.25; }
+#picks .out :is(b, p) { color: var(--dim); }
+#picks .others { display: flex; align-items: center; gap: 12px; }
+#picks .others label { color: var(--text); font: 600 14px/var(--lead-dense) var(--sans); }
+#picks .others input { flex: 1; min-width: 0; height: 40px; padding: 0 13px; border: 1px solid var(--frame); border-radius: 8px; background: var(--panel); color: var(--text); font: 15px/var(--lead-label) var(--sans); }
+#picks .others input::placeholder { color: var(--dim); opacity: 1; }
+#picks .quiet { height: 40px; padding: 0 20px; border: 0; border-radius: var(--radius); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--frame); color: var(--text); font: 600 14px/var(--lead-label) var(--sans); }
+#picks .quiet:not(:disabled):hover { box-shadow: inset 0 0 0 1px var(--accent); }
+#picks .quiet:disabled { opacity: 0.4; cursor: default; }
+#picks .foot { display: flex; align-items: center; justify-content: flex-end; gap: 20px; }
+#picks .foot p { margin: 0; color: var(--muted); font: 14px/var(--lead-dense) var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+#picks .foot .primary { flex: none; height: 46px; padding: 0 24px; font-size: 15px; line-height: var(--lead-label); }
+@media (max-width: 1100px), (max-height: 720px) {
+  #picks { padding: 14px 32px 16px; gap: 10px; }
+  #picks h2 { font-size: 32px; line-height: var(--lead-display); }
+  #picks .foot .primary { height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { #picks, #picks .acts button { transition: none; } }

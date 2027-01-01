@@ -226,9 +226,9 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
       await look()
       if (wants.wanted && wants.told && waits && stopped !== o.project()) begin()
     },
-    /** For the AI, which gets the words: waits for them a while, and never for the download. */
-    async soon(most: number, stop: AbortSignal) {
-      if (!job || o.tools.state().kind !== 'ready' || stop.aborted) return
+    /** For the AI, which gets the words: waits for them a while. For the download only when told to: of many clips the words say what is worth showing. */
+    async soon(most: number, stop: AbortSignal, fetched = false) {
+      if (!job || (!fetched && o.tools.state().kind !== 'ready') || stop.aborted) return
       let timer: ReturnType<typeof setTimeout> | undefined
       await new Promise<void>((done) => (waiting.push(done), (timer = setTimeout(done, most)), stop.addEventListener('abort', () => done(), { once: true })))
       clearTimeout(timer)

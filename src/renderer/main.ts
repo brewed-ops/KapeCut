@@ -94,6 +94,7 @@ import { pickVoice } from './voice/voice-ui'
 import { wireFollow } from './new-project/follow-ui'
 import { wireNewProject } from './new-project/new-project-ui'
 import { wireStudy } from './new-project/study-ui'
+import { wirePicks } from './agent/picks-ui'
 import { wireNow } from './now/now-ui'
 import { goesPast } from './stage/spill'
 import { wireStageEdit } from './stage/stage-edit'
@@ -2046,6 +2047,7 @@ state
     const way = current ? await kapecut.brief.get().then((b) => b?.way, () => undefined) : undefined
     // A folder without Scenes is asked how to begin, unless it has a Style: that one was begun with an Agent in an older KapeCut.
     setOurs(!current || (way ? way !== 'agent' : project === SET_UP ? !(await kapecut.templates.style().catch(() => null)) : !!project && 'begun' in project))
+    wirePicks()
     const run = wireRun({ prompt: async () => filmPrompt({ project: current!, skill, live: await buildsLive() }), film: () => projectState === 'ready' || (!!current && projectState === 'error'), broken: () => projectState === 'error' }) // a broken one is there too
     askAi = run.ask
     if (projectState === 'ready') provide({ voice: { run: async () => { if (await pickVoice(true)) await run.ask(SPEAK) } } })

@@ -6,6 +6,7 @@ import { accountsNow, agentArgs, agentEnv, agyGoesOn, agyOld, agySays, agyWall, 
 import { handle } from './app-sender'
 import { readBrief } from './brief'
 import { versionOf } from './connect'
+import { choosing } from './film/choosing'
 import { openAsks, putState, readState, scenesNow, type Asks } from './film/files'
 import { inside } from './file-under'
 import type { Mine } from './own-page'
@@ -18,6 +19,7 @@ import type { Service } from './key/store'
 import { inner, work, type Job, type Work } from './film/run'
 import type { FilmSounds } from './soft-sounds/film-sounds'
 import type { FilmVoice } from './voice/film-voice'
+import type { Picks } from '../renderer/agent/picks'
 import { MAX_ASK, type Ask, type Doing, type Fault, type Left } from '../renderer/agent/film'
 import { findOnPath, findProgram } from './setup-checks'
 import { HOST } from './terminal'
@@ -60,11 +62,11 @@ const STOPPED = (agent: AgentName) => failed(agent, 'stopped')
  * The page's side of the runner (ADR 0016): one run at a time, on the open Project. The page names an Agent and gives a text,
  * never a path, a flag or a program. data: KapeCut's app data. reads: what the Agent may read outside the Project. ask: may
  * the run of the Agent the user knows by that name be ended? studying: the video to follow is being studied, which runs it too.
- * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. cut: puts pieces of the user's clips in the film (#152). voice: speaks the film (ADR 0030). sounds: puts soft sounds in it (ADR 0039). refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
+ * skill: the folder of the instructions. page: draws and lists the film. heard: waits a while for what is said in the clips and sound files. cut: puts pieces of the user's clips in the film (#152). shows: the page shows the user the picks first, and goes on by itself after so many ms. voice: speaks the film (ADR 0030). sounds: puts soft sounds in it (ADR 0039). refused: the user's No took the captions out. told: what was asked for changed. edited: KapeCut changed edits.json.
  * chosen: the model the user picked for an account (ADR 0036). key: the service the user has an API key of, for the AI that has no program (ADR 0028), and how it is reached.
  * web: opens the web for one Run (ADR 0037); without it the AI has its files only. see: draws a Scene of a Project for it.
  */
-export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; see?: (project: string) => See; heard?: Work['heard']; cut?: (project: string, pieces: Mine[]) => Promise<unknown>; voice?: FilmVoice; sounds?: FilmSounds; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
+export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: AgentName, folder: string | null) => Choice; project: () => string | null; data: string; reads: string[]; tell: (news: AgentNews) => void; ask: (name: string) => Promise<boolean>; studying?: () => boolean; skill?: string; page?: Pick<Work, 'look' | 'list'>; see?: (project: string) => See; heard?: Work['heard']; cut?: (project: string, pieces: Mine[]) => Promise<unknown>; shows?: number; voice?: FilmVoice; sounds?: FilmSounds; refused?: () => void; told?: (asks: Ask[]) => void; edited?: () => void; key?: { has: () => boolean; get: () => Promise<Service | null>; fetch: Fetch; shrink?: (data: Buffer, type: string) => Buffer | null } }) {
   /** later: who does what was asked while a run is at work, by the number of the ask: the AI the user had picked by then. */
   let now: { agent: AgentName; stop: () => Promise<unknown>; signal?: AbortSignal; later?: Map<number, AgentName> } | undefined
   let count = 0
@@ -111,6 +113,10 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
     if (asks.next()) await asks.leave()
     if (state) await putState(project, { ...state, step: state.step === 'film' ? 'left' : state.step === 'look' ? 'done' : state.step, changed: undefined })
   })
+  const picks = choosing(o.shows ?? 0)
+  handle('agent:picks', () => picks.shown(o.project()))
+  handle('agent:touchPicks', (_e, to?: unknown) => picks.touch(to as Picks | undefined)) // what is in them is checked before it is used (film/picks.ts)
+  handle('agent:takePicks', (_e, to: unknown, ask: unknown) => picks.go(to as Picks, typeof ask === 'string' ? ask.trim().slice(0, MAX_ASK) : ''))
   handle('agent:dropAsk', async (_e, id: unknown) => {
     const project = o.project()
     if (project) await (await asksOf(project)).drop(Number(id))
@@ -270,7 +276,7 @@ export function handleAgent(o: { web?: () => Promise<Web>; chosen?: (agent: Agen
         const web = await o.web?.().catch((e) => void console.error('[kapecut] The AI goes without the web:', e))
         if (web) hands = await openHands({ project, web, see: o.see?.(open), stop: stop.signal, said: () => [prompt ?? '', notes, ...asks.all().map((a) => a.text)] }).catch((e) => void console.error('[kapecut] The AI goes without KapeCut’s tools:', e))
         const over = await work(
-          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, cut: o.cut && ((pieces) => o.cut!(open, pieces)), voice: o.voice, sounds: o.sounds, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask, says) => {
+          { project: open, skill: o.skill, round, asks, stop: stop.signal, heard: o.heard, cut: o.cut && ((pieces) => o.cut!(open, pieces)), ...(o.shows && { choose: picks.choose(open) }), voice: o.voice, sounds: o.sounds, refused: o.refused, look: async (look) => (await o.page?.look(look)) ?? null, list: async () => (await o.page?.list()) ?? null, edited: () => o.edited?.(), doing: (doing, ask, says) => {
             if (ask) (agent = later.get(ask.id) ?? first), (chosen = choice(agent, accounts)) // what was picked since counts from here
             if (now) now.agent = agent
             tell({ kind: 'step', doing, ...(ask && { ask: ask.id, ...(ask.scene && { scene: ask.scene }) }), ...(says && { says }) })

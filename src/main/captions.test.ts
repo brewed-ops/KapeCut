@@ -332,6 +332,7 @@ test('the AI waits a while for words that are on their way, never for the downlo
   const since = Date.now()
   await words.soon(10_000, none) // it is still fetched
   expect(Date.now() - since).toBeLessThan(2000)
+  expect(await Promise.race([words.soon(10_000, none, true).then(() => 'went on'), new Promise((r) => setTimeout(r, 200, 'waits'))])).toBe('waits') // of many clips, it does
   await words.stop()
   how = 'fine'
   words.begin()
