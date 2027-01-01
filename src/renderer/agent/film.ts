@@ -23,8 +23,10 @@ export type PageAsk = { kind: 'look'; look: Look } | { kind: 'list' }
 /** The film as the AI hears of it for one change. */
 export type FilmList = { scene: string; from: number; seconds: number; parts: { id?: string; lane: string; name: string; from: number; to: number; 'by hand'?: string[] }[] }[]
 
-/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, does a change that was asked for, or KapeCut has the voice made. */
-export type Doing = 'film' | 'looks' | 'fixes' | 'ask' | 'voice'
+/** What a Run is doing, beside its events: KapeCut draws and checks the film, the AI fixes what was found, does a change that was asked for, or KapeCut has the voice made. Of many clips: KapeCut looks through them, the AI goes through what it saw and picks, the user sees the picks, and once KapeCut cut those the AI adds the rest a chapter at a time. */
+export type Doing = 'film' | 'looks' | 'fixes' | 'ask' | 'voice' | 'clips' | 'moments' | 'picks' | 'choose' | 'chapters'
+/** What is done before a film has a Scene. */
+export const BEFORE: readonly (Doing | undefined)[] = [undefined, 'film', 'clips', 'moments', 'picks', 'choose']
 /** What was left undone: how far the film is, or a change that waits. null too once the user closed the line about it. */
 export type Left = 'film' | 'look' | 'asks' | null
 
@@ -36,7 +38,7 @@ export const PLAN = '.kapecut/plan.json'
 export function readPlan(json: unknown): Plan {
   const scenes = (json as { scenes?: unknown } | null)?.scenes
   if (!Array.isArray(scenes)) return []
-  return scenes.slice(0, 60).flatMap((s) => {
+  return scenes.slice(0, 200).flatMap((s) => {
     const { file, seconds, says } = (s ?? {}) as Record<string, unknown>
     if (typeof seconds !== 'number' || !(seconds > 0) || seconds > 600) return []
     return [{ file: typeof file === 'string' && file ? file : null, seconds, says: typeof says === 'string' ? says.replace(/\s+/g, ' ').trim().slice(0, 80) : '' }]

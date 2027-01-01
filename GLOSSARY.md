@@ -247,6 +247,18 @@ _Avoid_: token, password, credentials
 One job the Agent does because the user pressed a button: KapeCut starts the user's own Agent for the Project folder, or asks the model of their API key, hears what it does and can stop it (ADR 0016). One at a time. In the interface it is "your AI" or its name: "Claude", "ChatGPT", "Google", "DeepSeek".
 _Avoid_: session, task, process
 
+**Stretch**:
+A piece of one of the user's clips, some 12 seconds, as KapeCut looked at it: one small picture, what is cheap to know of it and what is said (ADR 0045). Only for a film from many clips, and only the AI hears of them.
+_Avoid_: segment, shot
+
+**Pick**:
+A moment of the user's clips that the AI chose for a film from many clips, with its reason. The user sees the picks before KapeCut cuts them: each becomes a Scene. In the interface they are "moments".
+_Avoid_: highlight, selection (that is what is picked on the Timeline)
+
+**Chapter**:
+Picks that belong together, a place or a part of the story. After the cut the AI gives each its title and the rest in a Run's own turn, one after the other.
+_Avoid_: section, sequence
+
 **Show**:
 A save of the Agent carried out by the Crew: each thing that changed is seen where it was and is taken to where it is now (ADR 0022). Only what really changed, after it changed: the film never waits for it.
 _Avoid_: animation, transition, Replay build (that one is staged)

@@ -24,10 +24,25 @@ export type Asset = { file: string; name: string } & (
 export type Own = Clip | Asset
 export const isSpoken = (own: Own) => ('kind' in own ? own.kind === 'sound' && !!own.voice : !!own.voice)
 
-/** How many clips the AI gets pictures of (film/prepare.ts). It knows of the others. */
-export const MOST_SEEN = 12
-/** What the user has to know of that before Start, '' when it sees them all. */
-export const unseenSays = (clips: number) => (clips > MOST_SEEN ? `Your AI sees pictures of your first ${MOST_SEEN} clips. Of the ${clips === MOST_SEEN + 1 ? 'last one' : `other ${clips - MOST_SEEN}`} it knows the name, the length, and the words if KapeCut hears your clips.` : '')
+/** Up to so many clips and minutes the AI gets a picture of each (film/prepare.ts). Of more KapeCut makes an index first (#152). */
+export const FEW = { clips: 12, minutes: 10 }
+/** What KapeCut looks through for one film at most. Set by a trial (ADR 0045). */
+export const MOST = { clips: 300, minutes: 180 }
+const minutes = (clips: readonly Pick<Clip, 'seconds'>[]) => clips.reduce((sum, c) => sum + c.seconds, 0) / 60
+export const isMuch = (clips: readonly Pick<Clip, 'seconds'>[]) => clips.length > FEW.clips || minutes(clips) > FEW.minutes
+/** Those of them it looks through, the first ones. */
+export function lookedThrough<C extends Pick<Clip, 'seconds'>>(clips: readonly C[]): C[] {
+  let count = Math.min(clips.length, MOST.clips)
+  while (count > 1 && minutes(clips.slice(0, count)) > MOST.minutes) count--
+  return clips.slice(0, count)
+}
+/** What the user has to know of that before Start, '' for a few clips. */
+export function muchSays(clips: readonly Pick<Clip, 'seconds'>[]) {
+  if (!isMuch(clips)) return ''
+  const [all, left] = [clips.length, clips.length - lookedThrough(clips).length]
+  const first = `KapeCut first looks through ${left ? `your first ${all - left} clips` : all > 1 ? `all ${all} clips` : 'your clip'} on this computer, in a few minutes. Your AI then gets small pictures from ${all - left > 1 ? 'all of them' : 'it'}.`
+  return left ? `${first} More than ${MOST.clips} clips or ${MOST.minutes / 60} hours is too much for one film: of the ${left > 1 ? `last ${left}` : 'last one'} it only knows the name and the length.` : first
+}
 
 /** Where a video of the user's goes: among their own clips, or as the one the film follows (#115). */
 export type Into = 'footage' | 'follow'

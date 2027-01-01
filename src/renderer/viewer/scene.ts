@@ -9,6 +9,7 @@ export type SceneWindow = {
   ready?: Promise<unknown>
   TOTAL?: number
   renderAt?: (t: number) => unknown
+  rest?: () => void // gives back what it holds to draw, until the next renderAt: pages KapeCut made for a clip or a photo have it (ADR 0045)
   PARTS?: unknown // ADR 0009
   EVENTS?: unknown // ADR 0001
   ReportingObserver?: typeof ReportingObserver

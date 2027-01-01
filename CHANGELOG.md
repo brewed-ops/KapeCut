@@ -2,6 +2,18 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+### A short film from all your clips
+
+- **Put in a hundred clips, get one short film.** KapeCut looks through all of them on your computer, up to 300 clips or 3 hours. Your AI then picks the best moments, not only from the first few.
+- **See the moments before the film is made.** Each has its picture, its length and why it is in. Take some out, move or play them, or ask for others. If you do nothing, it goes on by itself.
+- **Your AI plan lasts longer.** KapeCut cuts the film by itself. Your AI only adds titles and the rest, one chapter at a time. If your plan runs out on the way, the film already plays, and **Go on** adds what is missing.
+
+### Fixed
+
+- **A change by hand always shows.** Now and then the picture stayed as it was until you moved the playhead.
+
 ## 0.2.5 - 2027-01-01
 
 - **Your film moves when you press Play, on slower computers too.** On some the picture stood still while the clock ran, or showed one picture for each Scene. The same goes for the film at the end of **Replay build**.

@@ -57,8 +57,8 @@ export async function goesPast(win: SceneWindow, canvas: HTMLCanvasElement, o: {
   const edit = o.edits[o.id] ?? {}
   if (own?.text === undefined || own.x === undefined) return false
   const small = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })
-  const k = Math.min(1, LONG / Math.max(canvas.width, canvas.height))
-  Object.assign(small, { width: Math.max(1, Math.round(canvas.width * k)), height: Math.max(1, Math.round(canvas.height * k)) })
+  const k = Math.min(1, LONG / Math.max(o.size.w, o.size.h)) // not the canvas's: a page at rest has none
+  Object.assign(small, { width: Math.max(1, Math.round(o.size.w * k)), height: Math.max(1, Math.round(o.size.h * k)) })
   const g = small.getContext('2d', { willReadFrequently: true })!
   const uncover = o.cover()
   const shot = async (edits: SceneEdits, t: number) => {

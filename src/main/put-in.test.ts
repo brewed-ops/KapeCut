@@ -28,6 +28,15 @@ describe('putIn', () => {
     expect(readFileSync(join(dir, 'beach.html'), 'utf8')).toContain('window.TOTAL = 6')
   })
 
+  it('cuts pieces out, each with a page of its own; one without its sound has no voice, and what cannot be is refused', async () => {
+    const dir = project(START)
+    const voices = new Map([['beach.mp4', 'beach.voice.flac']])
+    await putIn(dir, { mine: [{ ...beach, from: 1, to: 3.5 }, { ...beach, from: 0, to: 1, silent: true }, { ...cat, from: 0, to: 2 }], index: 0, at: 0 }, voices, HELPER)
+    expect(read(dir)).toMatchObject({ scenes: [{ file: 'beach.html', from: 1, to: 3.5 }, { file: 'beach-2.html', to: 1 }, { file: 'cat.html', to: 2 }], audio: [{ file: 'beach.voice.flac', scene: 'beach.html', part: 'clip', start: 0 }] })
+    expect(read(dir).audio).toHaveLength(1)
+    await expect(putIn(project(START), { mine: [{ ...beach, from: 3, to: 2 }], index: 0, at: 0 }, voices, HELPER)).rejects.toThrow()
+  })
+
   it('goes between two others in the order given, in one step for Undo, which leaves the pages', async () => {
     const dir = project(FILM)
     openUndoList(dir, () => {})

@@ -332,6 +332,7 @@ test('the AI waits a while for words that are on their way, never for the downlo
   const since = Date.now()
   await words.soon(10_000, none) // it is still fetched
   expect(Date.now() - since).toBeLessThan(2000)
+  expect(await Promise.race([words.soon(10_000, none, true).then(() => 'went on'), new Promise((r) => setTimeout(r, 200, 'waits'))])).toBe('waits') // of many clips, it does
   await words.stop()
   how = 'fine'
   words.begin()
@@ -342,6 +343,26 @@ test('the AI waits a while for words that are on their way, never for the downlo
   await until(() => (go(), !words.busy()))
   await waited
   expect(Object.keys(await wordsIn(project))).toHaveLength(1)
+})
+
+test('of many clips the AI waits for the download, and goes on without the words once that fails or is stopped', async () => {
+  clip('talk'), film({}), brief(true)
+  const { words, tools } = open(async () => [])
+  const none = new AbortController().signal
+  how = 'other' // what comes is not what it should be
+  await words.want()
+  await until(() => tools.state().kind === 'problem')
+  expect(words.busy()).toBe(true) // the user can try again
+  const since = Date.now()
+  await words.soon(20_000, none, true)
+  how = 'half'
+  await words.stop()
+  words.begin()
+  await half(tools)
+  const waited = words.soon(20_000, none, true)
+  await tools.stop()
+  await waited
+  expect(Date.now() - since).toBeLessThan(6000)
 })
 
 test('a sound file that is a voice is heard as a clip is, and music is not', async () => {

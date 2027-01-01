@@ -5,6 +5,14 @@ export const $ = (id: string) => {
   return el
 }
 
+/** Says something else in an element that holds only text, as many times a second as the film plays. In place: another text node has the page's :has() rules
+ *  looked at anew for every element, 20 ms a Frame in a film of 120 Scenes. */
+export function write(el: Element, text: string) {
+  const [first, last] = [el.firstChild, el.lastChild]
+  if (!text || !first || first !== last || first.nodeType !== 3) el.textContent = text
+  else if ((first as Text).data !== text) (first as Text).data = text
+}
+
 /** How long a passing message (the toast, Copied, a Note's news) stays. */
 export const HOLD = 2000
 

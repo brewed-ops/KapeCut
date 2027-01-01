@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { ranged } from './ranged'
+import { headOf, ranged } from './ranged'
 
 const dir = mkdtempSync(join(tmpdir(), 'kapecut-ranged-'))
 const file = join(dir, 'ten.mp4')
@@ -25,4 +25,10 @@ test('anything else gets the usual answer', async () => {
   expect(await ask('bytes=0-1,4-5')).toBeNull()
   expect(await ranged(join(dir, 'gone.mp4'), 'bytes=0-')).toBeNull()
   expect(await ranged(dir, 'bytes=0-')).toBeNull()
+})
+
+test('whether a file is there is said without the file, which nobody reads then', async () => {
+  const there = await headOf(file)
+  expect([there?.status, there?.headers.get('content-length'), there?.body]).toEqual([200, '10', null])
+  expect([await headOf(join(dir, 'gone.mp4')), await headOf(dir)]).toEqual([null, null])
 })

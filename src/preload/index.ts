@@ -87,7 +87,7 @@ const bridge: Bridge = {
   },
   updates: { ...calls('updates', 'version', 'check', 'download', 'install', 'byLine', 'later', 'news', 'seen'), onStatus: (cb) => follow('updates:status', cb) },
   agent: {
-    ...calls('agent', 'found', 'start', 'stop', 'ask', 'dropAsk', 'left', 'leave'),
+    ...calls('agent', 'found', 'start', 'stop', 'ask', 'dropAsk', 'left', 'leave', 'picks', 'touchPicks', 'takePicks'),
     onAsks: (cb) => follow('agent:asks', cb),
     // Main has the page say what is in the film, or have it checked: look hands the job to a hidden window and gives what was seen there. A page that loads meanwhile gets what still waits.
     onFilm: (answer) => { // a signal does not come through the bridge

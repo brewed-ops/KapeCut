@@ -3,7 +3,7 @@ import { seesSays } from '../connect/words'
 import { kapecut } from '../bridge'
 import { $, errorText } from '../dom'
 import { stillOf } from '../files/files-ui'
-import { isSpoken, progressSays, unseenSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
+import { isSpoken, progressSays, muchSays, type Asset, type Clip, type FootageProgress, type Into, type Own, type Taken } from '../footage/footage'
 import { captionsQuestion } from '../captions/ask-ui'
 import { icon, type IconName } from '../icons'
 import { focusFirst, menusChanged, provide } from '../menus/commands'
@@ -185,7 +185,7 @@ export function wireFollow(o: { back: () => unknown; study: () => Promise<boolea
     const adding = busyBox()
     if (adding !== 'footage') waits.splice(0).forEach((go) => go())
     const words = !!notes.value.trim()
-    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding, seconds: follow?.seconds }) : scratchSays({ words, adding: adding === 'footage', starting: !!starting })) || unseenSays(clips.length)
+    const line = wrong || (way === 'follow' ? whySays({ follow: !!follow, adding, seconds: follow?.seconds }) : scratchSays({ words, adding: adding === 'footage', starting: !!starting })) || muchSays(clips)
     if (why.textContent !== line) why.textContent = line
     go.disabled = !follow || going || adding === 'follow'
     begin.disabled = !words || !!starting

@@ -14,6 +14,8 @@ export type ScenePage = {
   give(total: number): { parts: Part[]; skipped: string[] }
   /** Draws Scene time t; a promise when the picture comes later. */
   draw(t: number): unknown
+  /** Gives back what it holds to draw, if it knows how to, until its next draw. */
+  rest?(): void
   close(): void
 }
 
@@ -64,7 +66,8 @@ export class SceneThrew extends Error {}
  * pages; what asks for them meanwhile waits for its turn. No DOM in here.
  */
 export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes, page, given, over: stretches = () => [], mix: drawMixed, stage, taken, ahead, take }: Options<P, Picture>) {
-  // shortcut: every Scene page stays loaded, so the next one is always preloaded; keep only current + next if long Projects use too much memory.
+  // Every Scene page stays open, which costs next to nothing; the clips and photos far from the playhead give back what they draw with, some 25 MB each (ADR 0045).
+  // shortcut: a Scene an AI wrote keeps all of it; have those rest too if films with a hundred of them come up.
   const slots = new Map<string, Scene<P>>()
   let laid = scenes
   let layout = sceneLayout([], fps)
@@ -89,6 +92,8 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   let next: number | undefined // the time asked for meanwhile, the newest
   // What a page's canvas shows, unless that is not known; and which draw was its last
   const canvases = new WeakMap<Scene<P>, { at?: number; given?: string; asked?: object }>()
+  const handed = new WeakMap<Scene<P>, string>() // the edits and captions a page has: new ones are known a moment before it gets them
+  const awake = new Set<Scene<P>>() // drawn in since they last rested
 
   const inFilm = (slot: Scene<P>) => slots.get(slot.file) === slot
   const hears = { show: [] as ((on: Shown<P>) => void)[], drawn: [] as ((on: { t: number; mix?: Mix }) => void)[], trouble: [] as ((slot: Scene<P>) => void)[] }
@@ -108,9 +113,20 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     on = slot
     over = by
   }
+  /** A page that is neither on the Stage nor beside it in the film rests, unless somebody draws in it. */
+  const rest = (slot: Scene<P>, scene = layout.locate(tr().time).scene) => {
+    const canvas = canvases.get(slot)
+    const plays = (entry: SceneEntry) => !stripOf(entry).off
+    const near = [laid.slice(0, scene).reverse().find(plays), laid[scene], laid.slice(scene + 1).find(plays)]
+    if (slot === on || (canvas && canvas.at === undefined) || near.some((entry) => entry && fileOf(entry) === slot.file)) return
+    awake.delete(slot)
+    canvases.delete(slot)
+    slot.page.rest?.()
+  }
   const draw = (slot: Scene<P>, t: number): unknown => {
+    awake.add(slot)
     const mine = {}
-    const is = { at: t, given: given(slot.file), asked: mine }
+    const is = { at: t, given: handed.get(slot), asked: mine }
     canvases.set(slot, { asked: mine })
     const later = slot.page.draw(t)
     if (!later) canvases.set(slot, is)
@@ -120,13 +136,16 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   const give = (slot: Scene<P>) => {
     if (slot.error || slot.total === undefined) return
     Object.assign(slot, slot.page.give(slot.total))
+    handed.set(slot, given(slot.file))
   }
   /** A failure stays with that Scene. */
   const open = async (slot: Scene<P>, t: number) => {
     try {
       const before = { given: given(slot.file) } // it asks for them as it opens
+      handed.set(slot, before.given)
       canvases.delete(slot)
       slot.v = ++opens // what was drawn of it before is old from here
+      awake.add(slot)
       const { total, beats } = await slot.page.open(t)
       if (!canvases.has(slot)) canvases.set(slot, { at: Math.min(t, total), ...before })
       Object.assign(slot, { total, beats, error: undefined, drawError: undefined })
@@ -192,6 +211,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     const me = ++draws
     const ends = fresh
     fresh = false
+    for (const slot of awake) rest(slot, now.scene)
     tell(hears.show, now)
     tell(hears.trouble, now.slot)
     if (now.slot.error) return (stood = me), stand(now.slot)
@@ -296,7 +316,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     lay(scenes: SceneEntry[]): Scene<P>[] {
       laid = scenes
       const files = pages.files()
-      for (const [file, slot] of slots) if (!files.includes(file)) (slot.page.close(), slots.delete(file))
+      for (const [file, slot] of slots) if (!files.includes(file)) (slot.page.close(), slots.delete(file), awake.delete(slot))
       if (on && !inFilm(on)) on = undefined
       const added = files.filter((f) => !slots.has(f)).map((file) => ({ file, page: page(file), v: ++opens }) as Scene<P>)
       for (const slot of added) slots.set(slot.file, slot)
@@ -355,8 +375,12 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     },
     /** Draws a moment in the Scene's own page, for a copy of it. The Stage may show that page: `again` puts it right. */
     draw,
+    /** What this page holds to draw is not needed any more, unless the playhead is near. */
+    rest: (slot: Scene<P>) => rest(slot),
     /** Somebody else draws in this page from here. */
-    lend: (slot: Scene<P>) => void canvases.set(slot, { asked: {} }),
+    lend: (slot: Scene<P>) => (awake.add(slot), void canvases.set(slot, { asked: {} })),
+    /** Nobody does any more. */
+    back: () => slots.forEach((slot) => canvases.get(slot)?.at === undefined && canvases.delete(slot)),
     /** The Scene time its canvas shows, undefined when that is not known. */
     showing: (slot: Scene<P>) => canvases.get(slot)?.at,
 
