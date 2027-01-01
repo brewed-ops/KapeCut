@@ -13,12 +13,20 @@ test('ChatGPT first, then Claude, Google and a key, each with what account it ne
 
 test('every problem is one sentence and one button, in plain words', () => {
   for (const agent of ['claude', 'codex', 'agy'] as const)
-    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan', 'same-account'] satisfies Problem[]) {
+    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan', 'same-account', 'not-kept'] satisfies Problem[]) {
       const v = problemView(agent, why)
       expect(v.text, why).toMatch(/^[^.]+\.$/)
       expect(v.button, why).not.toBe('')
       expect(`${v.title} ${v.text} ${v.button}`, why).not.toMatch(/terminal|command|codex|path|install(er|ation)|error|CLI/i)
     }
+})
+
+test('a sign-in that was done and not kept is never said to be unfinished (#149)', () => {
+  for (const agent of ['claude', 'codex', 'agy'] as const) {
+    const { title, text } = problemView(agent, 'not-kept')
+    expect(text).toMatch(/^You did sign in to .* so sign in once more/)
+    expect(`${title} ${text}`).not.toMatch(/not finished|not signed in/i)
+  }
 })
 
 test('the download says what really came, and nothing before the first of it', () => {

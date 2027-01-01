@@ -93,7 +93,7 @@ protocol.registerSchemesAsPrivileged([
 
 // The open Project folder, or null. Every /project/ URL is served from it, so switching re-points the path guard too.
 let projectDir: string | null = null
-// Every /project/ file a page has asked for, there or not: saving any other changes no Scene. Never emptied, as a page opened again may take a file from its cache.
+// Every /project/ file a page has asked for, there or not: saving any other changes no Scene. ?only-read: the editor looks into it, and no Scene is made of it. Never emptied, as a page opened again may take a file from its cache.
 const asked = new Set<string>()
 const sameName = (file: string) => file.normalize().toLowerCase() // as a Mac and Windows find them
 let opens = 0 // which open of a Project this is: the page's own reloads keep it, opening a Project again does not
@@ -292,7 +292,7 @@ async function serve(req: Request, dir = projectDir) {
   if (still) return net.fetch(pathToFileURL(still).href).catch(() => new Response('Not found', { status: 404 }))
   const devUrl = switches.ELECTRON_RENDERER_URL
   const inProject = pathname.startsWith('/project/')
-  if (inProject && dir === projectDir) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
+  if (inProject && dir === projectDir && !searchParams.has('only-read')) asked.add(sameName(decoded(pathname.slice('/project/'.length))))
   // Vite answers a stylesheet with CSS only when Accept says text/css, else with a JS module. Forwarding every header breaks the page load.
   if (!inProject && devUrl)
     return net.fetch(devUrl + pathname + search, { headers: { accept: req.headers.get('accept') ?? '*/*' } })

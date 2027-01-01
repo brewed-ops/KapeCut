@@ -54,6 +54,10 @@ system, and what the user has set up for it stays as it is.
 - **On a Mac** the sign-in is in a file in that home, in a folder only the user can open: the system's keychain is found by the home folder, so not from there. It is KapeCut's alone, also when the user has the program.
 - **On Windows** it is in the Credential Manager, which knows one for the whole user: who is signed in to the program already is so in KapeCut, and another account there is another one here. Tried with a made-up one.
   `agy login` itself gets the user's own home there, as the browser it opens takes the home of whoever opens it and would know none of the user's accounts.
+- **On Windows when that store cannot be used** (#149) the program falls back to a file in the home it was started with. Its own texts name three reasons: the store is not there, it does not answer in time, or the sign-in is too large for it. After
+  `agy login` that is the user's home, where KapeCut does not look. So when the sign-in ended well and `agy login --status` in KapeCut's home says no, KapeCut says that it cannot use that sign-in and asks for one more. That one, and all after it, is made as
+  on a Mac: in KapeCut's home, kept in a file there. The browser may open without the user's accounts that one time. It is noted in that home (`own-sign-in`), so nobody who is signed in through the store is asked again.
+  Tried with a stand-in only: neither the cause nor the second sign-in was seen on a real Windows computer.
 
 **Kept to the Project.** `--settings` gives this Run its rules: write in the Project, read the instructions, and nothing else. No mode that skips the questions is used.
 
@@ -74,6 +78,8 @@ sign-in**, and a whole film with it on Windows. Run it again with each new versi
 
 Considered: OpenCode or another program for all services (one more thing to install, with a shell and settings of its own); each maker's own library (several of them, for one and the same request);
 Gemini by the sign-in of `agy` (Google forbids it).
+For a sign-in that is in the user's home: copying or linking that file (KapeCut would handle a secret that it promises never to touch, and two copies of it can sign each other out as it is renewed); the user's home for the Runs (their hooks, servers and
+rules would come along); `agy login --no-browser` (a code to copy).
 `agy acp`, which speaks the Agent Client Protocol and asks KapeCut before it acts (tried: it asks for commands, for every write and for a read elsewhere, but not for a read in its folder or a web search, a refusal ends its turn
 as well, and it takes no `--settings`; so no stricter, for a second way to run); getting the program from its release list without the maker's installer (Google's pages tell only of the installer, which checks the
 file as well, and that list has the newest version only).

@@ -131,6 +131,14 @@ export function problemView(agent: ProgramName, why: Problem): { title: string; 
     full: { title: 'No room left', text: `There is not enough free space on this computer for ${name}, so make some room and try again.`, button: 'Try again', does: 'again' },
     install: { title: 'Not finished', text: `${name} could not be made ready on this computer.`, button: 'Try again', does: 'again' },
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
+    'not-kept': {
+      title: 'One more sign-in is needed',
+      text: agent === 'agy'
+        ? `You did sign in to ${name}, but KapeCut cannot use that sign-in, so sign in once more on a page that may not know you yet, and KapeCut keeps it in a place of its own.`
+        : `You did sign in to ${name}, but this computer did not keep it, so sign in once more.`,
+      button: 'Open the page again',
+      does: 'again',
+    },
     unknown: { title: `${name} could not be checked`, text: `${name} did not answer in time, so KapeCut does not know whether you are signed in. This computer may be busy.`, button: 'Try again', does: 'again' },
     'same-account': { title: 'That one is here already', text: `The page signed in the ${name} account that KapeCut has, so change to the other one on that page, or sign out there first.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {
