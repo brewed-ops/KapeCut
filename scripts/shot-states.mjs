@@ -35,10 +35,15 @@
 // (the Guide closed: the empty editor's model warning line), guide-{light,coffee,glass}.png (the Guide from the Crew menu).
 // markers.png, volume.png (a sound picked: its volume line and points), joins.png (a dip picked, its window), stage-edit.png (a Part
 // picked, its times changed by hand) and range.png (In and Out set, Loop on): editing on the Timeline and the Stage (#109).
+// silences.png (the pauses found, one left in), silences-cut.png (out, each to put back), cut-out.png (the still and its question),
+// cut-out-done.png and next-ai.png (Settings: who goes on when an AI is used up). Settings > Brand has a script of its own: shot-brand.mjs.
+import { execFileSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { runnerImport } from 'vite'
 import { wav } from '../src/e2e/wav.ts'
+import { standInSpeech } from '../src/main/stand-in-speech.ts'
 import { launch } from './launch.mjs'
 
 
@@ -261,6 +266,55 @@ try {
   await state('range')
 } finally {
   await edit.close()
+}
+
+// A clip of somebody who talks, with two pauses (#135) and a background to take away (ADR 0033), both with stand-ins: a red box is the person.
+const talkDir = mkdtempSync(join(tmpdir(), 'kapecut-shot-talk-'))
+for (const d of ['footage', '.kapecut']) mkdirSync(join(talkDir, d))
+const [{ module: cutOut }, { module: pages }] = await Promise.all(['cut-out', 'page'].map((n) => runnerImport(resolve(`src/main/${n === 'page' ? 'own-page' : 'stand-in-cut-out'}.ts`))))
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*440*t)*(between(t,0.9,3)+between(t,4.4,6.6)+between(t,8,9.4))':d=10:s=48000", '-filter_complex', 'color=#8fb8a0:s=360x640:r=30:d=10[g];color=red:s=150x420:r=30:d=10[p];[g][p]overlay=x=60+8*t:y=220', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-an', join(talkDir, 'footage/talk.mp4'), '-map', '0:a', join(talkDir, 'footage/talk.voice.flac')])
+const talk = { file: 'footage/talk.mp4', width: 360, height: 640, seconds: 10 }
+writeFileSync(join(talkDir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ ...talk, voice: 'footage/talk.voice.flac', name: 'talk.mp4' }] }))
+writeFileSync(join(talkDir, 'talk.html'), pages.ownPage(talk, 'talk', { w: 1080, h: 1920 }))
+cpSync(resolve('skills/kapecut/kc-parts.js'), join(talkDir, 'kc-parts.js'))
+writeFileSync(join(talkDir, 'project.json'), JSON.stringify({ name: 'talk', size: { w: 1080, h: 1920 }, fps: 30, scenes: ['talk.html'], audio: [{ file: 'footage/talk.voice.flac', scene: 'talk.html', part: 'clip', start: 0, volume: 1, soft: true }] }))
+const standIns = await Promise.all([standInSpeech(undefined, true), cutOut.standInCutOut()])
+const talking = await launch(talkDir, { env: Object.assign({}, ...standIns.map((s) => s.env)) })
+try {
+  const page = await talking.firstWindow()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('#export:enabled').waitFor({ timeout: 30_000 })
+  const press = (name) => page.getByRole('button', { name, exact: true }).click()
+  await page.locator('#strips > *').first().click()
+  await press('Cut out the speaker')
+  await page.locator('#cut-out-still').waitFor({ timeout: 60_000 })
+  await settled(page, '#cut-out')
+  await shoot(page, 'cut-out')
+  await page.locator('#cut-out-go').click()
+  await page.locator('#cut-out-line-text', { hasText: 'is cut out' }).waitFor({ timeout: 60_000 })
+  await page.waitForTimeout(500)
+  await shoot(page, 'cut-out-done')
+  await page.locator('#cut-out-line-do').click()
+  await page.locator('#strips > *').first().click()
+  await press('Cut the silences')
+  await press('Get it')
+  await page.locator('#silence-marks button').nth(1).click({ timeout: 30_000 })
+  await page.mouse.move(0, 0)
+  await page.waitForTimeout(400)
+  await shoot(page, 'silences')
+  await press('Cut them out')
+  await page.locator('#silences', { hasText: 'Taken out of this clip' }).waitFor()
+  await page.waitForTimeout(500)
+  await shoot(page, 'silences-cut')
+  await pick(page, 'File', 'Settings...')
+  await page.getByRole('switch', { name: 'The next AI goes on' }).click()
+  for (const button of [/^Add ChatGPT/, /^Add Google/]) await page.locator('#next-ai').getByRole('button', { name: button }).click({ timeout: 15_000 })
+  await page.locator('#next-ai').scrollIntoViewIfNeeded()
+  await settled(page, '#settings-panel')
+  await shoot(page, 'next-ai')
+} finally {
+  await talking.close()
+  await Promise.all(standIns.map((s) => s.close()))
 }
 
 writeFileSync(join(userData, 'recent-projects.json'), JSON.stringify([dir])) // Settings lists a recent Project

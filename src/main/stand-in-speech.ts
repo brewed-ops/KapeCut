@@ -6,12 +6,18 @@ import type { Fixed } from './fetched'
 /**
  * For the tests and shots of captions (#120): three small files from a server on this computer in place of the real ones. Its engine is a script the
  * real ears run: a sound that is not silent says `text`, a word every 0.4 s from 0.2 s on. how, slow: it sends half, and the rest once goOn is called.
+ * pauses: somebody speaks wherever the sound is loud, as the real one hears it, and not all the way through.
  */
-export async function standInSpeech(text = 'Good morning. This is Lumon, a small candle shop.') {
+export async function standInSpeech(text = 'Good morning. This is Lumon, a small candle shop.', pauses = false) {
   const engine = `
     const said = ${JSON.stringify(text.split(' '))}
     const loud = (d) => new Int16Array(d).some((v) => Math.abs(v) > 500)
-    exports.WhisperVadContext = class { async detectSpeechData(d) { return loud(d) ? [{ t0: 20, t1: Math.min(d.byteLength / 320, 20 + 40 * said.length) }] : [] } }
+    const stretches = (d) => {
+      const list = []
+      for (let i = 0; i + 320 <= d.byteLength; i += 320) if (loud(d.slice(i, i + 320))) list.at(-1)?.t1 >= i / 320 - 10 ? (list.at(-1).t1 = i / 320 + 1) : list.push({ t0: i / 320, t1: i / 320 + 1 })
+      return list
+    }
+    exports.WhisperVadContext = class { async detectSpeechData(d) { if (${pauses}) return stretches(d); return loud(d) ? [{ t0: 20, t1: Math.min(d.byteLength / 320, 20 + 40 * said.length) }] : [] } }
     exports.WhisperContext = class { transcribeData(d) { return { promise: Promise.resolve({ segments: [{ tokens: said.map((w, i) => ({ text: ' ' + w, tDtw: 200 + 400 * (i + 1) - 60 })) }] }) } } }
   `
   const data: Record<string, Buffer> = { 'engine.cjs': Buffer.from(engine), 'voice.bin': Buffer.alloc(50_000, 1), 'model.bin': Buffer.alloc(400_000, 2) }

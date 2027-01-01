@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cutWithClips, faded, freed, lineMoved, louder, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, freed, leftAlone, lineMoved, louder, loudest, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -69,12 +69,26 @@ test('a point goes; the last one leaves its volume behind, so the level stays wh
   expect(pointRemoved({ ...plain, points: [points[1]] }, 0)).toEqual({ ...plain, volume: 0.25 })
 })
 
+test('the last point of music that goes down under a voice: it is as loud as it was, and KapeCut leaves it alone', () => {
+  const music = { ...plain, down: 0.75, points: [{ time: 0, volume: 0.125 }] }
+  expect(pointRemoved(music, 0)).toEqual({ ...plain, down: 0 })
+  expect(pointRemoved({ ...music, points: [...music.points, points[1]] }, 0)).toEqual({ ...music, points: [points[1]] }) // not the last
+  expect(leftAlone(music)).toMatch(/^That was the last volume point of a\.wav, so KapeCut leaves this music alone/)
+  expect([leftAlone(drawn), leftAlone({ ...plain, points: [points[1]] })]).toEqual([undefined, undefined])
+})
+
 test('the line moves up or down: the whole of a plain one, the two points around where it is taken', () => {
   expect(lineMoved(plain, 10, 5, 0.2)).toEqual({ ...plain, volume: 0.7 })
   expect(lineMoved(plain, 10, 5, -2)).toEqual({ ...plain, volume: 0 })
   const three = { ...plain, points: [...points, { time: 8, volume: 0.5 }] }
   expect(lineMoved(three, 10, 6, -0.5)).toEqual({ ...plain, points: [{ time: 3, volume: 0.5 }, { time: 6, volume: 0 }, three.points[2]] })
   expect(lineMoved(three, 10, 3, -0.5).points).toEqual([{ time: 3, volume: 0.5 }, ...three.points.slice(1)]) // before the first
+})
+
+test('louder and quieter change what music comes back to when KapeCut placed its points', () => {
+  expect(loudest(drawn)).toBe(1)
+  expect(loudest(drawn, true)).toBe(plain.volume)
+  expect(louder(drawn, 0.05, true)).toEqual({ ...drawn, volume: 0.55 })
 })
 
 test('louder and quieter keep the shape of the line', () => {

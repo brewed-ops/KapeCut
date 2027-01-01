@@ -1,13 +1,14 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { LookAt, LookBridge } from '../renderer/agent/look-job'
+import type { CutBridge, CutNews } from '../renderer/cut-out/job'
 import type { Seen } from '../renderer/agent/film'
 import type { AheadAnswer, AheadAsk, AheadBridge } from '../renderer/viewer/ahead-job'
 
-// For the hidden windows: the ones that check the film (src/main/film/look-window.ts), draw it ahead of Play (src/main/ahead-window.ts) and make its still for Home (src/main/home/still-window.ts).
+// For the hidden windows: the ones that check the film (src/main/film/look-window.ts), draw it ahead of Play (src/main/ahead-window.ts), make its still for Home (src/main/home/still-window.ts) and cut out a speaker (src/main/cut-out-window.ts).
 // It runs in their page and in each Scene that opens, before any script of theirs.
 if (process.isMainFrame) {
   // All such a page can say to main. Taken once, before any Scene loads, as in index.ts.
-  const bridge: LookBridge & { ahead: AheadBridge } = {
+  const bridge: LookBridge & { ahead: AheadBridge; cut: CutBridge } = {
     job: () => ipcRenderer.invoke('look:job'),
     at: (at: LookAt) => ipcRenderer.send('look:at', at),
     done: (seen: Seen[]) => ipcRenderer.send('look:done', seen),
@@ -18,6 +19,11 @@ if (process.isMainFrame) {
       },
       answer: (id: number, answer: AheadAnswer, page?: number) => ipcRenderer.send('ahead:answer', id, answer, page),
     },
+    cut: {
+      job: () => ipcRenderer.invoke('cut-out:job'),
+      tell: (news: CutNews) => ipcRenderer.invoke('cut-out:tell', news),
+      go: () => ipcRenderer.invoke('cut-out:go'),
+    },
   }
   let taken = false
   contextBridge.exposeInMainWorld('kapecutLook', {
@@ -27,7 +33,10 @@ if (process.isMainFrame) {
       return bridge
     },
   })
-} else contextBridge.executeInMainWorld({ func: inPieces })
+} else {
+  contextBridge.executeInMainWorld({ func: () => (window.top as { kapecutOpens?: (scene: Window) => void } | null)?.kapecutOpens?.(window) }) // before a script of the Scene draws something once and keeps it
+  contextBridge.executeInMainWorld({ func: inPieces })
+}
 
 /**
  * Has a Scene draw a picture in pieces, and wait after each until the graphics card is done with it. All windows share that card, and it does one thing after

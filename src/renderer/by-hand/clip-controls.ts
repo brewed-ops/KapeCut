@@ -10,12 +10,22 @@ const MOVE_NAMES: [Move | '', string][] = [['', 'Still'], ['in', 'Closer'], ['ou
 const ALT = document.documentElement.dataset.platform === 'darwin' ? 'Option' : 'Alt'
 const CROPS = [['zoom', 'Closer', 1, 4], ['panx', 'Across', -1, 1], ['pany', 'Up, down', -1, 1]] as const
 
+/** The speaker without what is behind them (ADR 0033). has: the clip is cut out. all: also every second the film uses of it. */
+export type CutOutButtons = { has(): boolean; all(): boolean; cut(): void; back(): void }
+
+/** Its two buttons, for a clip in the film and for one that lies over it. update: shows the one that can be used. */
+export function speakerButtons(button: (text: string, title: string, press: () => void) => HTMLButtonElement, speaker: CutOutButtons) {
+  const cut = button('Cut out the speaker', 'Takes away what is behind the person. You see a still first', speaker.cut)
+  const back = button('Put the background back', 'The clip as it was', speaker.back)
+  return { buttons: [cut, back], update: () => ((cut.hidden = speaker.all()), (back.hidden = !speaker.has())) }
+}
+
 /**
  * What a clip or a photo the user put in has more than any Part (ADR 0031): how it fills the film, quarter turns, mirrors, a slow move and which piece of
  * it is seen. All of it is values of its Parts, kept as every hand edit. clip: its own size. ground: its background's Part, whose opacity is how much of the
  * soft copy shows. Resolves to the rows, and what fills them in again.
  */
-export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size & { photo: boolean }; given(id?: string): PartEdit | undefined; swap(): void }) {
+export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size & { photo: boolean }; given(id?: string): PartEdit | undefined; swap(): void; speaker: CutOutButtons }) {
   const { hand, size, clip } = o
   const blurred = () => (o.given('ground')?.opacity ?? 0) !== 0
   const rows: HTMLElement[] = []
@@ -63,5 +73,20 @@ export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart;
   row('Crop', ...sliders)
   rows.at(-1)!.classList.add('crop')
   row(clip.photo ? 'This photo' : 'This clip', button('Swap for another', `Its place, length, sound level and what you changed stay. From Media: drag another onto it on the Timeline with ${ALT} held`, o.swap))
+  if (!clip.photo) {
+    const { buttons, update } = speakerButtons(button, o.speaker)
+    row('Speaker', ...buttons)
+    const colour = Object.assign(document.createElement('input'), { type: 'color', ariaLabel: 'Colour behind the speaker' })
+    const change = () => ({ [editKey(o.part().file)]: { ground: { color: colour.value } } })
+    colour.addEventListener('input', () => hand.show(change()))
+    colour.addEventListener('change', () => hand.put('Change colour', change()))
+    row('Behind', colour)
+    const behind = rows.at(-1)!
+    updates.push(() => {
+      update()
+      behind.hidden = !o.speaker.has()
+      if (document.activeElement !== colour) colour.value = String(o.given('ground')?.color ?? '#000000')
+    })
+  }
   return { rows, update: () => updates.forEach((f) => f()) }
 }

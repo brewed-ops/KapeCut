@@ -19,7 +19,7 @@ test('a key is kept sealed, is there the next time, and what the page may know d
   await store().put(mine)
   expect(onDisk()).not.toContain('secret')
   expect(await store().get()).toEqual(mine)
-  expect(store().info()).toEqual({ service: 'deepseek', name: 'DeepSeek', model: 'deepseek-flash', sees: true, kept: true })
+  expect(store().info()).toEqual({ service: 'deepseek', name: 'DeepSeek', address: 'https://api.deepseek.com', model: 'deepseek-flash', sees: true, kept: true })
 })
 test('without the system’s store it is kept for the session only, and nothing of it or of the one before is on the disk', async () => {
   await store().put(mine)

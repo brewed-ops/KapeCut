@@ -71,7 +71,7 @@ test('a command says what it is for in the words of the AI, when it gave any', (
   expect(at(hear('claude', start, { kind: 'readies' }), 2).label).toBe('Preparing a command')
 })
 
-type Hand = 'opens' | 'searches' | 'gets' | 'sees'
+type Hand = 'opens' | 'searches' | 'gets' | 'sees' | 'cuts'
 const hand = (what: Hand, file: string | null = null, kind: 'does' | 'begins' = 'does') => ({ kind, what, file }) as Said
 
 test('on the web it says where it is and what it gets, in plain words, and which clip it looks at', () => {
@@ -84,6 +84,7 @@ test('on the web it says where it is and what it gets, in plain words, and which
   expect(now(hand('gets', 'from-web/shop-front.jpg'))).toBe('Getting “shop front”')
   expect(now(hand('gets'))).toBe('Getting a file from the web')
   expect(now(hand('sees', 'b.html'))).toBe('Looking at clip 2')
+  expect(now(hand('cuts', 'b.html'))).toBe('Cutting the pauses in clip 2')
   expect(now(reads('.kapecut/web/brewedops.com-1.jpg'))).toBe('Looking at pages on the web')
   expect(now(begins('.kapecut/found.md'))).toBe('Writing down what it found')
   expect(at(hear('claude', start, hand('sees', 'b.html')), 3, film).tag).toBe('looking at clip 2')
@@ -130,4 +131,11 @@ test('what is of no use to the user makes no line, and a Run that is over does n
 
 test('how long, in words', () => {
   expect([0, 999, 1000, 59_900, 60_000, 72_000, 3_600_000].map(howLong)).toEqual(['', '', '1 s', '59 s', '1 min', '1 min 12 s', '60 min'])
+})
+
+test('another AI that went on has its own line, with the time', () => {
+  const at = new Date(2027, 0, 1, 14, 5).getTime()
+  const t = hearTelling(hear('claude', start, reads('project.json')), { run: 1, n: 9, at, agent: 'codex', kind: 'takes-over', from: 'claude', passed: [] })
+  expect(past(t)).toEqual(['Read the film', 'Claude is used up, so ChatGPT went on at 14:05.'])
+  expect(t).toMatchObject({ agent: 'codex', now: { does: 'starts' } })
 })

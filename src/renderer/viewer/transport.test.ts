@@ -62,6 +62,21 @@ describe('transport', () => {
     expect(heard).toEqual(['picture'])
   })
 
+  it('plays past what is left out without standing still, and keeps to the sound after it', () => {
+    const clock = fakeClock()
+    let sound = 0
+    const plays: number[] = []
+    const past = (t: number) => (t >= 1 && t < 2 ? t + 1 : t)
+    const tr = createTransport({ fps: 30, total: 4, draw: () => {}, past, onPlay: (t) => void plays.push(t), heard: () => past(sound), now: clock.now, raf: clock.raf })
+    tr.seek(0.9)
+    tr.play()
+    const seen: number[] = []
+    for (let i = 1; i <= 30; i++) ((sound = i < 7 ? 0.9 + i / 60 : 1.9 + i / 60), clock.tick(1000 / 60), seen.push(tr.time))
+    expect(seen.filter((t) => t >= 1 && t < 2)).toEqual([])
+    expect(tr.time).toBeCloseTo(2.4, 2) // half a second of playing, and the second between
+    expect(plays).toEqual([0.9]) // the sound was not begun anew
+  })
+
   it('steps exactly one Frame and draws Frame f at f / fps', () => {
     const { tr, drawn } = setup()
     tr.step(1)

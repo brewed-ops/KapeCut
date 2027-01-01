@@ -32,6 +32,6 @@ it('hands out copies: a Scene cannot change them', () => {
 it('names the edits that change nothing: their Part, or their Scene, is gone', () => {
   const edits = createEdits()
   edits.read(text({ 'a.html': { title: {}, old: {} }, 'cut.html': { title: {} } }))
-  expect(edits.left([{ file: 'a.html', ids: ['title'] }])).toEqual(['"old" in a.html', '"title" in cut.html'])
+  expect(edits.left([{ file: 'a.html', ids: ['title'] }])).toEqual([{ id: 'old', file: 'a.html' }, { id: 'title', file: 'cut.html' }])
   expect(edits.left([{ file: 'a.html' }, { file: 'cut.html', ids: ['title'] }])).toEqual([]) // a Scene that did not open
 })

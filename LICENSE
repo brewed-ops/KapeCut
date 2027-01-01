@@ -99,6 +99,11 @@ or later: resources/licences/FFMPEG.txt says which build, where it comes from an
 its source code is, and GPL-3.0.txt beside it is the licence.
 
 What hears speech for captions (whisper.cpp, OpenAI's Whisper model and the Silero voice
-detector) is not part of KapeCut either. KapeCut fetches it when captions are first wanted.
+detector) is not part of KapeCut either. KapeCut fetches it when captions are first wanted,
+and the detector with what runs it alone when it first looks for pauses in a clip.
 All of it is under the MIT License of its own makers, but for four runtime files of
 Microsoft's on Windows: resources/licences/speech/SPEECH.txt names them.
+
+What cuts out the speaker (ONNX Runtime and the model PP-MattingV2) is not part of KapeCut
+either. KapeCut fetches it when a cut-out is first asked for. It is under the MIT License and
+the Apache License 2.0 of its own makers: resources/licences/cut-out/CUT-OUT.txt names them.

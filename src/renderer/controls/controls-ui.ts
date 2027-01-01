@@ -8,11 +8,13 @@ import type { wireJoins } from '../timeline/join-ui'
 import { colourOf, JOIN_NAMES, joinLike, SIDE_NAMES, takes, withColour as joinColour, withSide } from '../timeline/join-rows'
 import type { Select } from '../timeline/select-ui'
 import { only, type Picked } from '../timeline/selection'
-import { faded, louder } from '../timeline/sound-edits'
+import { LEFT_ALONE, type MusicDown } from '../timeline/music-down'
+import { faded, louder, loudest } from '../timeline/sound-edits'
 import { COLOURS, EFFECTS, LOOK_STRENGTH, type ColourKey, type Effect, type OverFilm } from '../viewer/effects'
 import type { FilmPart } from '../viewer/parts'
 import type { Audio } from '../viewer/project'
 import { frameNear, tidyFine } from '../viewer/project-time'
+import { HOW_FAR } from '../viewer/loud'
 import { MAX_VOLUME, playSound } from '../viewer/sounds'
 import { fileOf, playStrip, stripOf, type JoinKind, type Side } from '../viewer/strips'
 import { button, fields, make, percent, seconds } from './fields'
@@ -38,6 +40,7 @@ export function wireControls(o: {
   total(file: string): number | undefined
   lengthOf(file: string): number | undefined
   duration(): number
+  music: Pick<MusicDown, 'of'>
   /** Shows the film without effects and colour while `on`. */
   bare(on: boolean): void
   playFrom(t: number): void
@@ -208,7 +211,7 @@ export function wireControls(o: {
     const now = () => select.film().audio[i]
     const length = o.lengthOf(now().file)
     const keep = (name: string, to: (a: Audio) => Audio) => (_v: number, hold: string) => void (select.changeSound(i, now(), to(now()), name, hold) || draw())
-    const top = (a: Audio) => (a.points ? Math.max(...a.points.map((p) => p.volume)) : a.volume)
+    const placed = () => o.music.of(now()) === 'placed'
     const fade = (label: string, end: 'start' | 'end') =>
       f.slider(label, {
         least: 0, most: () => Math.min(5, playSound(now(), length!).len), step: 0.1, says: seconds,
@@ -216,9 +219,24 @@ export function wireControls(o: {
         keep: (v, hold) => keep(label, (a) => faded(a, length!, end, v))(v, hold),
       })
     return [
-      f.slider('Volume', { least: 0, most: () => MAX_VOLUME, step: 0.05, says: percent, get: () => top(now()), keep: (v, hold) => keep('Change volume', (a) => louder(a, v - top(a)))(v, hold) }),
+      f.slider('Volume', { least: 0, most: () => MAX_VOLUME, step: 0.05, says: percent, get: () => loudest(now(), placed()), keep: (v, hold) => keep('Change volume', (a) => louder(a, v - loudest(a, placed()), placed()))(v, hold) }),
+      ...musicDown(i),
       ...(length === undefined || 'scene' in now() ? [] : [fade('Fade in', 'start'), fade('Fade out', 'end')]),
       ...soundActs(),
+    ]
+  }
+  /** Music goes down where somebody speaks (ADR 0043). */
+  const musicDown = (i: number) => {
+    const now = () => select.film().audio[i]
+    const whose = o.music.of(now())
+    if (!whose) return []
+    const set = (name: string, to: (a: Audio) => Audio, hold?: string) => void (select.changeSound(i, now(), to(now()), name, hold) || draw())
+    if (whose === 'own') return [f.says(() => LEFT_ALONE), buttons(button('Let KapeCut turn it down', () => set('Music down under a voice', ({ points: _, ...a }) => ({ ...a, down: a.down || HOW_FAR }), crypto.randomUUID()), { title: 'Your volume points go, and KapeCut sets its own where somebody speaks. Undo brings yours back' }))]
+    const on = button('Down under a voice', () => set('Music down under a voice', (a) => ({ ...a, down: a.down ? 0 : HOW_FAR })), { title: 'Where somebody speaks this music goes down softly, and comes back after' })
+    f.also(() => on.setAttribute('aria-pressed', String(!!now().down)))
+    return [
+      buttons(on),
+      ...(now().down ? [f.slider('How far down', { least: 0.05, most: () => 1, step: 0.05, says: percent, get: () => now().down ?? HOW_FAR, keep: (v, hold) => set('Change how far music goes down', (a) => ({ ...a, down: v }), hold) }), f.says(() => (now().locked ? 'This music is locked, so its volume points stay where they are.' : now().points ? '' : 'Nobody speaks while it plays.'))] : []),
     ]
   }
   const soundActs = () => [buttons(act('mute-sound', 'Mute'), act('solo-sound', 'Hear it alone'), act('lock-sound', 'Lock')), buttons(act('split', 'Split'), act('add-point', 'Volume point'), act('free-sound', 'Take off its clip'), act('remove', 'Remove'))]
@@ -301,7 +319,7 @@ export function wireControls(o: {
       tab.setAttribute('aria-selected', String(on))
       ;(tab as HTMLElement).tabIndex = on ? 0 : -1
     }
-    const key = JSON.stringify([what, caption, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && [o.part.childElementCount > 0, ...(places.length === 1 ? o.partsOf(at).map((p) => [p.id, p.label]) : [])], what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined]])
+    const key = JSON.stringify([what, caption, strip && page, open, list.map((e) => e.kind), strip && page === 'colour' && !!film.colorOf(at)?.look, strip && page === 'picture' && [o.part.childElementCount > 0, ...(places.length === 1 ? o.partsOf(at).map((p) => [p.id, p.label]) : [])], what?.kind === 'join' && joins.target()?.join?.kind, what?.kind === 'sound' && [select.film().audio[at]?.file, o.lengthOf(select.film().audio[at]?.file) !== undefined, o.music.of(select.film().audio[at]), !!select.film().audio[at]?.down]])
     if (key !== built) {
       const had = body.contains(document.activeElement) ? [...body.querySelectorAll('button, input, select')].indexOf(document.activeElement!) : -1
       built = key

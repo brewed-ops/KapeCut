@@ -253,6 +253,37 @@ test('a recording laid over the film has its captions in the stills of the Scene
   expect(drawn('scene-2-t1.2.png')).toBeGreaterThan(50)
 })
 
+test('a film with a Brand: another font, and a logo that is stretched, drawn anew or nowhere, each fails', () => {
+  test.setTimeout(300_000) // two checker runs
+  const draws = (body: string, more = '') => scene(`const g = document.getElementById('c').getContext('2d'); const logo = Object.assign(new Image(), { src: 'brand/logo-0123456789ab.svg' }); window.TOTAL = 1; window.ready = Promise.all([logo.decode(), window.brandFonts]); window.renderAt = () => { ${body} }; ${more}`, '<script src="brand/fonts.js"></script>')
+  const words = (font: string) => `g.font = '80px ${font}'; g.fillText('Fresh cups', 100, 400);`
+  const withBrand = (scenes: Record<string, string>) => {
+    const dir = project(scenes)
+    mkdirSync(join(dir, 'brand'))
+    writeFileSync(join(dir, 'brand/brand.json'), JSON.stringify({ version: 1, name: 'Lola', logos: { dark: { file: 'logo-0123456789ab.svg', clear: true } }, colours: [], fonts: { headline: { family: 'Archivo Black' }, text: { family: 'Archivo Black' } }, captions: '' }))
+    writeFileSync(join(dir, 'brand/logo-0123456789ab.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><path fill="#ff5722" d="M0 0h40v20H0z"/></svg>')
+    cpSync('src/renderer/styles/fonts/archivo-black-latin.woff2', join(dir, 'brand/font.woff2'))
+    writeFileSync(join(dir, 'brand/fonts.js'), "{ const f = new FontFace('Archivo Black', 'url(brand/font.woff2)'); document.fonts.add(f); window.brandFonts = f.load() }")
+    writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 1080, h: 1920 }, fps: 30, scenes: Object.keys(scenes) }))
+    return dir
+  }
+  const good = run(resolve('skills/kapecut/check-scenes.mjs'), withBrand({ 'good.html': draws(`${words('"Archivo Black"')} g.drawImage(logo, 100, 600, 800, 400)`) }))
+  expect(good.out).toContain('PASS good.html')
+  expect(good.code).toBe(0)
+  const { out, code } = run(resolve('skills/kapecut/check-scenes.mjs'), withBrand({
+    'font.html': draws(words('Georgia')),
+    'wide.html': draws('g.drawImage(logo, 100, 600, 800, 200)'),
+    'anew.html': draws('g.fillRect(100, 600, 400, 200)', "window.PARTS = [{ lane: 'layout', label: 'Our logo', from: 0, to: 1 }]"),
+  }))
+  expect(out).toMatch(/FAIL font\.html\r?\n {2}“Fresh cups” is in Georgia/)
+  expect(out).toMatch(/FAIL wide\.html\r?\n {2}The logo .* is stretched, 2\.00 times too wide/)
+  expect(out).toMatch(/FAIL anew\.html\r?\n {2}“Our logo” is a logo that was drawn anew/)
+  expect(code).toBe(1)
+  const none = run(resolve('skills/kapecut/check-scenes.mjs'), withBrand({ 'plain.html': draws(words('"Archivo Black"')) }))
+  expect(none.out).toMatch(/FAIL brand\r?\n {2}The Brand's logo is nowhere in the film/)
+  expect(none.code).toBe(1)
+})
+
 test('without Playwright the checker says how to install it and runs the still check', () => {
   test.setTimeout(300_000) // up to 30 s a Scene in the fallback
   // A copy of the skill outside the repo, run from outside it: no node_modules resolves Playwright.

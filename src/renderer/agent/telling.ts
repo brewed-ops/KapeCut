@@ -1,6 +1,6 @@
 import type { AgentNews } from '../../main/agent-bridge'
 import type { AgentName } from '../../main/agents'
-import { nameOf } from '../connect/words'
+import { nameOf, tookSays } from '../connect/words'
 import { pageName } from '../crew/show'
 import { fileKind } from '../files/kind'
 import { PLAN, type Doing } from './film'
@@ -12,12 +12,12 @@ import { PLAN, type Doing } from './film'
  * One step. files: what it reads, writes, gets or looks at, null for one outside the Project; of a page on the web its host. lines: of the page, so far. edits: a page that was there. words: the AI's own for
  * it. n, of: the Scene KapeCut checks. cut: it was not done when it ended. doing: what the Run was at.
  */
-type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks' | 'voices' | Hand; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing }
+type Act = { does: 'starts' | 'reads' | 'thinks' | 'readies' | 'runs' | 'writes' | 'checks' | 'voices' | 'takes' | Hand; files: (string | null)[]; from: number; to?: number; lines?: number; edits?: true; words?: string; n?: number; of?: number; cut?: true; doing?: Doing; /** Of another AI that went on (ADR 0042), whole. */ took?: string }
 type Hand = (typeof HANDS)[number]
 /** heard: ms, when anything last came. now: null once the Run is over. words: the last ones of the AI's own. past: oldest first. */
 export type Telling = { run: number; agent: AgentName; doing: Doing; now: Act | null; past: Act[]; heard: number; words?: { text: string; at: number }; waits?: 'offline' | 'busy' }
 
-const HANDS = ['opens', 'searches', 'gets', 'sees'] as const
+const HANDS = ['opens', 'searches', 'gets', 'sees', 'cuts'] as const
 const isHand = (what: string): what is Hand => (HANDS as readonly string[]).includes(what)
 const BREATH = 1500 // ms: a thought as short as that is no step
 const LONG = 30_000 // ms after which it is "still"
@@ -54,6 +54,10 @@ export function hearTelling(was: Telling | null, news: AgentNews): Telling {
   if (news.kind === 'waits') return { ...t, waits: news.why }
   t.waits = undefined
   if (ENDS.includes(news.kind)) return next(news.kind !== 'done' && checks(t) ? { ...t, now: null } : t, null, at)
+  if (news.kind === 'takes-over') {
+    const over = next(t, act('starts', at), at)
+    return { ...over, doing: 'film', words: undefined, past: [...over.past, act('takes', at, { to: at, took: tookSays({ ...news, to: news.agent }) })].slice(-MOST_PAST) }
+  }
   if (news.kind === 'step') return { ...next(t, act(news.doing === 'looks' ? 'checks' : news.doing === 'voice' ? 'voices' : 'starts', at), at), doing: news.doing }
   if (!t.now) return t
   if (news.kind === 'thinks') return t.now.does === 'thinks' ? t : next(t, act('thinks', at), at)
@@ -128,6 +132,7 @@ const goneTo = (now: string, did: string, all: string[]): [string, string] => [`
 function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: string, did: string] {
   const both = (now: string, did: string, rest: string): [string, string] => [`${now} ${rest}`, `${did} ${rest}`]
   if (a.does === 'starts') return ['Getting to work', '']
+  if (a.does === 'takes') return ['', a.took!]
   if (a.does === 'voices') return ['Making the voice', 'Made the voice']
   if (a.does === 'thinks') return both('Thinking about', 'Thought about', doing === 'ask' ? 'your change' : 'your film')
   if (a.does === 'readies') return ['Preparing a command', '']
@@ -142,6 +147,7 @@ function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: 
   if (a.does === 'searches') return ['Searching the web', 'Searched the web']
   if (a.does === 'opens') return goneTo('Looking at', 'Looked at', a.files.map((host) => host?.replace(/^www\./, '') || 'a web page'))
   if (a.does === 'gets') return goneTo('Getting', 'Got', a.files.map(got))
+  if (a.does === 'cuts') return goneTo('Cutting the pauses in', 'Cut the pauses in', a.files.map((f) => (f ? sceneSays(f, scenes) : 'your film')))
   if (a.does === 'sees') return goneTo('Looking at', 'Looked at', a.files.map((f) => (f ? sceneSays(f, scenes) : 'your film')))
   const file = a.files[0] ?? ''
   if (file === PLAN) return both('Planning', 'Planned', 'your film')

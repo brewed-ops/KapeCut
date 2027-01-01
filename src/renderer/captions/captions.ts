@@ -31,3 +31,9 @@ export const captionLines: (of: Parameters<typeof captionParts>[0]) => (CaptionP
 export const halfId = ({ id, of }: { id: string; of: { voice: string; first: number } }, cut: number): string => rules.idOf(of.voice, cut / 1000) + id.slice(rules.idOf(of.voice, of.first / 1000).length)
 /** .kapecut/words.json as text to the words in it, whatever it holds. */
 export const readWords: (text: string) => Words = rules.readWords
+/** #rgb or #rrggbb to #rrggbb in small letters; undefined for anything else. */
+export const hex: (v: unknown) => string | undefined = rules.hex
+/** How far two colours are apart in light, 1 to 21. */
+export const contrast: (a: string, b: string) => number = rules.contrast
+/** The least contrast at which words read. */
+export const READS: number = rules.READS

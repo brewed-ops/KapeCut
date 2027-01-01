@@ -32,7 +32,7 @@ export function readOver(list) {
   list.slice(0, MAX_OVER).forEach((given, i) => {
     const bad = (why) => void problems.push(`project.json: over[${i}] ${why}`)
     if (!isObject(given)) return bad('must be an object')
-    const { id, kind, file, label, start, speed } = given
+    const { id, kind, file, label, start, speed, cut } = given
     if (typeof id !== 'string' || !/^[\w-]{1,60}$/.test(id)) return bad('needs an id of letters, digits, - or _')
     if (taken.has(id)) return bad(`has the id "${id}" of another one`)
     if (!KINDS.includes(kind)) return bad(`kind must be one of ${KINDS.join(', ')}`)
@@ -44,6 +44,10 @@ export function readOver(list) {
     if (typeof label === 'string') item.label = label
     if (file !== undefined && kind !== 'words' && kind !== 'shape') item.file = file
     if (kind === 'clip') Object.assign(item, { start: isNumber(start) && start >= 0 ? start : 0, speed: isNumber(speed) && speed > 0 ? speed : 1 })
+    if (kind === 'clip' && cut !== undefined) {
+      if (isObject(cut) && typeof cut.file === 'string' && cut.file && !outside(cut.file) && isNumber(cut.from) && isNumber(cut.to) && cut.to > cut.from) item.cut = { file: cut.file, from: cut.from, to: cut.to, ...(isNumber(cut.fps) && { fps: cut.fps }) }
+      else bad('cut must have a file inside the Project folder, and from and to in seconds of the clip')
+    }
     for (const name of [...Object.keys(DEFAULTS[kind]), 'from', 'to', 'x', 'y', 'w', 'h', ...(kind === 'words' ? ['text'] : [])]) {
       if (given[name] === undefined) continue
       const [test, needs] = VALUES.get(name)

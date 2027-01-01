@@ -48,7 +48,7 @@ jobs:
             done
           fi
           if [ "$names" = none ]; then files=none; fi
-          if [ -z "$files" ]; then of=10; elif [ "$(printf '%s\n' $files | wc -l)" -gt 12 ]; then of=2; else of=1; fi
+          if [ -z "$files" ]; then of=10; else of=$(( ($(printf '%s\n' $files | wc -l) + 11) / 12 )); fi # a part of 20 files came to 20 minutes on a slow Mac
           echo "files=$files" >> "$GITHUB_OUTPUT"
           echo "of=$of" >> "$GITHUB_OUTPUT"
           echo "parts=[$(seq -s, "$of" | sed 's/,$//')]" >> "$GITHUB_OUTPUT"

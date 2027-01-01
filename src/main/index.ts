@@ -6,7 +6,7 @@ import { join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { handleAgent } from './agent-bridge'
 import { accountsNow, agyLives } from './agents'
-import { sizeOf, waitingAsk } from './film/files'
+import { noScenes, sizeOf, waitingAsk } from './film/files'
 import { askPage } from './film/page'
 import { accounts } from './accounts'
 import { handleConnect } from './connect-bridge'
@@ -16,6 +16,7 @@ import { keyStore, type Box, type Service } from './key/store'
 import { keyModels } from './key/take'
 import { keyWindow } from './key/window'
 import { elevenLabs, NoVoice } from './voice/elevenlabs'
+import { musicDown } from './music-down/film-music'
 import { filmSounds } from './soft-sounds/film-sounds'
 import { filmVoice } from './voice/film-voice'
 import { handleVoice, type VoiceKey } from './voice-bridge'
@@ -33,36 +34,45 @@ import { modelChoices } from './models'
 import { EDIT_ROLES, menuTemplate, type EditRole, type MenuModel } from './menu'
 import { addRecent, RECENT, recentProjects, removeRecent } from './recent-projects'
 import { handleHome } from './home/home-ipc'
+import { handleBrands } from './brand/brand-ipc'
+import { brandOf } from './brand/files'
 import { readActivity } from './activity-file'
 import { ACTIVITY } from '../renderer/crew/activity'
 import { ownNotesWrite, writeNoteImage, writeNotes } from './notes-files'
 import { ownCopy, ownLanded, ownWrite } from './owned-writes'
 import { withAddress } from './own-page'
-import { closeUndoList, copyIn, deleteScene, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
+import { closeUndoList, copyIn, deleteScene, giveBrand, keepOutside, listFiles, lookOutside, lostEdits, moveScene, openUndoList, putBack, putIn, swapClip, readDrop, saveEdit, saveHandEdit, takeStep, trashPage, undoNames } from './project-files'
 import { filmsFolder } from './films-folder'
 import { newFolder, startProject } from './new-project'
 import { changeBrief, readBrief, saved } from './brief'
-import { isOwn, readFootage } from './footage'
+import { isOwn, keepCutOut, readCutOuts, readFootage } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
 import { ranged } from './ranged'
 import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
+import { MB } from '../renderer/captions/says'
 import { earsProcess } from './ears-process'
-import { ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
+import { pauseFinder } from './pauses'
+import { detectorOf, ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
 import type { Fixed } from './fetched'
 import { handleReference } from './reference-ipc'
 import { handleStudy } from './study-ipc'
 import { takenSays } from '../renderer/footage/footage'
 import type { News } from '../renderer/bridge'
 import type { Brief } from '../renderer/new-project/brief'
+import type { SpeechNow } from '../renderer/viewer/loud'
 import type { Voice } from '../renderer/voice/voice'
+import { cutOuts } from './cut-out'
+import { CUT_OUT, cutOutTools } from './cut-out-tools'
+import { cutOutWindow } from './cut-out-window'
 import { clearSession, writeSession } from './session-file'
 import { servePack } from './pack-bridge'
 import { handleSkills } from './skills-bridge'
 import { handleTemplates, serveTemplates } from './template-bridge'
 import { updateMemory } from './update-memory'
 import { handleUpdates } from './updates'
+import { orderOf, withNext, type NextAis } from './next-ai'
 import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, writeSettings, type Settings } from './settings'
 import { switches } from './switches'
 import { runInstall } from './terminal'
@@ -127,6 +137,7 @@ function useProject(win: BrowserWindow, dir: string) {
   openUndoList(watched, (names) => tell(page, 'project:undoNames', names), (lost) => tell(page, 'project:lostEdits', lost), () => tell(page, 'fileSaved', savedNews('edits.json', 'user')!))
   void lookOutside(watched)
   void words.look()
+  void cutting?.opened(watched)
   // Claude checks this file names the folder it works in before any job (ADR 0005). The Project still opens without it.
   writeSession(sessionFile(), watched).catch((e) => console.error('[kapecut] could not write the Session file:', e))
   stopWatch = watchProject(watched, (file) => {
@@ -174,6 +185,7 @@ async function openProject(win: BrowserWindow, dir: string) {
   if (!(await mayOpen(win, dir))) return
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await cutting?.leave()
   await recent.change((list) => addRecent(list, resolve(dir))).catch((e) => console.error('[kapecut] could not save recent Projects:', e)) // the Project still opens
   void home?.opened(resolve(dir))
   useProject(win, dir)
@@ -186,6 +198,7 @@ async function closeProject(win: BrowserWindow) {
   if (exporting()) return 'Cancel the Export before you leave the film'
   if (agent && !(await agent.leave())) return 'Your AI is still working on this film'
   await studying?.stop()
+  await cutting?.leave()
   stopWatch()
   stopWatch = () => {}
   projectDir = null
@@ -201,6 +214,9 @@ const templates = {
   shipped: resolve(switches.KAPECUT_TEMPLATES || join(__dirname, '../../skills/templates')),
   own: join(app.getPath('userData'), 'templates'),
 }
+
+// The user's Brands (ADR 0041), beside them.
+const brands = handleBrands(join(app.getPath('userData'), 'brands'), async () => projectDir ?? Promise.reject(new Error('No Project open')))
 
 /** For news that may come before there is a window. */
 const toPage = <C extends keyof News>(channel: C, ...news: News[C]) => {
@@ -240,25 +256,74 @@ function handleReady() {
 // What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots): the files to fetch instead.
 const speechFiles = switches.KAPECUT_SPEECH_SOURCE ? (JSON.parse(switches.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
 const speechDir = join(app.getPath('userData'), 'speech')
-const speech = speechTools({
-  dir: speechDir,
-  files: speechFiles,
+const speechNet = {
   licences: join(__dirname, '../../resources/licences/speech'),
+  fetch: ((url, init) => ownSession().fetch(String(url), init)) as typeof fetch,
+  online: () => net.isOnline(),
+}
+const bytesOf = (files: Fixed[] = []) => files.reduce((sum, f) => sum + f.bytes, 0)
+const earsIn = (dir: string, files?: Fixed[]) => earsProcess(() => ({ engine: join(dir, files?.[0].name ?? ENGINE[0]), model: join(dir, MODEL), voice: join(dir, VOICE) }))
+const speech = speechTools({ ...speechNet, dir: speechDir, files: speechFiles, tell: () => (words.tell(), pauses.tell()) })
+const ears = earsIn(speechDir, speechFiles)
+// What cuts out the speaker (ADR 0033). KAPECUT_CUT_OUT_SOURCE (the tests and shots): the files to fetch instead.
+const cutOutFiles = switches.KAPECUT_CUT_OUT_SOURCE ? (JSON.parse(switches.KAPECUT_CUT_OUT_SOURCE) as Fixed[]) : CUT_OUT
+const cutOutDir = join(app.getPath('userData'), 'cut-out')
+const cutter = cutOutTools({
+  dir: cutOutDir,
+  files: cutOutFiles,
+  licences: join(__dirname, '../../resources/licences/cut-out'),
   fetch: (url, init) => ownSession().fetch(String(url), init),
   online: () => net.isOnline(),
-  tell: () => words.tell(),
+  tell: () => cutting?.fetching(),
 })
-const ears = earsProcess(() => ({ engine: join(speechDir, speechFiles?.[0].name ?? ENGINE[0]), model: join(speechDir, MODEL), voice: join(speechDir, VOICE) }))
+let cutting: ReturnType<typeof cutOuts> | undefined
+function handleCutOut() {
+  const it = (cutting = cutOuts({
+    project: () => projectDir,
+    busy: exporting,
+    tools: cutter,
+    size: MB(cutOutFiles.reduce((sum, f) => sum + f.bytes, 0)),
+    page: cutOutWindow({ serve, dev: switches.ELECTRON_RENDERER_URL, project: () => projectDir, engine: cutOutDir, names: cutOutFiles.map((f) => f.name) }),
+    list: readCutOuts,
+    keep: keepCutOut,
+    tell: (state) => toPage('cutOut:news', state),
+  }))
+  handle('cutOut:state', () => it.state())
+  handle('cutOut:start', (_e, ask: unknown) => it.start(ask))
+  handle('cutOut:go', () => it.go())
+  handle('cutOut:stop', () => it.stop())
+  handle('cutOut:placed', () => it.placed())
+}
 const words = captionWords({
   project: () => projectDir,
   tools: speech,
-  bytes: (speechFiles ?? []).reduce((sum, f) => sum + f.bytes, 0),
+  bytes: bytesOf(speechFiles),
   video: tools.ready,
   ...ears,
   tell: (news) => toPage('captions:news', news),
   heard: () => toPage('captions:heard'),
   turned: () => toPage('fileSaved', savedNews('project.json', 'kapecut')!),
 })
+// The pauses in a clip's voice (#134, ADR 0040): what finds speech without the rest, in a folder of its own.
+const detectorFiles = speechFiles && detectorOf(speechFiles)
+const detectorDir = join(app.getPath('userData'), 'speech-detector')
+const detector = speechTools({ ...speechNet, dir: detectorDir, files: detectorFiles, tell: () => pauses.tell() })
+const finds = { captions: earsIn(speechDir, speechFiles), detector: earsIn(detectorDir, detectorFiles) }
+const pauses = pauseFinder({
+  project: () => projectDir,
+  captions: speech,
+  tools: detector,
+  bytes: bytesOf(detectorFiles),
+  video: tools.ready,
+  find: (which, sound, stop) => finds[which].find(sound, stop),
+  over: () => (finds.captions.over(), finds.detector.over()),
+  tell: (news) => toPage('pauses:news', news),
+})
+function handlePauses() {
+  handle('pauses:state', () => pauses.state())
+  handle('pauses:find', (_e, file: unknown, agreed: unknown) => pauses.find(file, agreed))
+  handle('pauses:stop', () => pauses.stop())
+}
 function handleCaptions() {
   handle('captions:state', () => words.state())
   handle('captions:begin', () => words.answer(true))
@@ -306,6 +371,8 @@ async function serve(req: Request, dir = projectDir) {
   const { pathname, search, searchParams } = new URL(req.url)
   const template = serveTemplates(templates, pathname, req.headers.get('range')) ?? servePack(pathname)
   if (template) return template
+  const ofBrand = brands.serve(pathname)
+  if (ofBrand) return ofBrand
   const still = home?.stillFile(pathname)
   if (still) return net.fetch(pathToFileURL(still).href).catch(() => new Response('Not found', { status: 404 }))
   const devUrl = switches.ELECTRON_RENDERER_URL
@@ -372,19 +439,20 @@ function handleProjectFiles() {
   })
   handle('project:start', async (_e, choice: unknown) => startProject(await dir(), choice))
   handle('brief:get', () => (projectDir ? readBrief(projectDir) : null))
-  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, and whether it was studied.
+  // Only these four fields are taken from the page. Main sets the others itself: which video is followed, whether it was studied, and in a film that has nothing yet that music goes down under a voice.
   handle('brief:set', async (_e, told: unknown) => {
     const { way, notes, captions, sounds } = (told ?? {}) as Partial<Brief>
     // The voice picked last speaks a new film too (ADR 0030), until the user picks another
     const voice = way === 'follow' || way === 'scratch' ? lastVoice() : undefined
     const speaks = voice && !(await readBrief(await dir()))?.voice
-    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }) })
+    await changeBrief(await dir(), { ...(speaks && { voice }), ...(way !== undefined && { way }), ...(notes !== undefined && { notes }), ...(sounds !== undefined && { sounds }), ...((await noScenes(await dir())) && { music: true }) })
     if (typeof captions === 'boolean') await words.answer(captions)
   })
   handle('project:edit', async (_e, edit: unknown) => {
     if (exporting() && (edit as { to?: { scenes?: unknown } } | null)?.to?.scenes) throw new Error('Change the clips once the Export is done')
     return saveEdit(await dir(), edit)
   })
+  handle('project:musicDown', async (_e, now: SpeechNow) => musicDown(await dir(), now))
   handle('project:putIn', async (_e, given: unknown) => {
     if (exporting()) throw new Error('Put it in once the Export is done')
     const project = await dir()
@@ -399,6 +467,13 @@ function handleProjectFiles() {
   handle('project:editParts', async (_e, edit: unknown) => {
     if (exporting()) throw new Error('Change the Parts once the Export is done')
     return saveHandEdit(await dir(), edit)
+  })
+  handle('project:brand', () => (projectDir ? brandOf(projectDir) : null))
+  handle('project:giveBrand', async (_e, id: unknown, name: unknown, hold: unknown) => {
+    if (exporting()) throw new Error('Change the film once the Export is done')
+    if (typeof name !== 'string' || !name || name.length > 60 || typeof hold !== 'string') throw new Error('That is not an edit KapeCut can make')
+    const project = await dir()
+    return giveBrand(project, name, () => brands.giveTo(project, id), hold)
   })
   handle('project:lostEdits', () => (projectDir ? lostEdits(projectDir) : []))
   handle('project:keepOutside', async () => keepOutside(await dir()))
@@ -458,7 +533,10 @@ app.whenReady().then(async () => {
   handleVideoTools()
   handleReady()
   void speech.look().then(words.look)
+  void detector.look()
   handleCaptions()
+  handlePauses()
+  handleCutOut()
   handleTemplates(templates, () => projectDir, tools.ready)
   handleReference({ project: () => projectDir, known: [templates.shipped, templates.own], trash: (p) => shell.trashItem(p), busy: exporting, tools })
   clips = handleFootage({ project: () => projectDir, trash: (p) => shell.trashItem(p), busy: exporting, tools })
@@ -618,6 +696,7 @@ app.whenReady().then(async () => {
       exporting() ? 'Your video is being exported. Update once it is done'
       : agent?.busy() || studying?.busy() ? 'Your AI is still at work. Update once it is done'
       : connecting?.busy() ? 'Your AI is being connected. Update once that is done'
+      : cutting?.busy() ? 'A speaker is being cut out. Update once that is done'
       : clips?.busy() ? 'Your files are being copied. Update once that is done'
       : undefined,
     settled: saved,
@@ -652,6 +731,10 @@ app.whenReady().then(async () => {
   const voiceKey: VoiceKey = { has: () => !!(spoken.key || voiceKeys.info()), get: async () => spoken.key ?? (await voiceKeys.get())?.key ?? null, ask: () => voiceWindow.ask(false) }
   const labs = elevenLabs({ key: voiceKey.get, fetch: reach, address: spoken.address })
   handleVoice({ project: () => projectDir, labs, key: voiceKey, last: lastVoice, keep: (voice) => save({ ...settings, voice }) })
+  // Who goes on when an AI is used up (ADR 0042)
+  const nextAis = (): NextAis => ({ on: !!settings.next?.on, order: orderOf(settings.next, keys.info()) })
+  handle('settings:next', nextAis)
+  handle('settings:setNext', async (_e, on: unknown, order: unknown) => (await save(withNext(settings, on, order, keys.info())), nextAis()))
   const tries = (service: Service, sees: boolean | null) => tryKey(service, toolsFor(false), sees, reach, AbortSignal.timeout(3 * 60_000))
   const choices = modelChoices({ saved: () => settings.models ?? {}, save: (models) => save({ ...settings, models }), folder: (a) => (a === 'agy' ? null : (accountsNow()[a] ?? null)), key: keyModels({ store: keys, try: tries }) })
   agent = handleAgent({
@@ -665,7 +748,8 @@ app.whenReady().then(async () => {
       turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!),
     }),
     sounds: filmSounds({ turned: () => tell(contents, 'fileSaved', savedNews('project.json', 'kapecut')!) }),
-    key: { has: () => !!keys.info(), get: keys.get, fetch: reach, shrink },
+    key: { has: () => !!keys.info(), maker: () => keys.info()?.maker, get: keys.get, fetch: reach, shrink },
+    next: () => (nextAis().on ? nextAis().order : []),
     project: () => projectDir,
     data: app.getPath('userData'),
     reads: [SKILL_FROM],
@@ -679,6 +763,7 @@ app.whenReady().then(async () => {
     skill: SKILL_FROM,
     page,
     see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
+    silences: (project) => (file, step) => (project === projectDir ? page.silences(file, step) : Promise.resolve(null)),
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
     heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
     refused: () => words.refuse(),
@@ -765,9 +850,9 @@ let kept = false
 // With KapeCut closed no Project is open: Claude finds no Session file and stops, instead of trusting the last one.
 app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
-  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || updating?.busy()) {
+  if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || pauses.busy() || cutting?.busy() || cutter.busy() || updating?.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), ready?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), ready?.stop(), tools.stop(), words.stop(), pauses.stop(), cutting?.leave(), cutter.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {

@@ -120,7 +120,9 @@ export function openVideo(url: string, ahead = 0): Video {
     }
     if (!cur) throw new Error(`kcVideo: ${url} has no picture at ${t}s`)
     if (!pic.width) Object.assign(pic, { width: video.width, height: video.height })
-    cur.drawWithFit(pic.getContext('2d')!, { fit: 'fill' }) // applies the file's rotation, as width and height do
+    const g = pic.getContext('2d')!
+    g.clearRect(0, 0, pic.width, pic.height) // a see-through one would lie over the picture before (ADR 0033)
+    cur.drawWithFit(g, { fit: 'fill' }) // applies the file's rotation, as width and height do
     shown = { from, to: next?.timestamp ?? Infinity }
     pictures++
     return pic

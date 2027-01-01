@@ -46,6 +46,8 @@ const clean = (project: string, b: Partial<Brief>): Brief => {
     ...(typeof b.captions === 'boolean' && { captions: b.captions }),
     ...(voice && { voice }),
     ...(typeof b.sounds === 'boolean' && { sounds: b.sounds }),
+    ...(b.music === true && { music: true as const }),
+    ...(b.brand === false && { brand: false as const }),
     follow,
     ...(follow && b.studied === true && { studied: true }),
   }

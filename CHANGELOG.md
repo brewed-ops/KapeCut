@@ -2,6 +2,37 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## Unreleased
+
+### Cut the silences
+
+- **Every pause out, in one press.** Pick a clip in which you talk and press **Cut the silences**. KapeCut marks the pauses on the clip and says how much shorter your film gets. The first time it needs a small download.
+- **Hear it first.** KapeCut plays the clip without them before anything changes. Pick Relaxed, Normal or Tight, and leave in the ones you like.
+- **Put any of them back later.** Each one has its own button. Or ask your AI to cut the pauses for you.
+
+### Cut out the speaker
+
+- **Take away what is behind you.** Click a clip of a person and press **Cut out the speaker**. It happens on your own computer, and works best before a calm background.
+- **Put something else there.** Pick a colour, or ask your AI to put words or a picture behind the person.
+- **Stand in front of your film.** It also works for a clip on top of the film: only the person stays, and the film shows behind them.
+
+### The next AI finishes your film
+
+- **Your film is finished while you are away.** Turn it on in Settings, under "When your AI is used up", and put your AIs in order. When one is used up, the next one goes on, and KapeCut tells you who and when.
+- **Pick another one at any time.** What you ask for next goes to the AI and account you picked. One that is used up is not offered again.
+
+### Your brand in every film
+
+- **Keep your brand in Settings.** Your logo, up to six colours, two fonts and a look for captions. Make one for each client.
+- **Colours from your logo.** KapeCut offers the ones it finds in it, and tells you when words would be hard to read.
+- **New films start with it.** The start screen says which brand is used. Your AI makes the film with its colours, fonts and logo, and KapeCut checks that it did.
+- **Also when you edit by hand.** Give any film your brand with one press. Its colours and fonts then come first in every list, and one press puts your logo on the film.
+
+### Music goes down when somebody speaks
+
+- **Every word can be heard.** KapeCut turns the music down just before the first word and brings it back after the last. It listens how loud you are, so a soft voice stays above a loud song. One slider sets how far.
+- **On in new films.** In your other films, pick the music and press **Down under a voice**. Move a volume point yourself, and KapeCut leaves that music alone.
+
 ## 0.2.5 - 2027-01-01
 
 - **Your film moves when you press Play, on slower computers too.** On some the picture stood still while the clock ran, or showed one picture for each Scene. The same goes for the film at the end of **Replay build**.

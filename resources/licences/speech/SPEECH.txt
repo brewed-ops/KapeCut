@@ -1,6 +1,7 @@
 What hears speech in KapeCut
 
-For captions KapeCut fetches these once into its own folder, when they are first wanted. They run on this computer only: no sound
+For captions KapeCut fetches these once into its own folder, when they are first wanted. To find the pauses in a clip it fetches the voice
+detector (Silero VAD) and what runs it alone, without the Whisper model. They run on this computer only: no sound
 leaves it. The words are kept in the Project, and the user's AI gets them as text when it makes the film. None of them is part of KapeCut, and KapeCut changes nothing in them. All are under the MIT licence, below, but for
 Microsoft's.
 

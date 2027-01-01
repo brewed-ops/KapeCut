@@ -62,7 +62,7 @@ test('another model of the same service is tried with the key that is kept, and 
   let refuses: KeyProblem | '' = ''
   const tried: string[] = []
   const it = keyModels({
-    store: { info: () => kept && { service: kept.service, name: 'Qwen', model: kept.model, sees: kept.sees, kept: true }, get: async () => kept, put: async (s) => void (kept = s) },
+    store: { info: () => kept && { service: kept.service, name: 'Qwen', address: kept.address, model: kept.model, sees: kept.sees, kept: true }, get: async () => kept, put: async (s) => void (kept = s) },
     try: async (s) => {
       tried.push(`${s.model} ${s.key}`)
       if (refuses) throw new Refused(refuses, '')

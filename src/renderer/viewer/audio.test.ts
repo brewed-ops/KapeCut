@@ -72,6 +72,21 @@ describe('createAudio', () => {
     expect(audio.heard()).toBeUndefined()
   })
 
+  it('with stretches of the film left out the lanes are in the shorter film: it begins there, and says the time in the film as it is', () => {
+    const { ctx, sources } = fakeContext()
+    const audio = createAudio(Object.assign(ctx, { getOutputTimestamp: () => ({ contextTime: ctx.currentTime, performanceTime: performance.now() }) }) as unknown as AudioContext)
+    audio.leaveOut([{ from: 1, to: 2 }, { from: 5, to: 7 }])
+    audio.setLanes([lane(0, 60)])
+    audio.play(3)
+    expect(sources[0].started).toEqual([10, 2])
+    expect(audio.heard()).toBeCloseTo(3, 2)
+    ctx.currentTime += 3
+    expect(audio.heard()).toBeCloseTo(8, 2) // 3 s on, and the two that are left out
+    audio.leaveOut([])
+    audio.play(3)
+    expect(sources[1].started).toEqual([13, 3])
+  })
+
   it('skips a lane with no buffer (a bad file) and plays the others', () => {
     const { ctx, sources } = fakeContext()
     const audio = createAudio(ctx as unknown as AudioContext)

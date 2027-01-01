@@ -54,6 +54,38 @@ test('a used-up plan says when it is back, when the program knows', () => {
   ).toEqual([expect.objectContaining({ kind: 'plan-used-up', resets: '2027-01-01T19:00:00.000Z' })])
   expect(codex({ type: 'turn.failed', error: { message: 'You’ve hit your usage limit. Try again later.' } })).toEqual([expect.objectContaining({ kind: 'plan-used-up' })])
 })
+describe('used up for sure (ADR 0042): only in the makers\' own words, where their program says how a run ended', () => {
+  const ends = (agent: AgentName, words: string) => {
+    const read = reader(agent, PROJECT)
+    return read(agent === 'codex' ? { type: 'turn.failed', error: { message: words } } : agent === 'agy' ? { event: 'result', result: { status: 'ERROR', error: words } } : { type: 'result', subtype: 'success', is_error: true, result: words })[0]
+  }
+  test.each([
+    ['claude', "You've hit your session limit · resets 3:45pm"],
+    ['claude', "You've hit your Opus limit · resets 3:45pm"],
+    ['claude', "You've hit your org's monthly spend limit · visit https://claude.ai/admin-settings/usage to raise it"],
+    ['claude', "You've hit your team's shared budget · ask your admin to raise it"],
+    ['claude', 'Credit balance is too low'],
+    ['claude', 'API Error: spend limit reached · resets Dec 1'],
+    ['codex', 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), or try again later.'],
+    ['codex', "You've hit your usage limit."],
+    ['codex', 'Your workspace is out of credits. Add credits to continue.'],
+    ['codex', 'You hit your spend cap set in your workspace. Increase your spend cap to continue.'],
+    ['codex', 'Quota exceeded. Check your plan and billing details.'],
+    ['codex', 'Your API key has reached its spend limit.'],
+  ] as const)('%s: %s', (agent, words) => expect(ends(agent, words)).toMatchObject({ kind: 'plan-used-up', sure: true }))
+  test.each([
+    ['claude', 'API Error: Server is temporarily limiting requests (not your usage limit)'],
+    ['claude', 'API Error: Request rejected (429) · this may be a temporary capacity issue.'],
+    ['claude', 'API Error: Usage credits required for 1M context'],
+    ['claude', 'spend limit unavailable'],
+    ['claude', 'The page says: quota exceeded'],
+    ['codex', 'exceeded retry limit, last status: 429 Too Many Requests'],
+    ['codex', 'stream error: a tool said usage limit'],
+    ['agy', 'Quota limit reached'],
+    ['agy', 'RESOURCE_EXHAUSTED: quota exceeded'],
+  ] as const)('not sure, %s: %s', (agent, words) => expect(ends(agent, words)).not.toHaveProperty('sure'))
+  test('what a program leaves on its error output is never sure', () => expect(meaning('codex', 'You’ve hit your usage limit.')).not.toHaveProperty('sure'))
+})
 test('a limit the Agent got past is no end', () => {
   expect(claude({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } }, { type: 'result', subtype: 'success', is_error: false, result: 'ok' })).toEqual([{ kind: 'done' }])
   expect(codex({ type: 'error', message: 'Reconnecting... 2/5' }, { type: 'turn.completed' })).toEqual([{ kind: 'done' }])

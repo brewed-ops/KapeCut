@@ -1,4 +1,5 @@
-import { clipControls } from '../by-hand/clip-controls'
+import { clipControls, type CutOutButtons } from '../by-hand/clip-controls'
+import { brandColours } from '../brand/film-brand'
 import { icon } from '../icons'
 import { overControls, type OverActions } from '../over/over-controls'
 import type { OverItem } from '../over/over'
@@ -50,6 +51,8 @@ export function partControls(o: {
   clip(part: FilmPart): (Size & { photo: boolean }) | undefined
   /** Asks for another clip or photo in the place of this one. */
   swap(part: FilmPart): void
+  /** The speaker of that clip without the background, or with it again (ADR 0033). */
+  speaker(part: FilmPart): CutOutButtons
   beside(part: FilmPart, id: string): PartEdit | undefined
   /** What lies over the film, when that is what it is (ADR 0031), and what can be done with it. */
   over(part: FilmPart): OverItem | undefined
@@ -196,13 +199,15 @@ export function partControls(o: {
       code.value = now()
       code.blur()
     })
+    const own = brandColours(now, pick)
+    update.push(own.update)
     let listed = ''
     const swatches = make('div', 'film')
     swatches.role = 'group'
     swatches.ariaLabel = 'Colours of the film'
     update.push(() => {
       // While one is tried out the film has it too: the row stays as it was.
-      const all = trying ? listed.split(',') : o.colours().slice(0, MAX_COLOURS)
+      const all = trying ? listed.split(',') : o.colours().filter((c) => !own.has(c)).slice(0, MAX_COLOURS)
       if (all.join() !== listed) {
         const had = swatches.contains(document.activeElement)
         listed = all.join()
@@ -223,7 +228,7 @@ export function partControls(o: {
     })
     const any = make('div', 'any') // stay together where the row wraps
     any.append(picker, code)
-    line.append(swatches, any)
+    line.append(own.el, swatches, any)
     row('Colour', ['color'], line)
   }
 
@@ -298,15 +303,16 @@ export function partControls(o: {
           box.append(away)
           times()
           if (own.text !== undefined) words()
+          const speaker: CutOutButtons = { has: () => o.speaker(part!).has(), all: () => o.speaker(part!).all(), cut: () => o.speaker(part!).cut(), back: () => o.speaker(part!).back() }
           const clip = own.zoom !== undefined && o.clip(next!)
           if (clip) {
-            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
+            const more = clipControls({ size: o.size, hand, clip, swap: () => o.swap(part!), speaker, part: () => part!, given: (id) => (id ? o.beside(part!, id) : o.given(part!)) })
             box.append(...more.rows)
             update.push(more.update)
           }
           const over = o.over(next!)
           if (over) {
-            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, actions: o.overActions })
+            const more = overControls({ size: o.size, hand, part: () => part!, item: over, values: () => o.given(part!)!, speaker, actions: o.overActions })
             box.append(...more.rows)
             update.push(more.update)
           }

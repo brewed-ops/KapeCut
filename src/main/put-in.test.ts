@@ -1,9 +1,10 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ownPage, withAddress } from './own-page'
-import { openUndoList, putIn, takeStep } from './project-files'
+import { openUndoList, putIn, swapClip, takeStep } from './project-files'
 
 const HELPER = resolve('skills/kapecut/kc-parts.js')
 const NONE = new Map<string, string>()
@@ -77,6 +78,11 @@ describe('putIn', () => {
 })
 
 describe('the page of a clip or a photo', () => {
+  it('is, without a cut-out, the very page KapeCut 0.2.2 wrote', () => {
+    const hash = (mine: object) => createHash('sha256').update(ownPage({ ...beach, ...mine }, 'x', START.size)).digest('hex').slice(0, 16)
+    expect([hash({}), hash(cat)]).toEqual(['485d1da3463c1d00', 'f450eb5f8052074a'])
+  })
+
   /** The addresses a page asks for its file at. */
   const asked = (page: string) => {
     const lines = page.match(/^ *const (FILE|AT) = .*$/gm)!.join('\n')
@@ -101,4 +107,66 @@ describe('the page of a clip or a photo', () => {
     const other = Buffer.from('<script>const FILE = "a"\nkcVideo(FILE)</script>\xff', 'latin1')
     expect(withAddress(other)).toBe(other)
   })
+})
+
+it('shows a clip without what is behind its speaker, and with it again: its voice and every hand edit stay', async () => {
+  const dir = project(START)
+  await putIn(dir, { mine: [beach], index: 0, at: 0 }, new Map([['beach.mp4', 'beach.voice.flac']]), HELPER)
+  const film = read(dir)
+  film.scenes = [{ file: 'beach.html', from: 1.1, to: 3.3, speed: 1.5, join: { kind: 'fade', length: 0.4 }, effects: [{ kind: 'tape', from: 1.2, to: 3 }] }]
+  film.audio[0] = { ...film.audio[0], volume: 0.4, muted: true, paced: true }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+  const edits = { version: 1, scenes: { 'beach.html': { clip: { zoom: 2, x: 10 }, ground: { opacity: 0 } } } }
+  writeFileSync(join(dir, 'edits.json'), JSON.stringify(edits))
+  openUndoList(dir)
+
+  mkdirSync(join(dir, 'footage'))
+  writeFileSync(join(dir, 'footage/beach.cut-out.webm'), 'x')
+  const cut = { file: 'footage/beach.cut-out.webm', from: 0.5, to: 4.5 }
+  const swap = (page: string, mine: object, same: string) => swapClip(dir, { mine, index: 0, page, was: { w: 1920, h: 1080, seconds: 6, photo: false }, at: 2, same }, NONE)
+  await swap('beach.html', { ...beach, cut }, 'Cut out the speaker')
+  const now = read(dir)
+  const page = now.scenes[0].file
+  expect(page).toBe('beach.cut-out.html')
+  expect(readFileSync(join(dir, page), 'utf8')).toContain('"label":"beach"') // its name on the Timeline and in the panel
+  expect(now).toEqual({ ...film, scenes: [{ ...film.scenes[0], file: page }], audio: [{ ...film.audio[0], scene: page }] })
+  expect(JSON.parse(readFileSync(join(dir, 'edits.json'), 'utf8')).scenes[page]).toEqual(edits.scenes['beach.html'])
+  expect(readFileSync(join(dir, page), 'utf8')).toContain(`window.CLIP.cut = { file: "${cut.file}", from: 0.5, to: 4.5 }`)
+  expect(readFileSync(join(dir, 'beach.html'), 'utf8')).not.toContain('CLIP.cut')
+
+  // Cut out once more, for more of its seconds: what an AI put behind the speaker stays.
+  writeFileSync(join(dir, page), readFileSync(join(dir, page), 'utf8').replace('const parts = [', "const parts = [{ id: 'words', text: 'NEW MENU' },"))
+  await swap(page, { ...beach, cut: { ...cut, from: 0, to: 6, fps: 14.985 } }, 'Cut out the speaker')
+  const again = readFileSync(join(dir, 'beach.cut-out-2.html'), 'utf8')
+  expect(again).toBe(readFileSync(join(dir, page), 'utf8').replace('from: 0.5, to: 4.5', 'from: 0, to: 6, fps: 14.985'))
+  expect(again).toContain('NEW MENU')
+
+  await swap('beach.cut-out-2.html', { ...beach, cut }, 'Cut out the speaker')
+  expect(readFileSync(join(dir, 'beach.cut-out-3.html'), 'utf8')).toContain('from: 0.5, to: 4.5 }')
+  await swap('beach.cut-out-3.html', beach, 'Put the background back')
+  const back = read(dir)
+  expect(back.scenes).toEqual([{ ...film.scenes[0], file: 'beach.with-background.html' }])
+  expect(readFileSync(join(dir, back.scenes[0].file), 'utf8')).not.toContain('CLIP.cut')
+  expect(back.audio).toEqual([{ ...film.audio[0], scene: back.scenes[0].file }])
+})
+
+it('several Strips of one clip lose their background in one step: they share one new page, the others keep theirs', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-pieces-'))
+  mkdirSync(join(dir, 'footage'), { recursive: true })
+  for (const f of ['talk.mp4', 'talk.cut-out.webm']) writeFileSync(join(dir, 'footage', f), 'x')
+  const talk = { file: 'footage/talk.mp4', width: 1920, height: 1080, seconds: 12 }
+  const at = (from: number, to: number) => ({ file: 'talk.html', from, to })
+  const film = { size: { w: 1080, h: 1920 }, fps: 30, scenes: [at(0.7, 3.3), at(4.7, 7.3), at(8.2, 11.3), at(11.3, 12)], audio: [{ file: 'footage/talk.voice.flac', scene: 'talk.html', part: 'clip', start: 0, volume: 1 }] }
+  writeFileSync(join(dir, 'talk.html'), '<!doctype html>')
+  writeFileSync(join(dir, 'project.json'), JSON.stringify(film))
+  openUndoList(dir)
+  const cut = { file: 'footage/talk.cut-out.webm', from: 0, to: 12 }
+  const swap = (also: unknown) => swapClip(dir, { mine: { ...talk, cut }, index: 1, also, page: 'talk.html', was: { w: 1920, h: 1080, seconds: 12, photo: false }, at: 5, same: 'Cut out the speaker' }, NONE)
+  for (const wrong of [[9], ['0'], 'x']) await expect(swap(wrong), String(wrong)).rejects.toThrow()
+  await swap([0, 2])
+  expect(read(dir).scenes.map((s: { file: string }) => s.file)).toEqual(['talk.cut-out.html', 'talk.cut-out.html', 'talk.cut-out.html', 'talk.html'])
+  expect(read(dir).scenes.map(({ from, to }: { from: number; to: number }) => [from, to])).toEqual(film.scenes.map(({ from, to }) => [from, to]))
+  expect(read(dir).audio.map((a: { scene: string }) => a.scene)).toEqual(['talk.html', 'talk.cut-out.html'])
+  await takeStep(dir, 'undo')
+  expect(read(dir)).toEqual(film)
 })

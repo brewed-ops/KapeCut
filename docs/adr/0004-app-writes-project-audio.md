@@ -45,6 +45,8 @@ Lock is a rule for the app's own edits: every edit of the sounds goes through `m
 locked entry changed or is gone (`keepsLocked`). Undo is not held by it, and mute and lock themselves are free. Solo is only in the page
 (`select.solo()`, `audio.setSolo`), so no Export can hold it.
 
+**Music that goes down under a voice (#143)** has `down`, and its `points` are KapeCut's own: ADR 0043.
+
 **The values of Parts are not in it.** What the user changes inside a Scene goes to `edits.json`, a file only the app writes (ADR 0015).
 
 **Every edit can be undone (#91).** Main keeps one list of steps for the open Project (`src/main/undo-list.ts`), beside

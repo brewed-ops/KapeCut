@@ -6,12 +6,12 @@ import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount, tidy } from '../viewer/project-time'
-import { isSoftSound, isVoiceOf, playSound, type Placed } from '../viewer/sounds'
+import { isSoftSound, isSpoken, playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, alone, count, follow, has, joined, KINDS, NONE, only, pickedOf, together, toggled, upTo, type Alone, type Kind, type Lists, type Selection, type Thing, type Together } from './selection'
-import { faded, freed, louder, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
+import { faded, freed, leftAlone, louder, loudest, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
 import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
@@ -65,6 +65,8 @@ export function wireSelect(o: {
   busy(): boolean
   /** Says why something did not happen; '' when that is over. */
   say(text: string): void
+  /** Whether its Volume points are KapeCut's, which follow its volume (ADR 0043). */
+  placedMusic(sound: Audio): boolean
   /** Sound `i` was put in: bring its Lane into view. */
   reveal(i: number): void
   /** These sounds, by their place, are the only ones to be heard now; none: all of them. */
@@ -287,7 +289,7 @@ export function wireSelect(o: {
   /** The sound of a clip as a sound of its own, where it is heard now: it can go anywhere, and stays when the clip is cut or taken out (ADR 0031). */
   const freeSound = () => {
     const [s, film] = [now(), o.film()]
-    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || (!isSoftSound(a) && s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n]))))) ? [i] : []))
+    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isSpoken(a, fileOf(film.scenes[n])))) ? [i] : []))
     if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
     if (picked.some(locked)) return say(LOCKED)
     if (picked.some((i) => o.placed(film.audio[i]).some((p) => p.pace))) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')
@@ -345,16 +347,17 @@ export function wireSelect(o: {
 
   // The volume by key and menu (#100). With the playhead on a volume point it is that point's, as after putting one there.
   const LEVEL = 0.05
-  const percent = (a: Audio | undefined, n?: number) => `${Math.round(100 * (n === undefined ? Math.max(...(a?.points?.map((p) => p.volume) ?? [a?.volume ?? 0])) : a!.points![n].volume))}%`
+  const percent = (a: Audio, placed: boolean, n?: number) => `${Math.round(100 * (n === undefined ? loudest(a, placed) : a.points![n].volume))}%`
   const pointHere = (a: Audio, d: number) => pointAt(a, d, frameTime(), 0.5 / o.fps + 1e-6)
   const turn = (by: number) => (e?: KeyboardEvent) => {
     if (!e?.repeat) hold = crypto.randomUUID()
     let text = ''
     const before = o.film().audio
     const done = editSounds('Change volume of', (a, d) => {
-      const n = pointHere(a, d)
-      const next = n === undefined ? louder(a, by) : pointMoved(a, d, n, a.start + a.points![n].time - (a.from ?? 0), a.points![n].volume + by)
-      text ||= n === undefined ? `Volume ${percent(next)}` : `Volume at this point ${percent(next, n)}`
+      const placed = o.placedMusic(a)
+      const n = placed ? undefined : pointHere(a, d)
+      const next = n === undefined ? louder(a, by, placed) : pointMoved(a, d, n, a.start + a.points![n].time - (a.from ?? 0), a.points![n].volume + by)
+      text ||= n === undefined ? `Volume ${percent(next, placed)}` : `Volume at this point ${percent(next, placed, n)}`
       return JSON.stringify(next) === JSON.stringify(a) ? undefined : [next]
     }, e && hold)
     if (o.film().audio !== before && !now().sound.some(locked)) say(text)
@@ -364,10 +367,18 @@ export function wireSelect(o: {
     const next = pointAdded(a, d, frameTime())
     return next && [next]
   })
-  const removePoint = () => editSounds('Remove volume point of', (a, d) => {
-    const n = pointHere(a, d)
-    return n === undefined ? undefined : [pointRemoved(a, n)]
-  })
+  const removePoint = () => {
+    let text: string | undefined
+    const { audio } = o.film()
+    const done = editSounds('Remove volume point of', (a, d) => {
+      const n = pointHere(a, d)
+      if (n === undefined) return
+      text ??= leftAlone(a)
+      return [pointRemoved(a, n)]
+    })
+    if (text && o.film().audio !== audio) say(text)
+    return done
+  }
 
   // Mute, solo and lock of a sound's Lane (#100). Mute and lock are the sound's own, in project.json; a locked one can be muted.
   const flag = (places: readonly number[], key: 'muted' | 'locked', on: boolean) => {
@@ -625,7 +636,7 @@ export function wireSelect(o: {
     /** The Strip the playhead is on; -1 when the film has no Frames. */
     under,
     /** An edit whose `shifts`, the last in the film first, sounds and markers follow when they do. `then` is picked after it. False: refused, and why is said. */
-    change: (name: string, change: Partial<Film>, shifts: TimeShift[], then: Selection, seek?: number, more: { hold?: string; keepEnd?: boolean } = {}) => make(name, edited(o.film(), shifts, () => change), then, { ...more, seek }),
+    change: (name: string, change: Partial<Film> | ((film: Film) => Partial<Film>), shifts: TimeShift[], then: Selection, seek?: number, more: { hold?: string; keepEnd?: boolean } = {}) => make(name, edited(o.film(), shifts, typeof change === 'function' ? change : () => change), then, { ...more, seek }),
     /** Sound i as it is now, if it is still that file. */
     sound: (i: number, file: string) => (o.film().audio[i]?.file === file ? o.film().audio[i] : undefined),
     /** Sound `i`, which a drag began on as `was`, becomes `next`. False: refused, and why is said. */

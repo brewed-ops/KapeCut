@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { chmod, rm } from 'node:fs/promises'
-import { serviceOf, type KeyInfo, type ServiceId } from '../../renderer/connect/services'
+import { makerOf, serviceOf, type KeyInfo, type ServiceId } from '../../renderer/connect/services'
 import { writeAtomic } from '../owned-writes'
 
 // The user's API key (ADR 0028): on the disk only as the system's own key store sealed it, in app data, and together with the address it is
@@ -45,7 +45,8 @@ export function keyStore(file: string, box: Box) {
     /** Never asks the system's store, which may ask the user. */
     info: (): KeyInfo | null => {
       const s = open ?? read()
-      return s && { service: s.service, name: nameOf(s), model: s.model, sees: s.sees, kept: !session }
+      const maker = s && makerOf(s)
+      return s && { service: s.service, name: nameOf(s), address: s.address, model: s.model, sees: s.sees, kept: !session, ...(maker && { maker }) }
     },
     /** With the key, for a run. null: none, or the system does not give it out. */
     get: async (): Promise<Service | null> => {

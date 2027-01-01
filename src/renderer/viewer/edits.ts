@@ -97,7 +97,7 @@ export function createEdits() {
         const pages = scenes.filter((s) => editKey(s.file) === file)
         if (pages.some((s) => !s.ids)) return []
         const ids = pages.flatMap((s) => s.ids)
-        return Object.keys(parts).filter((id) => !ids.includes(id)).map((id) => `"${id}" in ${file}`)
+        return Object.keys(parts).filter((id) => !ids.includes(id)).map((id) => ({ id, file }))
       }),
   }
 }

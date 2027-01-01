@@ -101,7 +101,7 @@ let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
 const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : ''
-if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
+if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
 else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
@@ -120,6 +120,11 @@ const plays = {
     if (process.argv[2] === 'exec') process.stderr.write('Error: Not logged in. Run `codex login` or set CODEX_API_KEY.\n')
     else play('claude-no-sign-in')
     process.exitCode = 1
+  },
+  /** It writes a file, and then its sign-in is over. */
+  'half-signed-in'() {
+    say({ type: 'item.completed', item: { id: 'w', type: 'file_change', changes: [{ path: 'first-pour.html', kind: 'add' }], status: 'completed' } })
+    plays['no-sign-in']()
   },
   'used-up'() {
     say(started)
@@ -184,7 +189,7 @@ const plays = {
   },
   // One change, by a word of the request: bigger, away or edge (the words leave the picture, or half of them), odd (settings no Scene has), torn (half a project.json), mine (a hand edit), spelled (a caption), add captions, no captions, wait (for go-ask.txt), say: (what the voice says), used-up.
   async change() {
-    const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13))
+    const request = JSON.parse(text.slice(text.lastIndexOf('The request: ') + 13).split('\n')[0]) // skills and a Brand may follow
     say(started)
     while (/wait/.test(request) && !existsSync('go-ask.txt')) await new Promise((r) => setTimeout(r, 50))
     if (/used-up/.test(request) && !existsSync('plan-back.txt')) return plays['used-up']()
@@ -316,5 +321,8 @@ const plays = {
     setTimeout(() => (process.stdout.write(line.subarray(at)), say({ type: 'result', subtype: 'success', is_error: false })), 100)
   },
 }
-// By a file too: the e2e test changes it while the app runs.
-plays[round || (existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done'))]()
+// By a file too: the e2e test changes it while the app runs. stand-in-claude.txt or stand-in-codex.txt is for that one alone; used-up, offline and the like there are how each of its starts ends.
+const mine = `stand-in-${CODEX ? 'codex' : 'claude'}.txt`
+const own = existsSync(mine) ? readFileSync(mine, 'utf8') : ''
+if (own) appendFileSync('started.txt', `${CODEX ? 'codex' : 'claude'}\n`)
+plays[(own !== 'film' && own) || round || own || (existsSync('stand-in.txt') ? readFileSync('stand-in.txt', 'utf8') : (process.env.STAND_IN ?? 'done'))]()

@@ -10,6 +10,7 @@ import type { EditRole, MenuModel, RunFromMenu } from '../main/menu'
 import type { Packing } from '../main/pack'
 import type { FoundPack, InstallAs } from '../main/pack-bridge'
 import type { FilmLook, Loaded, Pick } from '../main/save-template'
+import type { NextAis } from '../main/next-ai'
 import type { Settings, Switch, Theme } from '../main/settings'
 import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
@@ -24,16 +25,20 @@ import type { Activity } from './crew/activity'
 import type { FilmFolder, HomeFilm } from './home/film'
 import type { Range } from './notes/notes'
 import type { Choice } from './new-project/choice'
+import type { CutAsk, CutOut, CutState } from './cut-out/cut-out'
 import type { Asset, Clip, FootageProgress, Into, Look, Opens, Picked, Taken as TakenClips } from './footage/footage'
 import type { CaptionsNews } from './captions/says'
+import type { PausesNews, Speech } from './pauses/pauses'
 import type { Brief } from './new-project/brief'
 import type { Study } from './new-project/teardown'
 import type { Added, Skill } from './skills/skills'
+import type { Brand, BrandChange, Brands, FontRole, Ground } from './brand/brand'
 import type { Reference } from './style/reference'
 import type { ListedTemplate, Style } from './style/template'
 import type { Voice, VoiceNow } from './voice/voice'
 import type { TimeShift } from './timeline/strip-edits'
 import type { EditChanges } from './viewer/edits'
+import type { SpeechNow } from './viewer/loud'
 import type { Audio, HandKey, Project, SceneEntry } from './viewer/project'
 import type { VoiceWave } from './viewer/voices'
 
@@ -65,17 +70,25 @@ export type Bridge = {
      *  had them, and `to`. hold: shared by the writes of one held key, which are one step. True: the file has more than
      *  the page knows, read it again. Throws when someone else changed the same value meanwhile. */
     edit(edit: { name: string; from: Editable; to: Editable; hold?: string }): Promise<boolean>
+    /** Has the Volume points of the film's music placed where somebody speaks now (ADR 0043), as part of the newest step of Undo. audio: the film's sounds then. placed: which of them have
+     *  points that are KapeCut's own. changed: project.json did. */
+    musicDown(now: SpeechNow): Promise<{ audio: Audio[]; placed: number[]; changed: boolean }>
     /** Puts clips and photos of the Project into the film without an AI (ADR 0031): a page KapeCut writes for each, a Strip from place `index` on, in this
      *  order, and the voice of a clip with it. seconds: 0 for a photo. sounds: music put in with them. at: Project time of that cut. The first ones make the film. Read project.json
      *  again after. Resolves to the places of the new Strips. Throws during an Export. */
     putIn(what: { mine: { file: string; width: number; height: number; seconds: number }[]; sounds?: string[]; index: number; at: number }): Promise<{ first: number; count: number }>
     /** Puts another clip or photo in the place of the one Strip `index` shows (ADR 0031), in one step: place, length, speed, join, loudness and hand edits
      *  stay. page: that Strip's file. was: the size and length of the one before. at: Project time the Strip ends at. shorter: the new one is, so the film is
-     *  too. Read project.json and edits.json again after. Throws during an Export. */
-    swap(what: { mine: { file: string; width: number; height: number; seconds: number }; index: number; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
+     *  too. Read project.json and edits.json again after. Throws during an Export. cut: the speaker of that clip alone, for those seconds (ADR 0033). also: the other Strips of it that change with it.
+     *  same: it is the same clip as before, so its sound stays as it is too; this names the step for Undo. */
+    swap(what: { mine: { file: string; width: number; height: number; seconds: number; cut?: Omit<CutOut, 'of'> }; same?: string; index: number; also?: number[]; page: string; was: { w: number; h: number; seconds: number; photo: boolean }; at: number }): Promise<{ shorter: boolean }>
     /** Writes one edit of the Parts' values into edits.json (ADR 0015); null puts a value back. Undo has it by `name`, hold as in
      *  edit. Throws when that file cannot be read, or during an Export. */
     editParts(edit: { name: string; changes: EditChanges; hold?: string }): Promise<void>
+    /** The film's own Brand (ADR 0041), null without one. Throws when it is damaged. */
+    brand(): Promise<Brand | null>
+    /** Gives a film without one a copy of the user's Brand `id`. Undo has it by `name`, and the edits of the same hold and name are one step with it. */
+    giveBrand(id: string, name: string, hold: string): Promise<void>
     /** Undoes the newest edit or makes the last one undone again, after every write on its way; null: there is none.
      *  Read project.json and edits.json again after. Throws during an Export. */
     takeStep(way: 'undo' | 'redo'): Promise<Taken | null>
@@ -160,6 +173,30 @@ export type Bridge = {
     is(file: File): Promise<boolean>
     take(file: File): Promise<Added>
     remove(id: string): Promise<void>
+  }
+  /** The user's Brands (ADR 0041). A logo and a font come as their bytes, never as a path. A file of one is at /brands/<id>/<file>. Each throws in words for the user, and leaves the Brand as it was then. */
+  brands: {
+    list(): Promise<Brands>
+    /** Both resolve to the id of the new one. */
+    make(): Promise<string>
+    copy(id: string): Promise<string>
+    change(id: string, to: BrandChange): Promise<void>
+    /** data: null takes it out. clear: it has no ground of its own. */
+    logo(id: string, ground: Ground, data: Uint8Array | null, clear: boolean): Promise<void>
+    /** name: of the file, for one that does not say what it is called. */
+    font(id: string, role: FontRole, data: Uint8Array, name: string): Promise<void>
+    /** The one for new films. null: none. */
+    use(id: string | null): Promise<void>
+    /** Opens the folder it is in, with it picked. */
+    show(id: string): Promise<void>
+    /** Moves its folder to the OS trash. No film changes. */
+    delete(id: string): Promise<void>
+    /** What the Brand of the film that is being begun is called: its own, or the one it gets by begin. */
+    ofNew(): Promise<string | null>
+    /** Gives it this one now. null: none, and it stays so. */
+    pick(id: string | null): Promise<void>
+    /** The film is about to be made: it gets the Brand for new films, unless it has one or the user wanted none. */
+    begin(): Promise<void>
   }
   /** Saves the open film's look as a Template of the user's own (#85). The Project is only read. */
   saveTemplate: {
@@ -251,6 +288,19 @@ export type Bridge = {
     /** Main asks whether the app can play or draw a copy: how it looks, or a throw in plain words. */
     onCheck(look: (file: string, kind: Opens) => Promise<Look>): void
   }
+  /** "Cut out the speaker" (ADR 0033): one clip at a time, worked out in a window nobody sees. */
+  cutOut: {
+    state(): Promise<CutState>
+    /** Makes a still first. from, to: the seconds the film uses. Throws a sentence for the user when it cannot begin. */
+    start(ask: CutAsk): Promise<void>
+    /** Go on: after the still, after trouble with the download, or with one that was not finished. */
+    go(): Promise<void>
+    /** Stop, Cancel and OK. */
+    stop(): Promise<void>
+    /** The film has the one that is done. */
+    placed(): Promise<void>
+    onNews(cb: (state: CutState) => void): void
+  }
   /** The open Project's files ('/'-separated). choose copies picked files in and resolves to a message. */
   files: {
     list(): Promise<string[]>
@@ -303,6 +353,14 @@ export type Bridge = {
     /** There are new words in .kapecut/words.json. */
     onHeard(cb: () => void): void
   }
+  /** Where somebody speaks in a clip's voice (#134, ADR 0040), for findPauses (pauses/pauses.ts). */
+  pauses: {
+    state(): Promise<PausesNews>
+    /** file: a voice of the Project. agreed: the user read how many MB are fetched, once, and wants them; without it `needs` says how many. null: stopped, or another one was asked for. */
+    find(file: string, agreed?: boolean): Promise<Speech | { needs: number } | null>
+    stop(): Promise<void>
+    onNews(cb: (news: PausesNews) => void): void
+  }
   /** ffmpeg and ffprobe only, for Export. Waits until they are there. */
   media(): Promise<Media>
   /** The checks again, after re-reading PATH from the registry on Windows (an install since launch). */
@@ -320,6 +378,10 @@ export type Bridge = {
     setTheme(t: Theme): Promise<Theme>
     /** Turns an on/off setting, by its name in Settings: true for `snappingOff` turns snapping off. */
     setSwitch(name: Switch, set: boolean): Promise<void>
+    /** The AIs that go on when one is used up, in the user's order (ADR 0042). */
+    next(): Promise<NextAis>
+    /** Refused with two of one maker. */
+    setNext(on: boolean, order: AgentName[]): Promise<NextAis>
     /** Keeps the Guide seen, so it never opens by itself again (#27). */
     markGuideSeen(): Promise<boolean>
   }

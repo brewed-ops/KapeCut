@@ -323,3 +323,24 @@ describe('captions, which KapeCut gives a Scene beside its own Parts (#120)', ()
     expect(drawn).toHaveLength(2)
   })
 })
+
+describe('a clip over the film whose speaker is cut out (ADR 0033)', () => {
+  const CLIP = { id: 'clip-1', kind: 'clip', lane: 'layout', file: 'footage/a b.mp4', start: 2, speed: 1, from: 0, to: 3, x: 0, y: 0, w: 90, h: 160, turn: 0, opacity: 1, cut: { file: 'footage/a b.cut-out.webm', from: 2.5, to: 4 } }
+  /** Which file is asked for which of its seconds, when the clip is so long. */
+  async function asked(clip: object, times: number[], duration = 10) {
+    const { window, renderAt } = open([], { captions: [clip] })
+    window.document.getElementById = () => null
+    const seen: [string, number][] = []
+    window.kcVideo = (url: string) => ({ ready: Promise.resolve(), duration, close: () => {}, frameAt: async (t: number) => (seen.push([decodeURIComponent(url.split('/').pop()!), Math.round(t * 100) / 100]), {}) })
+    for (const t of times) await renderAt(t)
+    return seen
+  }
+
+  it('shows the cut-out at the clip\'s own seconds, and the clip where the cut-out has none', async () => {
+    expect(await asked(CLIP, [0, 1, 2.5])).toEqual([['a b.mp4', 2], ['a b.cut-out.webm', 3], ['a b.mp4', 4.5]])
+  })
+
+  it('holds the last picture of the cut-out when it lies there longer than the clip is', async () => {
+    expect(await asked(CLIP, [2.9], 4)).toEqual([['a b.cut-out.webm', 4]])
+  })
+})

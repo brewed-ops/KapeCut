@@ -2,7 +2,9 @@ import { boxFor, fitFor, PHOTO_LENGTH } from '../renderer/by-hand/place'
 import type { Size } from '../renderer/viewer/project'
 
 /** A clip or a photo of the user's own, as the page saw it. seconds: how long the clip is; 0 for a photo. */
-export type Mine = { file: string; width: number; height: number; seconds: number }
+export type Mine = { file: string; width: number; height: number; seconds: number; cut?: ClipCutOut }
+/** The speaker of the clip alone (ADR 0033): a see-through Video file that has the clip's pictures of these seconds, each at the same second. fps: as in CutOut. */
+export type ClipCutOut = { file: string; from: number; to: number; fps?: number }
 
 const text = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c') // in a page it can end no script
 
@@ -13,11 +15,18 @@ const MADE = '<!-- Made by KapeCut for one '
 export const withAddress = (page: Buffer) =>
   !page.includes(MADE) || page.includes(AT) ? page : page.toString().replace(/^ *const FILE = .*$/m, (line) => `${line}\n${AT}`).replace('kcVideo(FILE)', 'kcVideo(AT)').replace('fetch(FILE,', 'fetch(AT,').replace('photo.src = FILE\n', 'photo.src = AT\n')
 
+const cutSays = (cut: ClipCutOut) => `window.CLIP.cut = { file: ${text(cut.file)}, from: ${cut.from}, to: ${cut.to}${cut.fps ? `, fps: ${cut.fps}` : ''} }`
+/** A page of ours that shows a cut-out, with another one of the same clip: what an AI put behind the speaker stays. undefined: it is no such page. */
+export function withCut(page: string, cut: ClipCutOut) {
+  const its = page.includes(MADE) && /window\.CLIP\.cut = \{ file: ".*", from: [\d.]+, to: [\d.]+(?:, fps: [\d.]+)? \}/.exec(page)?.[0]
+  return its ? page.replace(its, () => cutSays(cut)) : undefined
+}
+
 /**
  * The Scene page KapeCut writes for a clip or a photo that is put into the film by hand (ADR 0031). It is a Scene as any other: it keeps to the contract,
  * its Parts are changed by hand in edits.json, and an AI may change the page. All of its drawing is in it, so a later KapeCut draws an older film just the same.
  */
-export function ownPage({ file, width, height, seconds }: Mine, name: string, film: Size): string {
+export function ownPage({ file, width, height, seconds, cut }: Mine, name: string, film: Size): string {
   const clip = { w: width, h: height }
   const fit = fitFor(clip, film)
   const [id, what] = seconds ? ['clip', 'clip'] : ['photo', 'photo']
@@ -45,7 +54,13 @@ ${AT}
       const c = document.getElementById('c')
       const [W, H] = [c.width, c.height]
       window.CLIP = { file: FILE, w: ${width}, h: ${height} } // KapeCut's own buttons for a clip go by it
-      const query = new URLSearchParams(location.search)
+${cut ? `      // The speaker without what is behind them, for these seconds of the clip. Before and after, the clip is shown as it is.
+      const CUT = (${cutSays(cut)})
+      const isCut = (t) => t > CUT.from - 0.02 && t < CUT.to
+      // A KapeCut from before cut-outs would leave every picture of the speaker standing under the next. It says so in the picture, and its Export stops.
+      const TOO_OLD = ['The speaker of this clip', 'is cut out. This KapeCut', 'is too old to show that.', 'Update KapeCut, then', 'open the film again.']
+      const tooOld = !kcVideo.seeThrough
+` : ''}      const query = new URLSearchParams(location.search)
       const scale = Number(query.get('scale')) > 0 ? Number(query.get('scale')) : 1
       c.width = 2 * Math.round((W * scale) / 2)
       c.height = 2 * Math.round((H * scale) / 2)
@@ -56,8 +71,14 @@ ${AT}
 ${
   seconds
     ? `      const video = kcVideo(AT)
-      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
+${
+        cut
+          ? `      const speaker = kcVideo(CUT.file.split('/').map(encodeURIComponent).join('/'))
+      window.ready = tooOld && window.frameElement?.className === 'export' ? Promise.reject(new Error(TOO_OLD.join(' '))) : Promise.all([video.ready, speaker.ready]).catch(gone)
+      const pictureAt = (t) => (isCut(t) ? speaker : video).frameAt(t)`
+          : `      window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
       const pictureAt = (t) => video.frameAt(t)`
+      }`
     : `      const photo = new Image()
       photo.src = AT
       window.ready = photo.decode().catch(gone)
@@ -94,8 +115,17 @@ ${parts.map((p) => `        ${text(p)},`).join('\n')}
         g.imageSmoothingQuality = 'medium'
         g.fillStyle = ground.color
         g.fillRect(0, 0, W, H)
-        const all = it.on && it.opacity === 1 && it.turn === 0 && it.x <= 0 && it.y <= 0 && it.x + it.w >= W && it.y + it.h >= H
-        if (!all && ground.opacity > 0) {
+${cut ? `        if (tooOld) {
+          const size = Math.min(W, H) / 16
+          g.fillStyle = '#000000'
+          g.fillRect(0, 0, W, H)
+          g.fillStyle = '#ffffff'
+          g.font = \`600 \${size}px sans-serif\`
+          g.textAlign = 'center'
+          return TOO_OLD.forEach((line, i) => g.fillText(line, W / 2, H / 2 + (i - 1.5) * size * 1.4))
+        }
+` : ''}        const all = it.on && it.opacity === 1 && it.turn === 0 && it.x <= 0 && it.y <= 0 && it.x + it.w >= W && it.y + it.h >= H
+        if (!all && ground.opacity > 0${cut ? ' && !isCut(t)' : ''}) {
           g.globalAlpha = ground.opacity
           g.drawImage(softly(p), 0, 0, W, H)
           g.globalAlpha = ground.opacity * 0.3

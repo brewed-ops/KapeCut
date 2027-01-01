@@ -1,8 +1,9 @@
-import type { AgentName, ProgramName } from '../../main/agents'
+import type { AgentName, ProgramName, Spent } from '../../main/agents'
+import type { Passed } from '../../main/next-ai'
 import type { Problem, Progress, State } from '../../main/connect'
 import type { Connected } from '../../main/connect-bridge'
 import type { Model, Models } from '../../main/models'
-import type { KeyInfo, KeyProblem } from './services'
+import { SAYS_USED_UP, type KeyInfo, type KeyProblem } from './services'
 
 // What Connect your AI says (#112), in plain words: no program, terminal or command is named.
 
@@ -68,10 +69,37 @@ export const listSays = (now: Connected | null): { agent: AgentName; account?: s
     if (agent === 'key' && now?.key) name = now.key.name
     return [{ agent, name, state: !now ? 'Checking' : now.states[agent] !== 'ready' ? standsAs(now.states[agent]) : agent === 'key' ? 'With your key' : 'Signed in', on }]
   })
-/** Another one, when it can start at once. */
-export const otherReady = (now: Connected | null, agent: AgentName) => CHOICES.find((c) => c.agent !== agent && now?.states[c.agent] === 'ready')?.agent ?? null
+/** Another one, when it can start at once. spent: those that cannot go on. */
+export const otherReady = (now: Connected | null, agent: AgentName, spent: Spent[] = []) => CHOICES.find((c) => c.agent !== agent && !spent.some((s) => s.agent === c.agent) && now?.states[c.agent] === 'ready')?.agent ?? null
 /** After a pick while one works. '' when nothing changes for what is being made. */
 export const switchedSays = (to: AgentName, atWork: AgentName | null) => (atWork && atWork !== to ? `${nameOf(to)} works from the next thing you ask for.` : '')
+
+// The next AI goes on (ADR 0042).
+const PASSED: Record<Passed['why'], string> = { missing: 'not on this computer', 'not-here': 'not on this computer', 'signed-out': 'not signed in', 'wrong-plan': 'needs another plan', unknown: 'could not be checked', 'same-maker': 'its maker had a turn already' }
+/** Those of the list that could not go on, '' for none. */
+export const passedSays = (passed: Passed[] = []) => passed.map(({ agent, why }) => `${nameOf(agent)} was passed over: ${agent === 'key' && why === 'missing' ? 'it has no key' : PASSED[why]}.`).join(' ')
+export type Took = { from: AgentName; to: AgentName; at: number; passed: Passed[] }
+export const tookSays = ({ from, to, at, passed }: Took) => [`${nameOf(from)} is used up, so ${nameOf(to)} went on at ${new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`, passedSays(passed)].filter(Boolean).join(' ')
+/** What the user is to know of one in the list, or before it is put there. */
+export function nextSays(now: Connected, agent: AgentName): string {
+  const { key } = now
+  const name = nameOf(agent)
+  const state = now.states[agent]
+  return [
+    agent === 'key' && (key?.service === 'other' ? 'Each use costs money, unless this service is free.' : `Each use costs you money at ${name}.`),
+    agent === 'key' && blindSays(key),
+    agent === 'codex' && readsSays(now),
+    (agent === 'agy' || (agent === 'key' && !!key && !SAYS_USED_UP.includes(key.service))) && `${name} does not say clearly when it is used up, so no other AI goes on after it.`,
+    state !== 'ready' && `It is passed over now: ${PASSED[state]}.`,
+  ].filter(Boolean).join(' ')
+}
+/** Why the AI of the key cannot be in a list that has one of the same maker, '' when it can. */
+export const twinSays = (now: Connected, order: AgentName[], agent: AgentName) => {
+  const twin = order.find((a) => (agent === 'key' && a === now.key?.maker) || (a === 'key' && agent === now.key?.maker))
+  return twin ? `Same maker as ${nameOf(twin)}. The list takes one of each maker, as going from one to the other to get round a limit may be against the maker’s terms.` : ''
+}
+/** Why the other accounts of an AI are not in the list. */
+export const secondSays = 'Not in the list: it takes one account of each maker, the one in use. When that one is used up, this one is one press away.'
 
 /** What goes to the maker of the user's AI, for beside Start. By what main lays ready (film/prepare.ts) and what the AI can open. */
 export const seesSays = (name = 'Your AI') => `Your videos and sounds stay on this computer. ${name} gets what you write, your photos and logo, still pictures from your videos and, for captions, the words you say in them. It can also look things up on the web.`

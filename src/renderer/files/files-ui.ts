@@ -1,6 +1,7 @@
 import { clickAt, showActs } from '../menus/act-menu'
 import { kapecut } from '../bridge'
 import { $, errorText, HOLD } from '../dom'
+import type { FilmLogo } from '../brand/in-film'
 import { icon, type IconName } from '../icons'
 import { isPicture, OWN_FILES_TYPE } from '../by-hand/put-in'
 import { menusChanged, provide, runCommand } from '../menus/commands'
@@ -59,17 +60,19 @@ const whereOf = (e: { shiftKey: boolean; altKey: boolean }): Where => (e.altKey 
  * Scene or project.json names it by); an audio tile drags onto the Timeline, or its + button (the keyboard's way)
  * places it at the playhead.
  * Files dropped on the window are copied in by main; the watcher's events call refresh.
+ * logos: those of the film's Brand (ADR 0041), which stand first; a press puts one over the film with putLogo.
  * put: clips, photos and sounds go into the film (ADR 0031): a click puts one in at the playhead. Several are picked by a click with Shift or Mod, and go in together, in the order they were picked.
  * `dir`, the Project folder, shows under the title. spare: which of these files are Scene pages that are not in the film: the
  * Scenes grid lists those too. changed: the file just saved. It hears of every new list.
  */
-export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], where: Where) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
+export function wireFiles(opts: { logos?: () => FilmLogo[]; putLogo?: (file: string) => void; dir: string; scenes: () => string[]; audio: () => string[]; place: (file: string) => void; put?: (files: string[], where: Where) => void; spare?: { find(files: string[]): Promise<string[]>; show(files: string[]): void } }) {
   const [panel, list, empty, path] = ['files', 'file-list', 'files-empty', 'files-path'].map($)
   const everything = $('files-all')
   panel.hidden = false
   path.textContent = path.title = opts.dir
   // Media has what can go into the film; the rest of the folder, and where that is, on a click (library.css)
   const showAll = (on: boolean) => (panel.toggleAttribute('data-all', on), everything.setAttribute('aria-pressed', String(on)), (empty.hidden = on || [...(listed ?? [])].some(goesIn)))
+  const logoOf = (file: string) => opts.logos?.().find((l) => l.file === file)
   const goesIn = (file: string) => !['font', 'other'].includes(fileKind(file))
   everything.addEventListener('click', () => showAll(!panel.hasAttribute('data-all')))
   const say = teller()
@@ -154,13 +157,13 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     // The Style (ADR 0011) is one item, its guide says it is one; a folder of the user's own by that name lists its files.
     const shown = inFolder.slice(0, MAX_LISTED)
     const folded = shown.includes('style/style.md') ? [STYLE, ...shown.filter((f) => !f.startsWith('style/'))] : shown
-    const all = [...new Set([...folded, ...opts.audio()])].filter((f) => !scenes.has(f)).sort()
+    const all = [...new Set([...folded, ...opts.audio()])].filter((f) => !scenes.has(f)).sort((a, b) => Number(!logoOf(a)) - Number(!logoOf(b)) || (a < b ? -1 : 1))
     // Tiles already listed stay in place (moving a node would restart its entry motion); a file the last list lacked
     // enters with motion (library.css #file-list li.new).
     const had = listed
     if (read) listed = new Set(all) // a failed read keeps the last list, so the next good one does not mark every file new
     const rows = new Map([...list.querySelectorAll<HTMLElement>(':scope > li')].map((li) => [li.dataset.file, li]))
-    for (const [file, li] of rows) if (!all.includes(file!)) (seen.unobserve(li), li.remove())
+    for (const [file, li] of rows) if (!all.includes(file!) || li.dataset.says !== logoOf(file!)?.says) (seen.unobserve(li), li.remove(), rows.delete(file))
     let prev: Element | null = null
     for (const f of all) {
       const li = rows.get(f) ?? row(f)
@@ -181,7 +184,7 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     for (const li of list.querySelectorAll<HTMLElement>(':scope > li')) {
       const n = picked.indexOf(li.dataset.file!)
       li.toggleAttribute('data-picked', n >= 0)
-      if (li.tabIndex === 0) li.ariaLabel = `${li.dataset.file}${n < 0 ? '' : picked.length > 1 ? `, picked, ${n + 1} of ${picked.length}` : ', picked'}`
+      if (li.tabIndex === 0) li.ariaLabel = `${nameOf(li.dataset.file!)}${n < 0 ? '' : picked.length > 1 ? `, picked, ${n + 1} of ${picked.length}` : ', picked'}`
     }
   }
   /** What a press on this one means: all that are picked when it is one of them, else it alone. */
@@ -189,12 +192,15 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
   const putIn = (file: string, where: Where) => {
     const files = meant(file)
     pick([])
+    if (where === 'here' && files.length === 1 && logoOf(file)) return opts.putLogo!(file)
     opts.put!(files, where)
   }
+  /** What it is called where it is read out. */
+  const nameOf = (file: string) => logoOf(file)?.says ?? file
   const wirePick = (item: HTMLElement, file: string) => {
     item.tabIndex = 0
     item.role = 'group'
-    item.ariaLabel = file
+    item.ariaLabel = nameOf(file)
     item.addEventListener('click', (e) => {
       if ((e.target as Element).closest('button')) return
       const all = [...list.querySelectorAll<HTMLElement>(':scope > li[tabindex]')].map((li) => li.dataset.file!)
@@ -221,6 +227,8 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     const opens = !!opts.put && goes(file) // its menu has the path; a file that goes nowhere has the path alone
     const item = document.createElement('li')
     item.dataset.file = file
+    const logo = logoOf(file)
+    if (logo) Object.assign(item.dataset, { logo: logo.on, says: logo.says })
     item.dataset.kind = kind // the Sound tab has only those (panels.css)
     item.title = file
     // A picture's tile is a square with no room for a name, from the start, so it does not change size as it loads.
@@ -249,9 +257,9 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
       copy.setAttribute('aria-haspopup', 'menu')
       const show = (from: HTMLElement, at?: { x: number; y: number }) =>
         showActs(file, [
-          { label: 'Add at the playhead', run: () => putIn(file, 'here'), keys: 'Enter' },
+          logo ? { label: 'Put it on the film', run: () => putIn(file, 'here'), keys: 'Enter' } : { label: 'Add at the playhead', run: () => putIn(file, 'here'), keys: 'Enter' },
           { label: 'Add at the end', run: () => putIn(file, 'end'), keys: 'Shift Enter' },
-          ...(kind === 'audio' ? [] : [{ label: 'Add on top of the film', run: () => putIn(file, 'over'), keys: 'Alt Enter' }]),
+          ...(kind === 'audio' || logo ? [] : [{ label: 'Add on top of the film', run: () => putIn(file, 'over'), keys: 'Alt Enter' }]),
           { label: 'Copy the path', run: copyPath },
         ], from, at)
       copy.addEventListener('click', () => show(copy))
@@ -260,9 +268,11 @@ export function wireFiles(opts: { dir: string; scenes: () => string[]; audio: ()
     if (kind === 'audio' || opens) {
       const place = item.appendChild(Object.assign(document.createElement('button'), { className: 'place', innerHTML: icon('add'), title: opts.put ? kind === 'audio' ? 'Put into the film at the playhead. With Shift: at the end' : `Put into the film at the playhead. With Shift: at the end. With ${ALT}: over the film` : 'Add at the playhead' }))
       place.setAttribute('aria-label', `Add ${file} to the Timeline at the playhead`)
+      if (logo) (place.title = 'Put it on the film, inside the safe zone'), place.setAttribute('aria-label', `Put on the film: ${logo.says}`)
       place.addEventListener('click', (e) => (opts.put ? putIn(file, whereOf(e)) : opts.place(file)))
       item.draggable = true
       item.title = opens ? `${file}\nClick to add it at the playhead, or drag it onto the Timeline` : `Drag ${file} onto the Timeline`
+      if (logo) item.title = `${logo.says} of your Brand\nClick to put it on the film, or drag it to its place`
       item.addEventListener('dragstart', (e) => {
         const files = meant(file)
         if (files.length > 1 || kind !== 'audio') e.dataTransfer?.setData(OWN_FILES_TYPE, JSON.stringify(files))

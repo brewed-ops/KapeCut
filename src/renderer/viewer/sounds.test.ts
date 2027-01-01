@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sceneLayout } from './scene-layout'
-import { gainAt, gainPoints, pacedFile, placedSounds, playSound, readCut } from './sounds'
+import { gainAt, gainPoints, outOfStep, pacedFile, placedSounds, playSound, readCut } from './sounds'
 import { stripOf, type SceneEntry } from './strips'
 
 const sound = (more = {}) => ({ file: 'a.wav', volume: 1, ...more })
@@ -77,6 +77,11 @@ describe('readCut', () => {
     [{ points: 1 }, 'x.points'], [{ points: [{ time: -1, volume: 1 }] }, 'x.points[0].time'], [{ points: [{ time: 1, volume: 4 }] }, 'x.points[0].volume'], [{ points: [null] }, 'x.points[0]'],
     [{ points: [{ time: 1, volume: 1 }, { time: 1, volume: 0 }] }, 'x.points[1].time'], [{ muted: 'yes' }, 'x.muted'], [{ locked: 1 }, 'x.locked'],
   ])('refuses %j by name', (entry, name) => expect(() => readCut(entry, 'x')).toThrow(name))
+  it('keeps how far music goes down under a voice, also when that is not at all', () => {
+    expect(readCut({ down: 0.75 }, 'x')).toEqual({ down: 0.75 })
+    expect(readCut({ down: 0 }, 'x')).toEqual({ down: 0 })
+    for (const down of [1.1, -0.1, true, null]) expect(() => readCut({ down }, 'x')).toThrow('x.down')
+  })
   it('gives only what is there', () => expect(readCut({ file: 'a.wav', to: 2, other: 1 }, 'x')).toEqual({ to: 2 }))
   it.each([[{ from: -1 }, 'x.from'], [{ from: 2, to: 2 }, 'x.to'], [{ to: '3' }, 'x.to'], [{ fadeIn: null }, 'x.fadeIn'], [{ fadeOut: Infinity }, 'x.fadeOut']])('refuses %j by name', (entry, name) =>
     expect(() => readCut(entry, 'x')).toThrow(name))
@@ -148,4 +153,14 @@ it('two sounds never share one file at another speed, and its name is no longer 
   expect(new Set(files).size).toBe(files.length)
   for (const f of files) expect(new TextEncoder().encode(f.split('/').pop()).length).toBeLessThan(210) // and the name of the half-made one is 41 more
   expect(pacedFile('./footage//a.wav', 2)).toBe(pacedFile('footage/a.wav', 2))
+})
+
+it('holds a voice to its clip, and to the cut-out of its speaker', () => {
+  const voice = { file: 'footage/talk.voice.flac', scene: 'talk.html', start: 0, volume: 1 }
+  const at = (name: string, second: number) => outOfStep(voice, 2, [[`http://x/project/footage/${name}`, second]], 30)
+  for (const name of ['talk.mp4', 'talk.cut-out.webm', 'talk.cut-out-2.webm']) {
+    expect(at(name, 2)).toBeUndefined()
+    expect(at(name, 2.5)).toContain('not in step')
+  }
+  expect(at('other.cut-out.webm', 2.5)).toBeUndefined()
 })

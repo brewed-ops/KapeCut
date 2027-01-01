@@ -172,6 +172,10 @@ _Avoid_: track, clip
 A video of the user's own, copied into the Project's `footage` folder (ADR 0017), or made ready there when this computer cannot play its kind. A Scene draws it as a **Video file**; its sound is its **Voice**.
 _Avoid_: asset, media, upload
 
+**Cut-out**:
+The person in a **Clip** without what is behind them: a see-through **Video file** beside the Clip, made on the user's computer with "Cut out the speaker" (ADR 0033), for the seconds the film uses. Its pictures have the seconds of the Clip, and the **Voice** stays the Clip's.
+_Avoid_: mask, matte, green screen
+
 **Your files**:
 What the user gives a film to be used in it: Clips, and pictures, a logo, sounds and fonts, added in a new Project or in the Library. Copied into `footage` and listed in `.kapecut/footage.json` (ADR 0017), each picture and font with a small picture of it for the Agent. A picture is used as it is; a sound becomes an **Audio file** once the film plays it.
 _Avoid_: assets, media, uploads
@@ -179,6 +183,13 @@ _Avoid_: assets, media, uploads
 **Voice**:
 The sound of a **Clip** as an **Audio file** that names its Scene. It has its start in Scene time and is heard wherever a **Strip** shows that Scene, so it is always with its picture: it moves, is cut and goes away with the Scene, and is silent on a **Hold**. A **Voice recording** is one too.
 _Avoid_: linked audio, original sound
+
+**Pause**:
+A stretch of a **Clip** in which nobody speaks, long enough to cut, also before the first word and after the last. Which stretches are one is said in `skills/kapecut/pauses.mjs` (ADR 0040).
+
+**Cut the silences**:
+The button that takes the **Pauses** out of a picked **Clip**, once they were seen on it and heard without them. The Clip is then several **Strips** in a row, and each Pause can be put back. "Silence" is in the name of this button, and of the code and the tool behind it, and nowhere else.
+_Avoid_: silence for a **Pause**, gap, dead air
 
 **Soft sound**:
 A small, quiet sound KapeCut makes itself and puts on a beat of the film, by the `kind` of the beat in `window.EVENTS` (ADR 0039). An **Audio file** in `soft-sounds/` that names its Scene, so it goes with its clip, rings out over a cut and can be moved, muted, made quieter or taken out by hand. On for a new film unless the user picks "No sound", which the **Brief** keeps.
@@ -190,6 +201,7 @@ _Avoid_: voice-over, narration
 
 **Speaker**:
 Who speaks a film: nobody, the user in a **Voice recording**, or a voice of their ElevenLabs account, their own copied one too. Picked on a new Project, kept in the **Brief** and remembered for the next (ADR 0030). In the interface it is "voice".
+Only in the button "Cut out the speaker" and its row in the panel it is the person in the picture; what that makes is a **Cut-out**.
 _Avoid_: narrator, voice-over artist, TTS
 
 **Line**:
@@ -207,6 +219,10 @@ _Avoid_: slide (that moves a thing between its neighbours), offset
 **Volume point**:
 How loud an Audio file is at one moment of it; between two the volume goes in a straight line. It stays with that moment of the sound when the sound is moved, trimmed, slipped or split. While a sound has any, they are its volume.
 _Avoid_: keyframe, automation, envelope
+
+**Down under a voice**:
+The switch of a piece of music, `down` in its entry of `audio`, by which it goes down where somebody speaks and comes back after (ADR 0043). KapeCut writes that as **Volume points** and places them again after each edit. Points the user or the AI set are left alone. On for the music of a new film.
+_Avoid_: ducking, sidechain, auto-mix
 
 **Mute, Solo, Lock**:
 The three switches of an Audio file's Lane. Mute: not heard, in the Export neither. Lock: no edit changes, moves or removes it, though it can be muted and copied. Both are kept in the Project and can be undone. Solo: only the soloed ones are heard here, for listening; it is not saved and the Export stays the same. In a Lane that several **Voices** share they are for all of them, and show half when only some are; one alone is picked and switched from the Sound menu.
@@ -230,6 +246,10 @@ _Avoid_: Claude (except for what only Claude Code has), AI, bot, model
 **Account**:
 One sign-in of an Agent. The first is the one the user's own program has. More of ChatGPT or Claude can be added in Settings, each in a folder of KapeCut's own, with a name the user gives (ADR 0035). One of each Agent is in use, and only the user changes which.
 _Avoid_: profile, login, user
+
+**Next AI**:
+The Agent that goes on in the same **Run** when the one at work is used up: the first of the user's list that can (ADR 0042). The list takes one of each maker, with the **Account** in use, and is off until turned on. In the interface it is "the next AI".
+_Avoid_: fallback, backup, failover
 
 **Crew**:
 The eight named cursors that show the Agent's work by job: scenes, layout, type, camera, light, sound, code and review. A job, not a count of AIs: one Agent may do all eight, and one member may show several cursors at once.
@@ -298,6 +318,10 @@ _Avoid_: plugin, extension, prompt pack
 **Style**:
 The copy of a Template, or of the look of a user's own reference, inside one Project, which the Agent follows for every Scene: its `style` folder. A Project has at most one. On screen it is the "look".
 _Avoid_: theme, brand kit
+
+**Brand**:
+A name, a logo for dark and for light grounds, up to six colours each with its use (ground, words, accent), a font for headlines and one for text, and a look for captions (ADR 0041). The user keeps several in Settings, one of them for new films; a film has a copy of its own, its `brand` folder, with the files of its fonts. In a film edited by hand it comes first in every list of colours and fonts, its logo first in the Library. A Style says how a film moves, a Brand with which colours, fonts and logo.
+_Avoid_: brand kit, theme, style, identity
 
 **Reference**:
 The user's own video or picture whose look they want, in the Project as hidden still pictures only (ADR 0011). The Agent writes a Style from them, with one sample Scene that the user says yes or no to in KapeCut. A Project has at most one.

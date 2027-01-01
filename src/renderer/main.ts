@@ -1,5 +1,5 @@
-import { clipName, nameClips } from './viewer/clip-name'
-import { keepHand, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
+import { clipName, goneSays, isTwin, nameClips } from './viewer/clip-name'
+import { keepHand, NEWER, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
 import { createEdits, editKey, merge, valuesAt, withChanges, type EditChanges, type Edits, type SceneEdits } from './viewer/edits'
@@ -23,10 +23,14 @@ import { exporting, exportFree, holdForTemplate, saveWaits, wireExport } from '.
 import { exportOff, sayInHeader } from './export/header-line'
 import { drawable } from './export/open-scenes'
 import { wireNotes } from './notes/notes-ui'
-import { OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
+import { look, OWN_FILES_TYPE, wirePutIn } from './by-hand/put-in'
 import { wireFiles } from './files/files-ui'
-import { FONTS } from './over/fonts'
-import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, withHand } from './over/over'
+import { brandFonts, fontsWith } from './over/fonts'
+import { captionsOf as brandCaptions } from './brand/brand'
+import { filmBrand, setFilmBrand } from './brand/film-brand'
+import { wireGiveBrand } from './brand/give-brand'
+import { logosOf, toBrand } from './brand/in-film'
+import { isOver, OVER, OVER_PAGE, OVER_STRIP, overClock, overParts, usedOf, withHand } from './over/over'
 import { wireOverEdits } from './over/over-edits'
 import { wireWordsTab } from './over/words-ui'
 import { wireOverStage } from './over/over-stage'
@@ -47,6 +51,7 @@ import { showFirst } from './timeline/to-come'
 import { wireFirst } from './timeline/first-ui'
 import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
+import { wireBrandPage } from './brand/brand-page'
 import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
 import { wireReady } from './ready/ready-ui'
@@ -64,12 +69,18 @@ import { wireMenus } from './menus/menus-ui'
 import { askName } from './menus/rename-project'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
+import type { CutOutButtons } from './by-hand/clip-controls'
+import { covers, type CutOut, type Used } from './cut-out/cut-out'
+import { wireCutOut } from './cut-out/cut-out-ui'
 import { teller, type Say } from './messages/messages-ui'
 import { wireScenes } from './scenes/scenes-ui'
 import { wireHandLost } from './timeline/hand-lost-ui'
 import { wirePartEdits } from './timeline/part-edits'
+import { wireMusicDown } from './timeline/music-down'
 import { cutWithClips } from './timeline/sound-edits'
 import { wireSelect } from './timeline/select-ui'
+import { wireSilences } from './pauses/silences-ui'
+import { pastThem, type LeftOut } from './viewer/left-out'
 import { wireTools } from './timeline/tools-ui'
 import { wireTimeline } from './timeline/timeline-ui'
 import { wireCode } from './code/code-ui'
@@ -112,6 +123,7 @@ import { wireWhatsNew } from './whats-new/whats-new-ui'
 
 fillIcons()
 wirePacks(() => checked) // before all that hear a drop
+wireBrandPage() // so does this, while it shows
 wireSkills()
 wireMenus()
 wireCrew()
@@ -283,14 +295,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       })
     }).sort((a, b) => a.at - b.at)
   }
+  /** The files of the film's Brand, for the windows that draw it out of sight. Nothing without any. */
+  const ownFonts = () => ((fonts) => (fonts.length ? { fonts } : {}))(brandFonts(filmBrand()))
   const givenNow = (file: string) => JSON.stringify([handEdits.of(file), captionsOf(file)])
   const giveEdits = (href: string) => {
     const { pathname } = new URL(href)
-    if (pathname === OVER_PAGE) return { size: project.size, edits: handEdits.of(OVER), captions: over.items(), fonts: FONTS }
+    if (pathname === OVER_PAGE) return { size: project.size, edits: handEdits.of(OVER), captions: over.items(), fonts: fontsWith(brandFonts(filmBrand())) }
     if (!pathname.startsWith('/project/')) return
     const file = decodeURIComponent(pathname.slice('/project/'.length))
-    // The fonts only for captions with a look: a Scene of an older film gets nothing new.
-    return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file), ...(readCaptionStyle(project.captions)?.look && { fonts: FONTS }) }
+    // The fonts only for captions with a look or a Brand: a Scene of an older film gets nothing new.
+    return { size: project.size, edits: handEdits.of(file), captions: captionsOf(file), ...((readCaptionStyle(project.captions)?.look || filmBrand()) && { fonts: fontsWith(brandFonts(filmBrand())) }) }
   }
   // The picture of a join, or one drawn ahead, over the pages (#107, ADR 0025).
   const joined = $('stage-join') as HTMLCanvasElement
@@ -408,7 +422,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     const res = await fetch(`/project/${WORDS}`, { cache: 'no-store' }).catch(() => null)
     words = res?.ok ? readWords(await res.text()) : {}
   }
-  kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions))
+  kapecut.captions.onHeard(() => void readWordsFile().then(showCaptions).then(() => music.place()))
   let editsBroken: string[] = []
   const readEditsFile = async () => {
     const { got, old } = await editsFile.read(async () => {
@@ -423,10 +437,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const [sayBroken, sayLost] = [news(teller({ stays: true })), news(teller())]
   const sayEdits = () => {
     // A corrected caption waits without a word while the captions are off, or its words are cut away.
-    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.startsWith('"says-') && !l.endsWith(` in ${OVER}`))
+    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.id.startsWith('says-') && l.file !== OVER)
     const skipped = [...slots.values(), ...(over.slot ? [over.slot] : [])].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
     sayBroken([...editsBroken, ...over.problems()].join('. ').slice(0, 600))
-    sayLost([...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])].join('. ').slice(0, 600))
+    sayLost([...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...goneSays(lost, pages.files())].join('. ').slice(0, 600))
   }
   // The small pictures of each Scene that was ever in the film, by Scene time, '' for one that could not be taken. v, given: the page and the edits they are
   // of. last: one of them, shown until a new one is there.
@@ -557,7 +571,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     state: (file) => {
       const slot = slots.get(file)
       if (!slot || slot.error || slot.total === undefined) return
-      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor }) }
+      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor, ...ownFonts() }) }
     },
     now: () => {
       const loop = tl.range.loop()
@@ -735,7 +749,16 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.page.frame)), fit(project.size, joined), over.slot && fit(project.size, over.slot.page.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   sounds.use(audio.context)
-  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (begins(), carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() || trial ? undefined : tl.range.loop()), () => (begins(), carried.end(), live.giveWay()), still, { past: (t) => (trial ? pastThem(trial.out, t) : t), stopped: () => trial && endTrial() }) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  // The film as it would be without some stretches of it (#135): the pictures are those of the film as it is, the sounds those of the shorter one.
+  let trial: { out: LeftOut; lanes: () => PlacedLane[]; ended: () => void } | undefined
+  const endTrial = () => {
+    const { ended } = trial!
+    trial = undefined
+    audio.leaveOut([])
+    audio.setLanes(lanesNow(), select.solo())
+    ended()
+  }
   const clockOf = (i: number) => (i === OVER_STRIP ? overClock(pages.layout.duration, project.fps) : pages.layout.clock(i))
   const hand = wirePartEdits({
     fps: project.fps,
@@ -769,6 +792,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // Things over the film, put in and taken out by hand (ADR 0031).
   const overEdits = wireOverEdits({
     size: project.size,
+    platforms: () => project.platforms ?? [],
     entries: () => project.over ?? [],
     items: over.items,
     saved: () => handEdits.saved(OVER),
@@ -805,6 +829,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     paused: () => !may.work(),
     busy: () => notes.busy(),
     say: teller(),
+    placedMusic: (sound) => music.of(sound) === 'placed',
     reveal: (i) => tl.reveal(i),
     solo: (places) => {
       audio.setSolo(places)
@@ -831,6 +856,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh()
       return says
     },
+    logo: overEdits.logo,
   })
   /** Another clip or photo in the place of the one Strip `index` shows (ADR 0031). */
   const swapClip = (index: number, what: File[] | Picked | string) =>
@@ -849,6 +875,107 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       void files.refresh()
       return shorter ? 'Swapped. The new clip is shorter, so the film is shorter too' : ''
     })
+  // The speaker without what is behind them (ADR 0033): the same clip on a page of its own, so another Strip of it keeps its background.
+  type OwnClip = { file: string; w: number; h: number; cut?: Omit<CutOut, 'of'> }
+  const ownClip = (page: string) => {
+    const own = (slots.get(page)?.page.win as { CLIP?: OwnClip } | undefined)?.CLIP
+    return own && typeof own.file === 'string' && fileKind(own.file) === 'video' ? own : undefined
+  }
+  /** What the Strips at these places use of their clip. */
+  const usedAt = (...at: number[]): Used | undefined => {
+    const plays = at.flatMap((i) => pages.layout.strips()[i]?.play ?? [])
+    return plays.length ? { from: Math.min(...plays.map((p) => p.from)), to: Math.max(...plays.map((p) => Math.max(p.end, p.from + 0.1))), fps: project.fps / Math.min(...plays.map((p) => p.speed || 1)) } : undefined
+  }
+  /** also: the other pieces of the clip, which change with it. */
+  const sameClip = async (index: number, also: number[], cut: Omit<CutOut, 'of'> | undefined, same: string) => {
+    const page = fileOf(project.scenes[index] ?? '')
+    const [own, seconds, row] = [ownClip(page), slots.get(page)?.total, pages.layout.rows()[index]]
+    if (!own || !seconds || !row) throw new Error('This clip is not in the film any more')
+    const { w, h } = own
+    await kapecut.project.swap({ mine: { file: own.file, width: w, height: h, seconds, ...(cut && { cut }) }, same, index, also, page, was: { w, h, seconds, photo: false }, at: row.end })
+    live.hand()
+    void queueSave('edits.json')
+    await queueSave('project.json')
+    select.set({ ...NONE, strip: [index] })
+    void files.refresh()
+  }
+  let cutAt: number | string = -1 // the Strip or the clip over the film the button was pressed for: another one may show the same
+  /** A clip over the film as it is now, hand edits and all. */
+  const overClip = (id: string | undefined) => ((item) => (item?.kind === 'clip' && item.file ? { ...item, file: item.file } : undefined))(withHand(over.items(), handEdits.saved(OVER), project.size).find((i) => i.id === id))
+  const clipSeconds = new Map<string, number | undefined>() // of each clip over the film: undefined until its file was looked at
+  const measured = async (file: string) => {
+    clipSeconds.set(file, clipSeconds.get(file))
+    clipSeconds.set(file, (await look(file)).seconds)
+  }
+  const usedOver = (id: string | undefined) => {
+    const [clip, seconds] = [overClip(id), clipSeconds.get(overClip(id)?.file ?? '')]
+    if (!clip || seconds === undefined) return
+    const { from, to, speed } = usedOf(clip, pages.layout.duration, seconds)
+    return { from, to, fps: project.fps / speed }
+  }
+  const cutOut = wireCutOut({
+    say: teller(),
+    ground: (page) => (page === OVER ? '' : String(givenOf(pageOf(page), 'ground', handEdits.of(page))?.color ?? '#000000')),
+    place: async ({ page, file }, { of: _, ...cut }) => {
+      if (page === OVER) {
+        if (!may.work()) throw new Error('The film cannot be changed during an Export')
+        await measured(file)
+        const fits = (id: string) => overClip(id)?.file === file && ((used) => !!used && covers(cut, used))(usedOver(id))
+        const id = typeof cutAt === 'string' && fits(cutAt) ? cutAt : over.items().find((i) => fits(i.id))?.id
+        if (!id) throw new Error('The clip was changed or taken out meanwhile')
+        return overEdits.cut(id, cut)
+      }
+      const fits = (i: number) => fileOf(project.scenes[i] ?? '') === page && ((used) => !!used && covers(cut, used))(usedAt(i))
+      const index = typeof cutAt === 'number' && fits(cutAt) ? cutAt : project.scenes.findIndex((_, i) => fits(i))
+      if (index < 0) throw new Error('The clip was changed or taken out meanwhile')
+      await sameClip(index, (await silences.pieces(index)).filter((i) => i !== index && fits(i)), cut, 'Cut out the speaker')
+    },
+  })
+  /** The Strip a Part is picked on. */
+  const stripOfPart = (part: FilmPart) => ((here) => (here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)))(select.under())
+  const speakerOver = ({ id }: FilmPart): CutOutButtons => ({
+    has: () => !!overClip(id)?.cut,
+    all: () => {
+      const clip = overClip(id)
+      if (clip?.cut && !clipSeconds.has(clip.file)) void measured(clip.file).then(() => around.again(), () => {}) // the button comes when it is wanted
+      const used = usedOver(id)
+      return !!clip?.cut && (!used || covers(clip.cut, used))
+    },
+    async cut() {
+      const file = overClip(id)?.file
+      if (!file) return
+      try {
+        await measured(file)
+      } catch (e) {
+        return say(errorText(e))
+      }
+      const used = usedOver(id)
+      if (!used) return
+      cutAt = id!
+      cutOut.start({ file, page: OVER, name: file.split('/').pop()!, ...used })
+    },
+    back: () => overEdits.cut(id!),
+  })
+  const speaker = (part: FilmPart): CutOutButtons => (isOver(part) ? speakerOver(part) : {
+    has: () => !!ownClip(part.file)?.cut,
+    all: () => {
+      const [cut, used] = [ownClip(part.file)?.cut, usedAt(stripOfPart(part))]
+      return !!cut && !!used && covers(cut, used)
+    },
+    async cut() {
+      const index = stripOfPart(part)
+      const pieces = await silences.pieces(index) // one clip to the user, so all of them
+      const [own, used] = [ownClip(part.file), usedAt(...pieces)]
+      if (!own || !used) return
+      cutAt = index
+      cutOut.start({ file: own.file, page: part.file, name: own.file.split('/').pop()!, ...used })
+    },
+    async back() {
+      const index = stripOfPart(part)
+      const also = (await silences.pieces(index)).filter((i) => i !== index)
+      await sameClip(index, also, undefined, 'Put the background back').catch((e) => say(errorText(e)))
+    },
+  })
   const endCut = () => ({ index: project.scenes.length, time: pages.layout.duration })
   const tl = wireTimeline(project.fps, tr, { list: () => project.audio, edit: (name, audio, hold) => void saveEdit(name, { audio }, hold), placed: (sound) => placedSounds([sound], pages.layout.strips(), lengthOfSound) }, {
     list: () => project.markers ?? [],
@@ -932,9 +1059,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     given: allOf,
     own: ownOf,
     clip: clipOf,
+    speaker,
     swap: (part) => {
-      const here = select.under()
-      const index = here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)
+      const index = stripOfPart(part)
       void kapecut.footage.pick('footage').then((picked) => picked && swapClip(index, picked), (e) => say(errorText(e)))
     },
     beside: (part, id) => givenOf(pageOf(part.file), id, handEdits.of(part.file)),
@@ -951,6 +1078,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     film: dress,
     total: (file) => slots.get(file)?.total,
     lengthOf: (file) => lengthOfSound(file),
+    music: { of: (sound) => music.of(sound) },
     duration: () => pages.layout.duration,
     bare: (on) => void pages.bare(on),
     playFrom: (t) => (tr.pause(), tr.seek(t), tr.play()),
@@ -962,6 +1090,27 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     about: () => `${project.size.w} x ${project.size.h}, ${project.fps} fps, ${tr.end.toFixed(2)}s`, // as the clock has it
     captions: () => (project.captions ? 'On' : 'Off'),
     toCaptions: () => panels.show('captions'),
+  })
+  const silences = wireSilences({
+    fps: project.fps,
+    key: dir,
+    select,
+    total: (file) => slots.get(file)?.total,
+    lengthOf: (file) => lengthOfSound(file),
+    scale: tl.scale,
+    hear(change, out, from, ended) {
+      tr.pause()
+      const strips = sceneLayout(pages.states(change.scenes!), project.fps).strips()
+      const sounds = (change.audio ?? project.audio).map((a) => ({ ...decoded.find((l) => l.file === a.file)!, ...a }))
+      trial = { out, lanes: () => placedLanes(sounds, strips), ended }
+      audio.leaveOut(out)
+      audio.setLanes(trial.lanes(), select.solo())
+      tr.seek(from)
+      tr.play()
+      if (!tr.playing) endTrial() // the film is loading
+    },
+    hush: () => tr.pause(),
+    say: teller(),
   })
   $('words').hidden = false
   const captionsTab = wireCaptionsTab({
@@ -978,7 +1127,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     say: teller(),
   })
   $('captions').hidden = false
-  wireWordsTab({
+  const wordsTab = wireWordsTab({
     add: (look) => overEdits.look(look),
     picture: () => void kapecut.footage.pick('footage').then((picked) => picked && putting.diskOver(picked), (e) => say(errorText(e))),
   })
@@ -1126,7 +1275,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       const small = Math.min(1, sharp ? wide / w : Math.sqrt(SMALL_ONE / (w * h)))
       const ask = (scale: number) => kapecut.ahead.draw({
         file, v: slot.v, at: sceneTime, piece: AT_WORK, quick: true, size: project.size, fps: project.fps, scale,
-        given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor },
+        given: { edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor, ...ownFonts() },
       })
       const page = slot.v + (sharp ? 0.5 : 0)
       let answer = oneSize.has(page + file) ? null : await ask(small)
@@ -1221,7 +1370,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     pen: code.caret,
   })
   live.unsaved(unsaved)
-  tl.onLaid(() => (unsaved.laid(), carried.laid()))
+  tl.onLaid(() => (unsaved.laid(), carried.laid(), silences.draw()))
   for (const id of ['timeline', 'stage']) $(id).addEventListener('pointerdown', carried.touched, { capture: true })
   const zone = wireZone({
     size: project.size,
@@ -1249,9 +1398,24 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // so a sound file saved meanwhile is never played from its old buffer. Of a clip's voice only what the film uses is decoded (voices.ts).
   let audioLoads = 0
   let decoded: Lane[] = []
+  // Music goes down where somebody speaks (ADR 0043): placed anew whenever the clips, the sounds or the words are others.
+  const music = wireMusicDown({
+    audio: () => project.audio,
+    lanes: () => decoded,
+    strips: () => (projectError || pages.laid.some((s) => !stripOf(s).off && slots.get(fileOf(s))?.total === undefined) ? undefined : pages.layout.strips()),
+    busy: () => run.working(),
+    took: (audio) => {
+      project = { ...project, audio }
+      void loadAudio(true)
+    },
+    drawn: () => controls.draw(),
+    say: teller(),
+  })
+  run.onChange(() => run.working() || void music.place())
   const lengthOfSound = (file: string) => secondsOf(decoded.find((l) => l.file === file))
   /** The sounds as they are heard now: a clip's voice wherever the Strips show it (ADR 0017). */
-  const placedLanes = () => (placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
+  const placedLanes = (sounds: readonly Lane[] = decoded, strips = pages.layout.strips()) => (placedSounds(sounds, strips, lengthOfSound) as (PlacedLane & { pace?: number })[]).map((l) => (l.pace ? { ...l, buffer: undefined, voice: undefined, ...paced.get(l.file) } : l))
+  const lanesNow = () => trial?.lanes() ?? placedLanes()
   const paced = new Map<string, Pick<Lane, 'buffer' | 'voice'>>() // voices at another speed (ADR 0031), by file: a copy each, made by main
   const pacedUses = () => new Map((placedSounds(decoded, pages.layout.strips(), lengthOfSound) as (PlacedLane & Placed)[]).flatMap((l) => (l.pace ? [[l.file, { of: l.of!, speed: l.pace }] as const] : [])))
   /** Has main make one, unless it is there. */
@@ -1280,6 +1444,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   /** The Audio files as the Export gets them, each with the length the app plays it at, so a piece and its fades end alike. Throws when one at another speed cannot be made: its file may have gone since the film played it. */
   const exportSounds = async () => {
     await audioReady
+    await music.settled()
     for (const { of, speed } of pacedUses().values()) await pace(of, speed)
     return project.audio.map((a) => ({ ...a, length: lengthOfSound(a.file) }))
   }
@@ -1294,9 +1459,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   /** Puts the sounds where they are now. A voice that is heard at other seconds joins in once those are decoded. */
   const placeSounds = async () => {
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (!(await fill())) return
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (tr.sounds) audio.play(tr.time)
   }
   // Of a voice that is heard for longer only the minutes around the playhead are decoded: as that moves on, the next ones join.
@@ -1327,8 +1492,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     tl.lanes(lanes)
     await fill()
     if (me !== audioLoads) return
-    audio.setLanes(placedLanes(), select.solo())
+    audio.setLanes(lanesNow(), select.solo())
     if (tr.sounds) audio.play(tr.time) // decoded while playing: join in at the Frame on screen
+    void music.place()
     mute.hidden = !lanes.length
     menusChanged()
   }
@@ -1338,7 +1504,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The Style's own examples are not the film's. Each page is read once, and again when it was saved.
   const isScene = new Map<string, Promise<boolean>>()
   const findSpare = async (listed: string[]) => {
-    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f))
+    const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f) && !isTwin(f, pages.files()))
     const read = (f: string) => {
       const is: Promise<boolean> = fetch(`${projectUrl(f)}?only-read`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
         .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
@@ -1350,6 +1516,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   }
   const files = wireFiles({
     dir,
+    logos: () => logosOf(filmBrand()),
+    putLogo: (file) => void putting.logo(file),
     scenes: pages.files,
     audio: () => project.audio.map((a) => a.file),
     place: (file) => inTurn(() => place(file)),
@@ -1445,6 +1613,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         begun = true
       } finally {
         void placeSounds() // the voices of clips go where their pictures are now
+        void music.place()
         over.give()
         setFilm()
         scenes.render() // even after a throw: a stale list would seek by an old Scene index
@@ -1481,7 +1650,35 @@ async function openProject(dir: string, opened: Project & { name: string }, path
 
   pages.onShow(({ scene }) => scenes.mark(scene))
 
-  const reread = () => (void queueSave('edits.json'), queueSave('project.json'))
+  // The film's own Brand (ADR 0041): what the user picks from has it first, and the pages can load its fonts.
+  const readBrand = async () => {
+    const next = await kapecut.project.brand().catch((e) => void say(`The brand of this film cannot be used. ${errorText(e)}`)) ?? null
+    if (JSON.stringify(next) === JSON.stringify(filmBrand())) return
+    setFilmBrand(next)
+    over.again()
+    showBrand()
+    void files.refresh()
+    await queueSave('brand/brand.json') // each page loads its fonts as it opens
+  }
+  const showBrand = () => (captionsTab.brand(), wordsTab.brand(), around.again(), giving.draw())
+  const GIVE = 'Use a brand' // one step for Undo, of up to three files
+  const giving = wireGiveBrand({
+    there: () => ({ over: over.items().some((i) => i.kind === 'words' || i.kind === 'shape'), captions: !!project.captions }),
+    paused: () => !may.work(),
+    say: teller(),
+    async give(id, change) {
+      const hold = crypto.randomUUID()
+      await kapecut.project.giveBrand(id, GIVE, hold)
+      await readBrand()
+      const brand = filmBrand()
+      if (!brand || !change) return
+      await over.there()
+      const edits = toBrand(withHand(over.items(), handEdits.saved(OVER), project.size), brand, project.size)
+      if (Object.keys(edits).length) await saveHandEdit(GIVE, { [OVER]: edits }, hold)
+      if (project.captions) await saveEdit(GIVE, { captions: { ...project.captions, ...brandCaptions(brand) } }, hold)
+    },
+  })
+  const reread = () => (void readBrand(), void queueSave('edits.json'), queueSave('project.json'))
   wireUndo({ paused: () => !may.work(), inTurn: scenes.inTurn, changed: () => (live.hand(), reread()), say: teller() })
   wireTools()
   wireHandLost({ inTurn: scenes.inTurn, changed: reread, say: teller() })
@@ -1496,6 +1693,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await reload(pages.lay(project.scenes), first ? carried.nothing(firstThings()) : undefined)
   })
   void filmOpen.then(() => carried.read(pages.files()), () => {}) // what each page draws now, to tell what a save changes
+  void filmOpen.then(readBrand, () => {}) // says why, when it is damaged
   void filmOpen.then(notes.resume, () => {}) // a queue that failed says so itself
   void filmOpen.then(isThere, isThere)
   void filmThere.then(() => (document.documentElement.dataset.there = ''))
@@ -1548,8 +1746,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   onSaved('film', ({ file, what, by, drawn }) => {
     // Notes never change a Scene. Main sends notes.json only when someone else (Claude) wrote it.
     if (what === 'notes') return void notes.reload().then((done) => live.saved(file, done))
+    if (file.startsWith('brand/')) void readBrand()
     isScene.delete(file) // here, as a newer save may overtake this refresh before it looks for Scenes
     void files.refresh(file) // a file added, changed or deleted
+    if (file === '.kapecut/footage.json') void music.reread()
     if (what === 'plan') return void showPlan()
     if (!drawn && !isAudio(file)) return
     byOthers ||= by === 'ai'
@@ -1563,11 +1763,12 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     await queueSave('project.json')
     while (!may.work() && !stopped()) await new Promise((r) => setTimeout(r, 500))
     if (projectError) return [{ file: 'project.json', total: null, frames: 0, faults: [{ kind: 'broken', scene: 'project.json', why: projectError }], notes: [], jumps: [], picture: null }]
+    if (ask.kind === 'silences') return silences.inWords(ask.file, ask.step)
     if (ask.kind === 'look') {
       const given = Object.fromEntries([...new Set(project.scenes.map(fileOf))].map((file) => [editKey(file), { edits: handEdits.saved(file), captions: captionsOf(file) }]))
       const lengths = Object.fromEntries(project.audio.map(({ file }) => [file, lengthOfSound(file)]).filter(([, s]) => s !== undefined)) as Record<string, number>
       looking = true
-      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths }).finally(() => (looking = false))
+      return look({ size: project.size, fps: project.fps, platforms: project.platforms ?? [], strips: pages.states(project.scenes), effects: project.effects ?? [], over: { items: over.items(), edits: handEdits.saved(OVER) }, audio: project.audio, given, lengths, ...ownFonts() }).finally(() => (looking = false))
     }
     return pages.layout.rows().map(({ file, start }): FilmList[number] => {
       const edits = handEdits.saved(file)
@@ -1670,7 +1871,7 @@ const may = stageUse(exporting, () => onStage)
 let onStage: OnStage // set as a Project opens
 
 const titleOf = (page: string) => page.replace(/^.*\//, '').replace(/\.html$/, '').replace(/[-_]+/g, ' ')
-const projectFix = (error: string): Fix => ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
+const projectFix = (error: string): Fix | undefined => error === NEWER ? undefined : ({ plain: 'Something in your film is broken, so it cannot be shown as it is now.', ask: brokenAsk('project.json', error) })
 onOurs(menusChanged)
 let copyFailed = () => {} // takes that off the header's line
 // Connect and the fix prompt: a failed copy says why in the header's message line, beside the other "could not"
@@ -1699,7 +1900,7 @@ function keepsPicture(canvas: HTMLCanvasElement) {
   }
 }
 
-function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void, onStill: (t: number) => number) {
+function wireTransport(fps: number, render: (t: number) => unknown, audio: ReturnType<typeof createAudio>, start: number, loop: () => { start: number; end: number } | undefined, onStart: () => void, onStill: (t: number) => number, { past, stopped }: { past: (t: number) => number; stopped: () => void }) {
   const scrub = $('scrub') as HTMLInputElement
   const play = $('play')
   const [time, total, frameNo, state] = ['time', 'total', 'frame-no', 'play-state'].map($)
@@ -1728,7 +1929,8 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     onStill,
     // A suspended context's clock stands still, so scheduling now would start the sound late: wait, then join in.
     onPlay: (t) => (audio.context.state === 'suspended' ? void audio.context.resume().then(() => tr.sounds && audio.play(tr.time)) : audio.play(t)),
-    onStop: () => audio.stop(),
+    onStop: () => (audio.stop(), stopped()),
+    past,
     heard: audio.heard,
     draw(t) {
       // A Scene that throws stops playback instead of leaving it stuck on Pause.
@@ -1912,6 +2114,7 @@ function showSetUp(dir: string, run: RunOf, live: ReturnType<typeof wireLive>, b
       return way === 'scratch' && wallAsked ? newFromTemplate() : undefined
     }
     await kapecut.brief.set({ way }).catch((e) => console.error('[kapecut] How the Project was begun could not be saved:', e))
+    await kapecut.brands.begin().catch((e) => say(errorText(e)))
     ;(way === 'hand' ? addFiles : $('connect')).focus()
   })
   const toEditor = async () => styled(await kapecut.templates.style().catch(() => null))
@@ -2099,6 +2302,7 @@ state
     if (project === undefined) void readProject(current).catch((e) => showError(errorText(e), 'Project error', projectFix(errorText(e)))) // now that it is known who mends it
     if (project === SET_UP) return showSetUp(current!, run, live)
     if (project && 'begun' in project) return showSetUp(current!, run, live, project.begun, await kapecut.brief.get().catch(() => null))
+    if (project) setFilmBrand(await kapecut.project.brand().catch(() => null)) // before any page asks for its fonts
     if (project) return openProject(current!, project, { session, skill }, live, run).catch((e) => showError(errorText(e), 'Project error'))
     if (project === null) {
       if (await home.show().catch(() => false)) return

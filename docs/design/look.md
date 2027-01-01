@@ -176,6 +176,18 @@ Settings itself: left nav, `Settings / <section>` header with Close, cards of ro
 right), drawn in these tokens. An option that is on or off
 (Build the film live) has the small pill switch of the Safe zone: `--accent` on, `--muted` off.
 
+### Brand (#139)
+
+What can be set at the left in cards of rows, the sample at the right: a small tall film that stays in sight while the rest scrolls, over them in a narrow window. A Brand's own colours show only in the sample, the
+swatches and the dots on its chip. The two boxes for a logo have a film's dark and light ground (`--film-ink`, `--film-cream`) in every theme. The chip that is open has the accent's edge, the one for new films a tick.
+
+### Cut the silences (#135)
+
+Under the pages of a picked clip that has a voice, one plain button. Pressed, it becomes a box on `--panel-2`: how many pauses and how much shorter in the first line, the three steps, the line that says to listen first,
+the pauses with a tick each, and one amber button, **Cut them out**. After the cut the same place lists what is out, with **Put back** on each row.
+
+On the Timeline a pause that goes is dark with amber stripes over the clip, one that stays shows the clip as it is inside a dashed line. So the two differ in more than colour. A mark is a button as high as the Strips.
+
 ### Captions in the film (#120)
 
 Drawn by `kc-parts.js`, in the film's colours and not the app's. One plate behind both rows, 86% solid, corners 0.3 of the letters' size; letters

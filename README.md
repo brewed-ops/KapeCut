@@ -110,6 +110,8 @@ A film with a voice that KapeCut has made for you needs an account at ElevenLabs
 uses them, and never pays twice for a line that has not changed. To hear your own voice, make a copy of it on their site: only of your own, or with permission.
 Your key is kept as above, and the lines of the film go to ElevenLabs. **Sound > Voice...** has a finished film spoken ([the details](docs/adr/0030-a-films-voice.md)).
 
+When one is used up, the next one can finish the film: turn it on and put them in order in **Settings > General** ([the details](docs/adr/0042-the-next-ai-goes-on.md)).
+
 The name beside **Start** and **Ask** says which one is in use, as **Settings > General** does, **Settings > Setup** lists everything KapeCut looks for.
 
 When KapeCut starts your AI, Claude, Google, and ChatGPT on a Mac, can read the Project and what they need to work, but not the rest of your home
