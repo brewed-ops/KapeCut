@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PLAN, type Ask, type Doing, type Fault, type FilmList, type Look, type Seen } from '../../renderer/agent/film'
@@ -18,12 +19,16 @@ import type { FilmVoice } from '../voice/film-voice'
 import { linesOf, type Line } from '../voice/lines'
 import { skillsSay } from '../skills'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
-import { isMuch, lookedThrough, type Clip } from '../../renderer/footage/footage'
+import { isMuch, lookedThrough, type Asset, type Clip } from '../../renderer/footage/footage'
+import { allOf, PICKS, type Picks } from '../../renderer/agent/picks'
 import { wordsIn } from '../captions'
-import { readFootage } from '../footage'
-import { dropGroup, groupsOf, layGroup, linesOf as linesOfClips } from './clip-index'
+import { readAssets, readFootage } from '../footage'
+import type { Mine } from '../own-page'
+import { chaptersOf, dropChapters, LOOK, putChapters, readChapters, type Chapter } from './chapters'
+import { dropGroup, groupsOf, layGroup, linesOf as linesOfClips, saidIn } from './clip-index'
 import { lookAtClips } from './clip-looks'
 import { dropMoments, momentsFile, MOST_MOMENTS, putMoments, readMoments, type Moment } from './moments'
+import { atMost, dropPicks, meantFor, mendPicks, MOST_PICKS, picksOf, putPicks, readPicks, wrongWith } from './picks'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
 // (no browser starts inside its sandbox, and on Windows it has no commands), so KapeCut draws the film, checks it and hands over pictures and faults.
@@ -40,6 +45,10 @@ export type Work = {
   skill?: string
   /** Runs the AI once. said: its last words. */
   round: (job: Job, text: string) => Promise<{ end: End; said: string }>
+  /** Cuts these pieces of the user's clips and photos out as Scenes, into a film that has none, without an AI. */
+  cut?: (pieces: Mine[]) => Promise<unknown>
+  /** Shows the picks to the user. Resolves to those they want, or to what they ask for in place of some. Without it the film is made from them at once. */
+  choose?: (picks: Picks, stop: AbortSignal) => Promise<{ picks: Picks; ask?: string }>
   /** The page draws and checks the film, or lists what is in it. null: it could not. */
   look: (look: Look) => Promise<Seen[] | null>
   list: () => Promise<FilmList | null>
@@ -82,32 +91,38 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       if (kept.step !== 'look') await put({ changed: true })
     } else {
       await put({ step: 'film', faults: [] })
-      await ready(o, follow)
+      const begun = (await scenesNow(project)).length ? await chaptersNow(project) : null // cut from picks already
+      if (!begun) await ready(o, follow)
       o.stop.throwIfAborted()
-      let many = ''
       const found = await readFootage(project)
-      if (isMuch(found)) {
-        const seen = await goThrough(found)
-        if ('kind' in seen) return over(seen)
-        many = `\nThe user's clips are many. The good moments of all of them are in \`${seen.text}\`: read that in place of pictures of the clips.`
-      }
-      let text = prompt + many
-      if (await o.voice?.of(project)) {
-        if (!(await o.voice!.written(project))) {
-          const { end } = await round('film', (await linesPrompt(o)) + many)
-          if (end.kind !== 'done') return over(end)
+      const seen = !begun && isMuch(found) ? await goThrough(found) : null
+      if (seen && 'kind' in seen) return over(seen)
+      const cuts = begun ?? (seen && o.cut && !follow && !(await o.voice?.of(project)) && (await noScenes(project)) ? await cutOut(found, seen.text) : null)
+      if (cuts && 'kind' in cuts) return over(cuts)
+      if (cuts) {
+        const end = await addChapters(cuts)
+        if (end) return over(end)
+      } else {
+        if (seen) o.doing('film')
+        const many = seen ? `\nThe user's clips are many. The good moments of all of them are in \`${seen.text}\`: read that in place of pictures of the clips.` : ''
+        let text = prompt + many
+        if (await o.voice?.of(project)) {
+          if (!(await o.voice!.written(project))) {
+            const { end } = await round('film', (await linesPrompt(o)) + many)
+            if (end.kind !== 'done') return over(end)
+          }
+          const spoken = await speak(!(await scenesNow(project)).length)
+          if ('kind' in spoken) return over(spoken)
+          if (await o.voice!.written(project)) text += '\nThe film has a voice, which is made already: follow "A film with a voice" in the instructions.'
         }
-        const spoken = await speak(!(await scenesNow(project)).length)
-        if ('kind' in spoken) return over(spoken)
-        if (await o.voice!.written(project)) text += '\nThe film has a voice, which is made already: follow "A film with a voice" in the instructions.'
+        const { end, said: last } = await round('film', text)
+        if (end.kind !== 'done') return over(end)
+        said = last
+        const cut = await readable()
+        if (cut) return over(cut)
+        if (!(await scenesNow(project)).length) return over(DONE)
+        if (await captionsAsTold(project)) o.refused?.()
       }
-      const { end, said: last } = await round('film', text)
-      if (end.kind !== 'done') return over(end)
-      said = last
-      const cut = await readable()
-      if (cut) return over(cut)
-      if (!(await scenesNow(project)).length) return over(DONE)
-      if (await captionsAsTold(project)) o.refused?.()
       await put({ step: 'look' })
     }
   }
@@ -182,8 +197,77 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       }
     }
     await dropGroup(project)
-    o.doing('film')
     return { text: await putMoments(project, clips, moments, words, (file) => looked.get(file)?.filmed) }
+  }
+  /** Has the AI pick moments, shows them to the user and cuts the film from them, without an AI (#152). Resolves to its chapters, to how it ended, or to null when nothing came of the picks: then the AI makes the film as any other. */
+  async function cutOut(found: Clip[], moments: string): Promise<Chapter[] | End | null> {
+    await dropChapters(project)
+    const photos = (await readAssets(project)).filter((f) => f.kind === 'image' && !f.logo) as Extract<Asset, { kind: 'image' }>[]
+    const names = photos.map((f) => f.file)
+    const words = await wordsIn(project)
+    const of = meantFor((await readBrief(project))?.notes ?? '', [...found.map((c) => c.file), ...names])
+    /** asked: what the user wants in place of some. */
+    const pick = async (asked?: string): Promise<Picks | End | null> => {
+      let [wrong, best]: [string, Picks | null] = ['', null]
+      if (!asked) await dropPicks(project)
+      for (let tries = 0; tries < 2; tries++) {
+        o.stop.throwIfAborted()
+        o.doing('picks')
+        const { end } = await round('film', await instructions(skill, 'picks.md', JSON.stringify({ moments, write: PICKS, most: MOST_PICKS, ...(photos.length && { photos: names }), ...(wrong && { wrong }), ...(asked && { asked }) })))
+        const wrote = await readPicks(project, found, names)
+        const now = wrote && mendPicks(wrote, found, words)
+        wrong = wrongWith(now)
+        if (now && allOf(now).length) await putPicks(project, (best = now), of)
+        if (end.kind !== 'done' && !(end.kind === 'plan-used-up' && best && !wrong)) return end // with good picks the film can be cut all the same
+        if (!wrong) break
+      }
+      return best
+    }
+    let picks = await readPicks(project, found, names, of) // those of a run that was cut short
+    if (!picks) {
+      const now = await pick()
+      if (!now || 'kind' in now) return now
+      picks = now
+    }
+    while (o.choose) {
+      o.stop.throwIfAborted()
+      o.doing('choose')
+      const { picks: wants, ask } = await o.choose(picks, o.stop)
+      await putPicks(project, (picks = mendPicks(picksOf(wants, found, names) ?? picks, found, words)), of)
+      if (ask) {
+        const now = await pick(ask)
+        if (now && 'kind' in now) return now
+        picks = now ?? picks
+      } else if (allOf(picks).length) break
+    }
+    o.stop.throwIfAborted()
+    picks = atMost(picks)
+    const sizes = new Map([...photos.map((f) => ({ ...f, seconds: 0 })), ...found].map(({ file, width, height, seconds }) => [file, { file, width, height, seconds }]))
+    await o.cut!(allOf(picks).map(({ file, from, to, silent }) => ({ ...sizes.get(file)!, from, to, silent })))
+    const chapters = chaptersOf(picks, await scenesNow(project))
+    await putChapters(project, chapters)
+    if (await captionsAsTold(project)) o.refused?.()
+    return chapters
+  }
+  /** Has the AI make more than cuts of each chapter it did not do yet. Resolves to how it ended when it was not done: the film plays as it is. */
+  async function addChapters(chapters: Chapter[]): Promise<End | null> {
+    for (const [i, chapter] of chapters.entries()) {
+      if (chapter.done) continue
+      o.stop.throwIfAborted()
+      const there = await scenesNow(project)
+      const scenes = chapter.scenes.filter((s) => there.includes(s.scene)) // the user may have taken some out
+      if (scenes.length) {
+        o.doing('chapters', undefined, chapters.length > 1 ? `Chapter ${i + 1} of ${chapters.length}: ${chapter.name}.` : '')
+        const { end, said: last } = await round('film', await chapterPrompt(o, { ...chapter, scenes }, i + 1, chapters.length))
+        if (end.kind !== 'done') return end
+        said = last || said
+        const cut = await readable()
+        if (cut) return cut
+      }
+      chapter.done = true
+      await putChapters(project, chapters)
+    }
+    return null
   }
   /** Has the lines of the plan said that are new. Resolves to the Scenes that have another voice now, or to how it ended when it could not be. */
   async function speak(anew: boolean): Promise<string[] | End> {
@@ -245,13 +329,23 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       const faults = [...seen.flatMap((s) => s.faults), ...((await o.voice?.faults(project, seen)) ?? []), ...(follow && whole ? cutFaults((await o.voice?.of(project)) ? { ...follow, plan: longer(follow.plan, linesOf(await readJson(join(project, PLAN)))) } : follow, seen) : [])]
       const news = all ? faults : faults.filter((f) => !known.has(same(f)))
       if (i >= rounds || (!news.length && (!all || i))) return await put({ faults, changed: undefined, ...(all && { step: 'done' }) }), await o.sounds?.lay(project, seen).catch(noSounds), 'looked'
-      await layOut(project, seen, faults, all && !i ? null : new Set(news.map((f) => f.scene)))
+      const ours = new Set((all ? await readChapters(project) : null)?.flatMap((c) => c.scenes.map((s) => s.scene)) ?? []) // cut by KapeCut: a look at each of a hundred costs the user, and shows their own clips
+      const only = all && !i ? (ours.size ? new Set([...seen.map((s) => s.file).filter((f, at) => !at || !ours.has(f)), ...faults.map((f) => f.scene)]) : null) : new Set(news.map((f) => f.scene))
+      await layOut(project, seen, faults, only)
       o.doing('fixes')
       const { end, said: last } = await round('look', await instructions(o.skill, 'look.md', `This is look ${i + 1} of at most ${rounds}.${news.length ? ` KapeCut found ${news.length} fault${news.length > 1 ? 's' : ''}.` : ' KapeCut found no fault.'}${all ? '' : ' Only a small change was asked for: put right what it broke, skip step 3, and end with one short sentence.'}`))
       if (end.kind !== 'done') return end
       if (all && last) said = last
     }
   }
+}
+/** The chapters of a film that was cut from picks, also when KapeCut was closed right after the cut. */
+async function chaptersNow(project: string): Promise<Chapter[] | null> {
+  const has = await readChapters(project)
+  if (has) return has
+  const [clips, photos, scenes] = [await readFootage(project), (await readAssets(project)).map((f) => f.file), await scenesNow(project)]
+  const picks = await readPicks(project, clips, photos)
+  return picks && allOf(picks).length === scenes.length ? chaptersOf(picks, scenes) : null
 }
 const noSounds = (e: unknown) => console.error('[kapecut] The soft sounds could not be put in the film:', e) // it is a film without them, too
 const same = (f: Fault) => `${f.kind} ${f.scene}`
@@ -352,6 +446,27 @@ async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime' 
   const about = { ...(await freeOf(o.project)), ...(film ? { film } : { film: await scenesNow(o.project) }), ...(ask.scene && { 'on screen': { scene: ask.scene, second: ask.sceneTime } }), ...(ask.picked && { picked: ask.picked }) }
   return instructions(o.skill, 'change.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}The film now: ${JSON.stringify(about)}\n\nThe request: ${JSON.stringify(ask.text)}`)
 }
+
+/** All that one chapter needs to know, so the AI reads nothing of the others (#152). */
+async function chapterPrompt(o: Work, { name, scenes }: Chapter, n: number, of: number) {
+  const [film, words, clips, files] = [await o.list(), await wordsIn(o.project), await readFootage(o.project), await readAssets(o.project)]
+  const about = {
+    chapter: n, of, name, ...(n === of && { last: true }),
+    ...(await freeOf(o.project)),
+    captions: (await captionsNow(o.project))?.startsWith('{') ?? false,
+    look: { file: LOOK, there: existsSync(join(o.project, LOOK)) },
+    music: files.flatMap((f) => (f.kind === 'sound' && !f.voice ? [{ file: f.file, seconds: f.seconds }] : [])),
+    'the film lasts': film ? round2(film.reduce((end, s) => Math.max(end, s.from + s.seconds), 0)) : undefined,
+    scenes: scenes.map(({ scene, file, from, to, why }) => {
+      const at = film?.find((s) => s.scene === scene)
+      const voice = clips.find((c) => c.file === file)?.voice
+      const says = voice && Object.hasOwn(words, voice) ? saidIn(words[voice], from, to) : ''
+      return { scene, file, from, to, ...(at && { at: round2(at.from), until: round2(at.from + at.seconds) }), why, ...(says && { says }) }
+    }),
+  }
+  return instructions(o.skill, 'chapter.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}${JSON.stringify(about)}`)
+}
+const round2 = (t: number) => Math.round(t * 100) / 100
 
 /** Has the AI write what the voice says, and nothing else yet: how long it takes to say sets how long each Scene is. */
 const linesPrompt = (o: Work) => instructions(o.skill, 'voice.md', o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}` : '')

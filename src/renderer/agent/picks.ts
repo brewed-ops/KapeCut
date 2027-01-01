@@ -15,3 +15,26 @@ export const PICKS = '.kapecut/picks.json'
 export const lengthOf = (picks: readonly Pick[]) => picks.reduce((sum, p) => sum + (p.out ? 0 : p.to - p.from), 0)
 /** Those that come in the film, in order. */
 export const allOf = ({ chapters }: Picks): Pick[] => chapters.flatMap((c) => c.picks.filter((p) => !p.out))
+
+/** Where a small picture of a pick is in the Project: a file of its own, or one of several that stand one under the other. */
+export type Still = { url: string; tall: boolean; row?: number; rows?: number }
+/** The picks as they wait for the user. wait: ms until the film is made by itself, null once they changed something. stills: by file and second. voices: the sound of each clip. */
+export type Shown = { picks: Picks; wait: number | null; stills: Record<string, Still>; voices: Record<string, string> }
+
+/** Moves one a place on or back, also into the next chapter. Those that are out are stepped over as they are seen: each has its place. */
+export function movePick(picks: Picks, chapter: number, at: number, by: 1 | -1): { picks: Picks; chapter: number; at: number } | null {
+  const chapters = picks.chapters.map((c) => ({ ...c, picks: [...c.picks] }))
+  const to = at + by
+  const inside = to >= 0 && to < chapters[chapter].picks.length
+  if (!inside && !chapters[chapter + by]) return null
+  const [one] = chapters[chapter].picks.splice(at, 1)
+  const [c, i] = inside ? [chapter, to] : [chapter + by, by > 0 ? 0 : chapters[chapter + by].picks.length]
+  chapters[c].picks.splice(i, 0, one)
+  return { picks: { ...picks, chapters }, chapter: c, at: i }
+}
+/** "24 moments, 2:14 long" */
+export function picksSay(picks: Picks) {
+  const all = allOf(picks)
+  const s = Math.round(lengthOf(all))
+  return all.length ? `${all.length} moment${all.length > 1 ? 's' : ''}, ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} long` : 'Nothing is left. Put one back, or ask for others.'
+}

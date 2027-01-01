@@ -29,7 +29,7 @@ const SIGN = { w: 16, h: 9 } // what a picture is compared by
 const DARK = { mean: 32, top: 90 }
 const SOFT = 0.3 // how much of its edges is sharp
 const PLAIN = 6 // with less contrast than this nobody can tell whether it is sharp
-const SHAKES = 0.006
+const SHAKES = 0.015 // a hand that shakes is over 0.05, a camera that moves evenly under 0.006
 const MOVES = 1.2
 
 export const MARKS = ['empty', 'borders', 'dark', 'blurred', 'shaky', 'still'] as const
@@ -149,7 +149,7 @@ export async function lookAtClip(path: string, clip: Pick<Clip, 'seconds' | 'wid
   const count = Math.max(1, Math.round(clip.seconds / unit))
   type Seen = ReturnType<typeof measure> & { at: number; rgb: Buffer }
   const look = async (keys: boolean) => {
-    const best: (Seen | undefined)[] = Array(count)
+    const best: (Seen | undefined)[] = Array(count).fill(undefined) // no holes: a file can have no whole picture for a while
     let [n, different] = [0, 0]
     let last: Uint8Array | undefined
     const better = (a: Seen, b?: Seen) => !b || (b.empty && !a.empty) || (b.dark && !a.dark) || (a.empty === b.empty && a.dark === b.dark && (a.sharp ?? 0) > (b.sharp ?? 0) * 1.1)
@@ -216,7 +216,7 @@ const homeOf = (project: string) => join(hiddenHome(project), HOME)
 export const picturesOf = (project: string, file: string) => join(homeOf(project), `${nameOf(file)}.jpg`)
 
 /** What is known of a clip already, null when nobody looked at this very file yet. */
-async function known(project: string, { file }: Clip): Promise<Looked | null> {
+export async function lookedAt(project: string, { file }: Clip): Promise<Looked | null> {
   const [found, json, pictures] = await Promise.all([stat(join(project, file)).catch(() => null), readJson(join(homeOf(project), `${nameOf(file)}.json`)), stat(picturesOf(project, file)).catch(() => null)])
   const { version, bytes, when, stretches, filmed, speaks } = fieldsOf(json)
   if (!found || !pictures || version !== VERSION || bytes !== found.size || when !== found.mtimeMs || !Array.isArray(stretches)) return null
@@ -233,7 +233,7 @@ export async function lookAtClips(project: string, clips: Clip[], stop: AbortSig
   for (const [i, clip] of clips.entries()) {
     stop.throwIfAborted()
     at(i)
-    const had = await known(project, clip)
+    const had = await lookedAt(project, clip)
     if (had) {
       all.set(clip.file, had)
       continue

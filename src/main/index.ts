@@ -681,6 +681,11 @@ app.whenReady().then(async () => {
     see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
     // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer. Of many clips they say what is worth showing, so those get more.
     heard: async (stop, much) => (await words.want(), words.soon(much ? 60 * 60_000 : 60_000, stop)),
+    cut: async (project, pieces) => {
+      const voices = new Map((await readFootage(project)).flatMap((c) => (c.voice ? [[c.file, c.voice] as const] : [])))
+      await putIn(project, { mine: pieces, index: 0, at: 0 }, voices, join(__dirname, '../../skills/kapecut/kc-parts.js'))
+      if (project === projectDir) tell(contents, 'fileSaved', savedNews('project.json', 'ai')!)
+    },
     refused: () => words.refuse(),
     told: (asks) => tell(contents, 'agent:asks', asks),
     edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),

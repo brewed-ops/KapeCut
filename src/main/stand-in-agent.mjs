@@ -100,7 +100,7 @@ if (process.argv[2] === 'app-server' || process.argv.includes('--input-format'))
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
-const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : text.startsWith('# Go through the clips') ? 'clip' : ''
+const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : text.startsWith('# Go through the clips') ? 'clip' : text.startsWith('# Pick the moments') ? 'pick' : text.startsWith('# One chapter') ? 'chapter' : ''
 if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
 else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
@@ -170,6 +170,35 @@ const plays = {
     const clips = [...readFileSync(file, 'utf8').matchAll(/^"(.+?)" ([\d.]+) s/gm)]
     mkdirSync(dirname(write), { recursive: true })
     writeFileSync(write, JSON.stringify({ version: 1, moments: clips.map(([, file, seconds], i) => ({ file, from: 0, to: Math.min(4, Number(seconds)), shows: `Moment ${i + 1} of part ${part}`, good: 3, reason: i ? 'funny' : 'opening' })) }))
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Picks the first two seconds of every moment, in chapters of five; with long.txt too much of it the first time, and with what was asked for only the first three.
+  async pick() {
+    const { moments, write, wrong, asked } = JSON.parse(text.slice(text.lastIndexOf('\n{"moments"')))
+    say(started)
+    const all = []
+    let file
+    for (const line of readFileSync(moments, 'utf8').split('\n')) {
+      if (line.startsWith('"')) file = JSON.parse(/^".+?"(?= )/.exec(line)[0])
+      const [, from, to] = /^([\d.]+) to ([\d.]+), good/.exec(line) ?? []
+      if (to) all.push({ file, from: Number(from), to: existsSync('long.txt') && !wrong ? Number(to) : Math.min(Number(to), Number(from) + 2), why: `Moment ${all.length + 1}`, reason: all.length ? 'story' : 'opening' })
+    }
+    const picks = asked ? all.slice(0, 3) : [...all]
+    const chapters = []
+    while (picks.length) chapters.push({ name: `Day ${chapters.length + 1}`, picks: picks.splice(0, 5) })
+    writeFileSync(write, JSON.stringify({ version: 1, seconds: (asked ? 3 : all.length) * 2, chapters }))
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Lays the name of its chapter over it; with used-up.txt there is no plan left from the second on.
+  async chapter() {
+    const { chapter, name, look, scenes } = JSON.parse(text.slice(text.lastIndexOf('\n{"chapter"')))
+    if (chapter > 1 && existsSync('used-up.txt')) return plays['used-up']()
+    say(started)
+    if (!look.there) writeFileSync(look.file, 'Words in white.')
+    const film = JSON.parse(readFileSync('project.json', 'utf8'))
+    const at = scenes[0].at ?? 0
+    writeFileSync('project.json', JSON.stringify({ ...film, over: [...(film.over ?? []), { id: `title-${chapter}`, kind: 'words', text: name, from: at, to: at + 1.5, x: 100, y: 100, w: 400, h: 100, size: 60 }] }))
+    say({ type: 'assistant', message: { content: [{ type: 'text', text: `Chapter ${chapter} has a title.` }] } })
     say({ type: 'result', subtype: 'success', is_error: false })
   },
   // Writes what the voice says: the words of the user, and in line.txt others.

@@ -279,8 +279,8 @@ export function saveEdit(dir: string, edit: unknown): Promise<boolean> {
 
 const MAX_PUT = 200 // clips and photos at once
 const isMine = (dir: string, m: unknown): m is Mine => {
-  const { file, width, height, seconds } = (m ?? {}) as Partial<Mine>
-  return typeof file === 'string' && !!file && staysUnder(dir, join(dir, file)) && !!statSync(join(dir, file), { throwIfNoEntry: false })?.isFile() && [width, height].every((n) => Number.isFinite(n) && n! > 0) && Number.isFinite(seconds) && seconds! >= 0
+  const { file, width, height, seconds, from = 0, to = 1 } = (m ?? {}) as Partial<Mine>
+  return typeof file === 'string' && !!file && staysUnder(dir, join(dir, file)) && !!statSync(join(dir, file), { throwIfNoEntry: false })?.isFile() && [width, height].every((n) => Number.isFinite(n) && n! > 0) && Number.isFinite(seconds) && seconds! >= 0 && Number.isFinite(from) && Number.isFinite(to) && from >= 0 && from < to
 }
 /** A page of its own for this clip or photo, under the first name like it that is free. */
 async function writePage(dir: string, mine: Mine, size: { w: number; h: number }): Promise<string> {
@@ -336,9 +336,9 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
         await orGone(beside, copyFile(helper, beside, constants.COPYFILE_EXCL)).finally(() => forgetCopied(beside))
       }
       for (const m of all) pages.push(await writePage(dir, m, size))
-      const entries: SceneEntry[] = all.map((m, i) => (m.seconds ? pages[i] : { file: pages[i], to: PHOTO_SECONDS }))
+      const entries: SceneEntry[] = all.map((m, i) => (m.to !== undefined ? { file: pages[i], ...(m.from && { from: m.from }), to: m.to } : m.seconds ? pages[i] : { file: pages[i], to: PHOTO_SECONDS }))
       const own: Audio[] = all.flatMap((m, i) => {
-        const voice = m.seconds ? voices.get(m.file) : undefined
+        const voice = m.seconds && !m.silent ? voices.get(m.file) : undefined
         return voice ? [{ file: voice, scene: pages[i], part: 'clip', start: 0, volume: 1, soft: true }] : []
       })
       const sounds: Audio[] = [...own, ...(along as string[]).map((file) => ({ file, start: start ? 0 : Math.max(0, at as number), volume: 1 }))]
@@ -353,7 +353,7 @@ export function putIn(dir: string, given: unknown, voices: ReadonlyMap<string, s
         return { first: 0, count: entries.length }
       }
       let first = 0
-      const by = all.reduce((sum, m) => sum + (m.seconds || PHOTO_SECONDS), 0)
+      const by = all.reduce((sum, m) => sum + (m.to !== undefined ? m.to - (m.from ?? 0) : m.seconds || PHOTO_SECONDS), 0)
       const going = await goingAlong(dir, [{ at: at as number, by }])
       await editProject(dir, (json) => {
         const { scenes } = parseProject(json)

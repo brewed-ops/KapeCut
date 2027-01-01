@@ -46,6 +46,11 @@ test('a clip is looked at once: dark, blurred, still and empty are told, and a f
   expect(statSync(kept).mtimeMs).not.toBe(was)
   expect(existsSync(join(dir, '.kapecut/looked/dark.mp4.jpg'))).toBe(false) // the clip is not in the film any more
 })
+test('a clip with whole pictures only now and then is looked at too', async () => {
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-t', '40', '-i', 'testsrc2=s=320x180:r=10', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '85', '-keyint_min', '85', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', join(dir, 'footage/rare.mp4')], { timeout: 30_000 })
+  const looked = (await lookAtClips(dir, [clip('rare', 40)], never)).get('footage/rare.mp4')
+  expect(looked!.stretches.at(-1)!.to).toBe(40)
+})
 test('stopped in the middle, what was looked at is kept', async () => {
   for (const n of ['a', 'b']) make(n, 'testsrc2=s=320x180:r=30', 4)
   const stop = new AbortController()

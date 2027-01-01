@@ -1,8 +1,8 @@
 import { boxFor, fitFor, PHOTO_LENGTH } from '../renderer/by-hand/place'
 import type { Size } from '../renderer/viewer/project'
 
-/** A clip or a photo of the user's own, as the page saw it. seconds: how long the clip is; 0 for a photo. */
-export type Mine = { file: string; width: number; height: number; seconds: number }
+/** A clip or a photo of the user's own, as the page saw it. seconds: how long the clip is; 0 for a photo. from, to: only that piece of it (of a photo: how long). silent: without its voice. */
+export type Mine = { file: string; width: number; height: number; seconds: number; from?: number; to?: number; silent?: boolean }
 
 const text = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c') // in a page it can end no script
 
