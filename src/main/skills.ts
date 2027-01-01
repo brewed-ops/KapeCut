@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writ
 import { basename, dirname, extname, join } from 'node:path'
 import { fileKind } from '../renderer/files/kind'
 import { plainLine } from '../renderer/style/template'
-import { MOST_SKILLS, type Added, type Skill } from '../renderer/skills/skills'
+import { counted, MOST_SKILLS, type Added, type Skill } from '../renderer/skills/skills'
 import { hiddenHome, inLine } from './brief'
 import { staysUnder } from './file-under'
 import { listFiles } from './project-files'
@@ -15,6 +15,8 @@ import { isPlainPath, LIMITS as ZIP, readZip, shown } from './zip'
 
 export const SKILLS = '.kapecut/skills'
 const CARD = 'SKILL.md'
+/** The folders of those that come with KapeCut, in resources/skills and in a film alike. Nobody has one until they pick it. */
+const READY = ['hyperframes-motion']
 const MB = 2 ** 20
 /** files, one, all: of what is taken. seen: of what is looked at, so that a wrong folder is not walked whole. */
 export const LIMITS = { files: 300, one: 20 * MB, all: 50 * MB, seen: 5000 }
@@ -71,8 +73,12 @@ async function skillsIn(root: string, links: boolean): Promise<(Skill & { dir: s
 /** Those of the film, in the order of their names. Anyone can write there, so no more than a film may have. */
 export async function skillsOf(project: string): Promise<Skill[]> {
   if (!staysUnder(project, join(project, SKILLS))) return []
-  return (await skillsIn(join(project, SKILLS), false)).slice(0, MOST_SKILLS).map(({ id, name, about }) => ({ id, name, about }))
+  let more = MOST_SKILLS
+  return (await skillsIn(join(project, SKILLS), false)).flatMap(({ id, name, about }) => (READY.includes(id) ? [{ id, name, about, ready: true as const }] : more-- > 0 ? [{ id, name, about }] : []))
 }
+
+/** Those that come with KapeCut. root: where they are in the app. */
+export const skillsReady = async (root: string): Promise<(Skill & { dir: string })[]> => (await skillsIn(root, false)).filter((s) => READY.includes(s.id)).map((s) => ({ ...s, id: `ready/${s.id}`, ready: true }))
 
 /** Those on this computer. KapeCut's own is no choice: the AI has it anyway. */
 export async function skillsHere(home: string): Promise<(Skill & { dir: string })[]> {
@@ -165,11 +171,11 @@ export async function isSkill(path: string): Promise<boolean> {
   }
 }
 
-/** Copies the skill at path into the film: a folder, a zip or a text. Any failure leaves nothing of it. */
-export const addSkill = (project: string, path: string): Promise<Added> =>
+/** Copies the skill at path into the film: a folder, a zip or a text. Any failure leaves nothing of it. ready: it comes with KapeCut. */
+export const addSkill = (project: string, path: string, ready = false): Promise<Added> =>
   inLine(async () => {
     const has = await skillsOf(project)
-    if (has.length >= MOST_SKILLS) throw new Error(`A film can have ${MOST_SKILLS} skills at most. Take one off first`)
+    if (!ready && counted(has) >= MOST_SKILLS) throw new Error(`A film can have ${MOST_SKILLS} skills at most. Take one off first`)
     const s = await stat(path).catch(() => null)
     if (!s) throw new Error('That is not there any more')
     const from = s.isDirectory() ? fromFolder : /\.(zip|skill)$/i.test(path) ? fromZip : /\.(md|markdown)$/i.test(path) ? fromText : null
@@ -197,6 +203,7 @@ export const addSkill = (project: string, path: string): Promise<Added> =>
       }
       const plain = slug(card.name, 'skill').slice(0, 60).replace(/-$/, '')
       let id = plain
+      if (!ready && READY.includes(id)) id += '-own' // that place is kept
       for (let i = 2; await lstat(join(home, id)).catch(() => null); i++) id = `${plain}-${i}`
       await rename(stage, join(home, id))
       return { name: card.name, left: left.slice(0, 20).map(shown) }

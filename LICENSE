@@ -85,6 +85,9 @@ are under the licence in that file, not the terms above, and the credit in their
 says who made them. For Stickman Video Director (MIT License, Copyright (c) 2026 Stickman Video
 Director contributors) the notice is also in resources/licences/templates.
 
+The guide in resources/skills/hyperframes-motion is adapted from HyperFrames by HeyGen and is
+under the Apache License 2.0, not the terms above: see the NOTICE.txt and LICENSE.txt in it.
+
 The fonts in src/renderer/styles/fonts (Archivo Black, Geist, Geist Mono) are under
 the SIL Open Font License 1.1, not the terms above; their licence texts are the
 OFL-*.txt files beside them.

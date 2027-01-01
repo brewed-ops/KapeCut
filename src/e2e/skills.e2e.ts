@@ -52,6 +52,18 @@ test('a skill comes in each way, stays with the film, and the AI is told of it a
 
     // On this computer: no question
     await page.getByRole('button', { name: 'Add a skill' }).click()
+    // The one that comes with KapeCut: there to pick, and gone again with one press
+    const ours = list.getByRole('list', { name: 'Ready in KapeCut' }).getByRole('button', { name: 'HyperFrames motion' })
+    await ours.click()
+    await expect(says).toHaveText('Skill: HyperFrames motion')
+    await expect(ours).toBeHidden()
+    expect(there()).toEqual(['hyperframes-motion'])
+    await expect(trust).toBeHidden()
+    await page.screenshot({ path: '.scratch/motion-on.png' })
+    await list.getByRole('button', { name: 'Take off HyperFrames motion' }).click()
+    await expect(says).toHaveText('No skill added.')
+    await expect(ours).toBeVisible()
+    await page.screenshot({ path: '.scratch/motion-off.png' })
     await expect(list.getByRole('button', { name: 'wash' })).toBeVisible()
     await expect(list.getByRole('button', { name: 'kapecut' })).toHaveCount(0)
     await list.getByRole('button', { name: 'ink' }).click()

@@ -2,6 +2,26 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## 0.2.4 - 2027-01-01
+
+- **KapeCut gets itself ready first.** On the first start you see what it downloads and how far it is. It then reads a short video of its own, so you know that it works before you make a film.
+- **It always uses its own video tools,** not an older one on your computer, which could fail on a good video. It downloads them once.
+- **When something does not work, it says what.** Press **Try again**, or **Copy details** and send them to us. You can check again any time under Settings, Setup.
+
+## 0.2.3 - 2027-01-01
+
+### New
+
+- **HyperFrames motion.** A ready-made skill for smoother moves and better timing. Press **Add a skill** and pick it under **Ready in KapeCut**. It is off until you pick it, and it takes none of your five skills.
+
+### Fixed
+
+- **"This video is broken" when it is not.** When the video tool on your computer cannot read a video, KapeCut gets its own and tries again by itself. If it still fails, it says why.
+- **Films with many large clips open faster and play smoother,** also while your AI is at work.
+- **Captions keep downloading when your internet drops,** and go on from where they were.
+- **Google Antigravity on Windows** no longer says that the sign-in was not finished when it was. If your computer did not keep it, KapeCut asks you to sign in once more.
+- **Videos with more than one audio track** are heard in full. Add the video again if its voice was missing.
+
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.

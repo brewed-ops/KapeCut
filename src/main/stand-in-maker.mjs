@@ -8,10 +8,12 @@ import { createInterface } from 'node:readline'
 
 const home = process.env.STAND_IN_HOME
 const [agent, ...args] = process.argv.slice(2)
-const own = process.env[agent === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'] || home // another account has a folder of its own
+const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
+// file: Google's keeps the sign-in in the home it was started with, as the system has no place for it (#149).
+const inHome = agent === 'agy' && read(join(home, 'how-login.txt')) === 'file' && (process.env.USERPROFILE || process.env.HOME)
+const own = inHome || process.env[agent === 'claude' ? 'CLAUDE_CONFIG_DIR' : 'CODEX_HOME'] || home // another account has a folder of its own
 const signed = join(own, `${agent}-signed-in.txt`)
 const mail = join(own, `${agent}-email.txt`)
-const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8').trim() : '')
 if (args.at(-1) === '--version') {
   console.log(agent === 'codex' ? `codex-cli ${read(join(home, 'codex-version.txt')) || '0.178.0'}` : '2.1.358 (Claude Code)')
   process.exit(0)

@@ -67,6 +67,39 @@ test('what the AI keeps for itself opens no Scene again; a file a Scene has aske
   }
 })
 
+test('a Scene page the AI saves a few times before it is in the film opens no other Scene again (#150)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
+  const put = (file: string, text: string) => writeFileSync(join(dir, file), text)
+  const film = (...scenes: string[]) => put('project.json', JSON.stringify({ size: { w: 200, h: 200 }, fps: 30, scenes }))
+  film('a.html')
+  put('kc.js', helper('paint', '#ff0000'))
+  put('a.html', sceneHtml('paint'))
+  put('b.html', sceneHtml('paint'))
+  const { app, page } = await launch({ project: dir })
+  type Marked = Window & { old?: boolean }
+  const a = (mark = false) => page.evaluate((mark) => {
+    const win = document.querySelector<HTMLIFrameElement>('iframe[data-scene="a.html"]')!.contentWindow as Marked
+    return !!(mark ? (win.old = true) : win.old)
+  }, mark)
+  const listed = page.locator('#scene-list li')
+  try {
+    await a(true)
+    await page.locator('#files-all').click()
+    for (const round of [1, 2]) {
+      put('b.html', `${sceneHtml('paint')}<!-- ${round} -->`)
+      put(`heard-${round}.md`, '') // told after it
+      await expect(page.locator(`#file-list li[data-file="heard-${round}.md"]`)).toBeVisible()
+    }
+    film('a.html', 'b.html')
+    await expect(page.locator('iframe[data-scene]')).toHaveCount(2)
+    await expect(listed).toHaveCount(2)
+    expect(await a()).toBe(true)
+  } finally {
+    await app.close()
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('a saved Scene that is not on screen draws nothing on the one that is', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kapecut-e2e-'))
   const put = (file: string, text: string) => writeFileSync(join(dir, file), text)

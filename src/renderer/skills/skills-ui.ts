@@ -3,7 +3,7 @@ import { atWork } from '../connect/ais'
 import { nameOf } from '../connect/words'
 import { $, errorText } from '../dom'
 import { icon } from '../icons'
-import { addedSays, findSkills, MOST_SKILLS, withSays, type Added, type Skill } from './skills'
+import { addedSays, counted, findSkills, MOST_SKILLS, withSays, type Added, type Skill } from './skills'
 
 // Skills for the user's AI (ADR 0038): the control where a film is asked for, on the new Project's screen and in the ask box, and the list it opens: those with the
 // film, those on this computer, and one from a file. One dropped on either, or anywhere while one is in sight, comes in the same way.
@@ -76,12 +76,13 @@ export function skillsControl(small = false) {
     <p class="lead">A skill tells your AI how to work: a look, a way to move, a way to tell a story.</p>
     <ul class="with" aria-label="With this film"></ul>
     <p class="says" role="status"></p>
+    <div class="here ready"><b>Ready in KapeCut</b><ul aria-label="Ready in KapeCut"></ul></div>
     <div class="here"><b>On this computer</b><input type="search" aria-label="Search the skills on this computer" placeholder="Search" /><ul aria-label="On this computer"></ul></div>
     <div class="files"><button type="button">Choose a file</button><button type="button">Choose a folder</button><span>or drop one here</span></div>`
   button.popoverTargetElement = pop
   el.append(...(small ? [] : [says]), button)
   document.body.append(pop) // no rule of its screen is meant for it
-  const [mine, status, here, search, list] = ['.with', '.says', '.here', 'input', '.here ul'].map((q) => pop.querySelector<HTMLElement>(q)!)
+  const [mine, status, ready, readyList, here, search, list] = ['.with', '.says', '.ready', '.ready ul', '.here:not(.ready)', 'input', '.here:not(.ready) ul'].map((q) => pop.querySelector<HTMLElement>(q)!)
   const field = search as HTMLInputElement
   const [file, folder] = pop.querySelectorAll<HTMLButtonElement>('.files button')
   let found: Skill[] = [] // on this computer
@@ -97,11 +98,15 @@ export function skillsControl(small = false) {
     return li
   }
   const drawHere = () => {
-    const others = found.filter((s) => !all.some((a) => a.name.toLowerCase() === s.name.toLowerCase()))
+    const free = found.filter((s) => !all.some((a) => a.name.toLowerCase() === s.name.toLowerCase()))
+    const adds = (s: Skill) => row(s, () => take([() => kapecut.skills.add(s.id)], false))
+    const [ours, others] = [free.filter((s) => s.ready), free.filter((s) => !s.ready)]
+    ready.hidden = !ours.length
+    readyList.replaceChildren(...ours.map(adds))
     here.hidden = !others.length
     field.hidden = others.length <= FEW
     const shown = findSkills(others, field.hidden ? '' : field.value)
-    list.replaceChildren(...(shown.length ? shown.map((s) => row(s, () => take([() => kapecut.skills.add(s.id)], false))) : [Object.assign(document.createElement('li'), { textContent: 'None of them fits.' })]))
+    list.replaceChildren(...(shown.length ? shown.map(adds) : [Object.assign(document.createElement('li'), { textContent: 'None of them fits.' })]))
   }
   const draw = () => {
     const line = withSays(all)
@@ -128,7 +133,7 @@ export function skillsControl(small = false) {
         }, true),
       ),
     )
-    const full = all.length >= MOST_SKILLS
+    const full = counted(all) >= MOST_SKILLS
     pop.toggleAttribute('data-full', full)
     if (full && !status.textContent) status.textContent = `${MOST_SKILLS} skills are the most a film can have.`
     drawHere()

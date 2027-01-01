@@ -49,6 +49,7 @@ import { isConnected, wireAgentStatus } from './agent/status-ui'
 import { showSettingsRecent, wireSettings } from './settings/settings-ui'
 import { wireGuide } from './guide/guide-ui'
 import { fillIcons, icon } from './icons'
+import { wireReady } from './ready/ready-ui'
 import { wireSetup } from './setup/setup-ui'
 import { captionLines, captionParts, readStyle as readCaptionStyle, readWords, WORDS, type CaptionPart, type Words } from './captions/captions'
 import { wireCaptionsTab, type Line } from './captions/captions-tab'
@@ -1301,7 +1302,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const findSpare = async (listed: string[]) => {
     const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f))
     const read = (f: string) => {
-      const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
+      const is: Promise<boolean> = fetch(`${projectUrl(f)}?only-read`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
         .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
       isScene.set(f, is)
     }
@@ -1920,6 +1921,7 @@ const wallAsked = !!sessionStorage.getItem(WALL)
 sessionStorage.removeItem(WALL)
 async function switchProject(open: () => Promise<string | undefined>, wall = false, busy = 'Cancel the Export before opening another Project') {
   if (!may.work()) return void sayInHeader(busy)
+  if (open !== kapecut.project.close && !getsReady.lets()) return
   sessionStorage[wall ? 'setItem' : 'removeItem'](WALL, '1')
   const problem = await open().catch(errorText)
   if (problem) sayInHeader(problem)
@@ -1936,6 +1938,7 @@ window.addEventListener('drop', async (e) => {
   const files = [...(e.dataTransfer?.files ?? [])]
   if (!files.length) return
   if (!checked) return void ($('setup-status').textContent = 'Install what is missing first, then drop it again')
+  if (!getsReady.lets()) return
   const message = await kapecut.project.drop(files, may.work()).catch(errorText)
   if (message) say(message)
 })
@@ -1997,7 +2000,10 @@ const ready = wireSetup().then(() => {
 })
 const home = wireHome({ ready, create: newProject, choose: chooseProject, open: (dir) => switchProject(() => kapecut.project.openRecent(dir)), close: () => switchProject(kapecut.project.close, false, 'Cancel the Export before you leave the film'), remove: askRemove })
 // Before the checks are done, so nobody looks at an empty editor first.
-void kapecut.project.state().then(async ({ current, opens }) => void (current || opens || (await home.show()))).catch((e) => console.error('[kapecut] Home could not be shown:', e))
+const opened = kapecut.project.state()
+const getsReady = wireReady(opened.then(({ current }) => !current))
+$('ready-again').addEventListener('click', () => (($('settings-panel') as HTMLDialogElement).close(), getsReady.again()))
+void opened.then(async ({ current, opens }) => void (current || opens || (await home.show()))).catch((e) => console.error('[kapecut] Home could not be shown:', e))
 const state = ready.then(() => kapecut.project.state())
 void state.then(refreshSkills, () => {}) // not sooner: a film that opens with the app is open only once the checks have passed
 // Settings works even when the Project state cannot be read: the encoder status matters most then.
@@ -2006,7 +2012,7 @@ void Promise.all([state.catch(() => ({ recent: [] })), settingsNow]).then(([{ re
   wireSettings(recentButtons(recentNow ?? recent), settings),
 ).catch((e) => console.error('[kapecut] Settings could not start:', e)) // it stays disabled; the console says why
 // The Guide (#27) on its own, so a Settings failure never keeps it shut.
-void settingsNow.then((s) => wireGuide(s.guideSeen)).catch((e) => console.error('[kapecut] Guide could not start:', e))
+void Promise.all([settingsNow, getsReady.shut]).then(([s]) => wireGuide(s.guideSeen)).catch((e) => console.error('[kapecut] Guide could not start:', e))
 state
   .then(async ({ current, recent, session, skill, opened }) => {
     recentNow ??= recent

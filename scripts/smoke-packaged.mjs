@@ -4,6 +4,7 @@
 // Another build, as one for this Mac's processor alone: node scripts/smoke-packaged.mjs <path to the .app or .exe>
 // shortcut: Windows and macOS only; Linux CI would need a virtual display.
 import { execFileSync } from 'node:child_process'
+import { setTimeout as wait } from 'node:timers/promises'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -35,6 +36,10 @@ try {
   await update.click()
   await page.locator('#setup').waitFor({ state: 'hidden', timeout: 15_000 })
   ok(readFileSync(join(home, '.claude', 'skills', 'kapecut', 'SKILL.md'), 'utf8') === readFileSync('skills/kapecut/SKILL.md', 'utf8'), 'Update skill copied SKILL.md from the package')
+  // The real video tools, fetched and tried on the sample out of the package (ADR 0044)
+  const ready = join(userData, 'ready.json')
+  for (let i = 0; i < 300 && !existsSync(ready); i++) await wait(1000)
+  ok(existsSync(ready), `the video tools came and read the sample (${existsSync(ready) ? readFileSync(ready, 'utf8') : await page.locator('#ready').innerText()})`)
   await page.locator('#home-films .film .open').first().click() // KapeCut opens on Home
   await page.locator('#export').waitFor({ state: 'visible', timeout: 15_000 })
   await page.locator('#export:not([disabled])').waitFor({ timeout: 15_000 })

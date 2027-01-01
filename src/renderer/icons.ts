@@ -68,7 +68,7 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS
 
 /** An icon by name, or as `name.class`: one of a button's stacked states, drawn in a group CSS toggles by that class. */
-type IconState = IconName | `${IconName}.${string}`
+export type IconState = IconName | `${IconName}.${string}`
 
 /**
  * An icon's `<svg>`: one icon, or several states stacked (['play.play', 'pause.pause']) for CSS to show one of.

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
 import { savedNews } from './saved-news'
-import { addSkill, cardOf, isSkill, LIMITS, removeSkill, skillsHere, skillsOf, skillsSay } from './skills'
+import { addSkill, cardOf, isSkill, LIMITS, removeSkill, skillsHere, skillsOf, skillsReady, skillsSay } from './skills'
 import { fileTools } from './key/files'
 import { writeZip } from './zip'
 
@@ -153,3 +153,23 @@ test('the AI is told of them with how to use them, can read them by API key too,
 })
 
 test('the rules it gets are KapeCut’s own', () => expect(readFileSync('skills/kapecut/skills.md', 'utf8')).toMatch(/^# Skills the user added/))
+
+test('one that comes with KapeCut: in no film until it is picked, and it takes none of the five places', async () => {
+  const [ours, ...more] = await skillsReady('resources/skills')
+  expect([more, ours.id, ours.name, ours.ready]).toEqual([[], 'ready/hyperframes-motion', 'HyperFrames motion', true])
+  const film = temp('film')
+  expect(await skillsSay(film, async () => 'rules')).toBe('')
+  const from = put(temp('from'), Object.fromEntries(['a', 'b', 'c', 'x', 'z'].map((n) => [`${n}/SKILL.md`, card(n)])))
+  for (const n of ['a', 'b', 'c', 'x', 'z']) await addSkill(film, join(from, n))
+  expect(await addSkill(film, ours.dir, ours.ready)).toEqual({ name: 'HyperFrames motion', left: [] })
+  expect((await skillsOf(film)).map((s) => s.id).sort()).toEqual(['a', 'b', 'c', 'hyperframes-motion', 'x', 'z'])
+  expect(tree(home(film))).toEqual(expect.arrayContaining(['hyperframes-motion/LICENSE.txt', 'hyperframes-motion/NOTICE.txt']))
+  expect(await skillsSay(film, async () => 'rules')).toContain('.kapecut/skills/hyperframes-motion/SKILL.md')
+  await removeSkill(film, 'hyperframes-motion')
+  expect((await skillsOf(film)).map((s) => s.id)).toEqual(['a', 'b', 'c', 'x', 'z'])
+})
+
+test('its guide asks for nothing a film has not: no command, no other program, no address', () => {
+  const text = readFileSync('resources/skills/hyperframes-motion/SKILL.md', 'utf8')
+  expect(text).not.toMatch(/npx|npm |gsap|https?:|data-|tl\.|timeline|\u2014/i)
+})

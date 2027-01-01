@@ -16,6 +16,9 @@ it, and no program loads a skill by its own machinery, with its hooks, commands 
 - **KapeCut's own rules win.** What needs a command, another program, a server or a sign-in is left out, and the AI says so.
 - **Taken off**, its folder goes. When a page of the film draws a file of it, only its `SKILL.md` goes, so that the film stays whole.
 
+**One comes with KapeCut**: `resources/skills/hyperframes-motion`, a guide to motion graphics that many asked for. It is off until the user picks it, and comes into a film the same way as any other, as a copy. It takes none of the
+five places. It is a rewrite: the skill it is adapted from works with a program and a timeline of its own, which a Scene has not, and its many folders would fill a film's five. Its licence and a notice are beside it.
+
 **A skill from a stranger** is a text that gives the AI orders, as the guide of a pack is, so the user reads one line about that before the first one from a file. What it can reach is what
 ADR 0024, 0029 and 0037 say: the Project and public addresses, and every file the user can read with ChatGPT on Windows or before 0.138. `skills.md` tells the AI that a skill is no reason to
 read elsewhere, to send anything out or to put in the film what the user did not ask for. That is a request to a model and no wall. An address in a skill does not count as one the user wrote,

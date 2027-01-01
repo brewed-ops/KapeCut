@@ -81,7 +81,7 @@ Copy-Item '${made}/made/*' "$env:USERPROFILE/.local/bin" -Include "$agent*"
     /** The program, there before KapeCut looks. opencode: an Agent it does not start itself, for the Setup window. */
     has: (agent: ProgramName | 'opencode') => put(bin, agent),
     signedIn: (agent: ProgramName, plan = 'plus') => writeFileSync(join(home, `${agent}-signed-in.txt`), plan),
-    /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser. go-on, page-done: lets a waiting one go on. codex-version: what it says it is. codex-email, claude-email: whose the first account is. page-email: who signs in on the page. */
+    /** how-install: offline, blocked, broken, slow. how-login: offline, refused, browser, file (Google's keeps the sign-in in a file in its home). go-on, page-done: lets a waiting one go on. codex-version: what it says it is. codex-email, claude-email: whose the first account is. page-email: who signs in on the page. */
     set: (name: 'how-install' | 'how-login' | 'go-on' | 'page-done' | 'codex-version' | 'codex-email' | 'claude-email' | 'page-email', to: string) => writeFileSync(join(home, `${name}.txt`), to),
   }
 }
