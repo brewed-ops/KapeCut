@@ -5,6 +5,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ## 0.2.5 - 2027-01-01
 
 - **Your film moves when you press Play, on slower computers too.** On some the picture stood still while the clock ran, or showed one picture for each Scene. The same goes for the film at the end of **Replay build**.
+- **An ElevenLabs key that is not allowed enough is explained.** KapeCut names the three things the key needs, and the link opens the page where you can change it.
 
 ## 0.2.4 - 2027-01-01
 
