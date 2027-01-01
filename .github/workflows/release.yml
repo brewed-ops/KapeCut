@@ -38,6 +38,12 @@ jobs:
         run: brew install ffmpeg
       - run: npm test
       - run: npm run dist
+        env:
+          CSC_FOR_PULL_REQUEST: 'true' # without it a PR's Mac app is left unsigned, and a Mac ends it as it opens
+      # The runner opens an app with a broken signature and a user's Mac does not, so the smoke test below cannot tell.
+      - name: The Mac app's signature holds
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict release/mac-universal/KapeCut.app
       - name: The update feed is there
         shell: bash
         run: ls release/latest*.yml
