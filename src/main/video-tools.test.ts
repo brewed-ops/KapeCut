@@ -91,6 +91,24 @@ test.skipIf(WIN)("the user's own wins when it is new enough and has all; too old
   expect(tools.state().kind).toBe('missing')
 })
 
+test.skipIf(WIN)("the user's own failed at real work: ours from then on, also at the next launch; not to be had, its own stays", async () => {
+  const signal = new AbortController().signal
+  const { tools, env, bin, dir } = computer()
+  own(bin)
+  await tools.ready()
+  expect(env.PATH).toBe(bin)
+  server.set('gone')
+  expect(await tools.instead(signal)).toBe(false)
+  expect([tools.state().kind, env.PATH]).toEqual(['ready', bin])
+  server.set('fine')
+  expect(await tools.instead(signal)).toBe(true)
+  expect([tools.state().kind, env.PATH]).toEqual(['ready', dir + delimiter + bin])
+  expect(await tools.instead(signal)).toBe(false) // ours failed too: the video it is
+  const next = computer()
+  await next.tools.look()
+  expect([next.tools.state().kind, next.env.PATH]).toEqual(['ready', dir + delimiter + bin])
+})
+
 test.skipIf(WIN)('ours never counts as the user’s own, though PATH has it from an app that started this one', async () => {
   const { tools, env, bin, dir } = computer()
   mkdirSync(dir, { recursive: true })

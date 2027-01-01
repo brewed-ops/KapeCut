@@ -178,7 +178,8 @@ export function fetched(o: Net & {
           }
           if (done) break
           if (most > had) tries = 0
-          if (first instanceof Unfit || !o.online() || tries >= waits.length) throw first
+          // With nothing of it here at all, it is no line that drops: the user hears so within seconds.
+          if (first instanceof Unfit || !o.online() || tries >= (most ? waits.length : Math.min(2, waits.length))) throw first
           await new Promise<void>((go) => {
             const on = () => (clearTimeout(timer), stop.removeEventListener('abort', on), go())
             const timer = setTimeout(on, waits[tries])

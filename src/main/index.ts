@@ -665,7 +665,7 @@ app.whenReady().then(async () => {
     told: (asks) => tell(contents, 'agent:asks', asks),
     edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),
   })
-  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)) })
+  studying = handleStudy({ project: () => projectDir, agents: agent, tell: (study) => tell(contents, 'study:news', study), tools: (signal) => (void words.want(), tools.ready(signal)), instead: tools.instead })
   const pick = (agent?: Settings['agent']) => save({ ...settings, agent }).catch((e) => console.error('[kapecut] could not save which AI is used:', e))
   const keyIn = keyWindow({
     ...typing,

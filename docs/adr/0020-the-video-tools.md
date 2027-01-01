@@ -8,6 +8,10 @@ and has every encoder, decoder and filter in `NEEDS`. Else, once a Project opens
 data folder and puts that folder first on the PATH of its own process. The programs it starts, an Agent's Run too, get that PATH. Nothing
 outside KapeCut changes: no administrator, no Homebrew, no PATH of the user's.
 
+A list of names does not prove that a program works. When the user's own ffmpeg cannot read a video to study, KapeCut fetches its build and
+tries once more (`instead`). Once that build is in the folder it is used from then on, also after the next launch. Without internet the
+user's own stays in use.
+
 **Which build.** jellyfin-ffmpeg 8.1.4-1, "portable", "gpl", from the Jellyfin project's GitHub releases (read on 2026-12-29).
 
 | | Bytes to fetch | On disk |

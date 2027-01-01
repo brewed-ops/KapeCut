@@ -105,13 +105,13 @@ test('a line that drops again and again: it goes on by itself from where it was,
 })
 
 test('tries without a byte are counted anew once more of it came; with none at all it gives up and says so', async () => {
-  const d = dropping({ dead: 3, piece: 300_000 })
+  const d = dropping({ dead: 2, piece: 200_000 })
   await d.it.ready()
-  expect(d.from).toEqual([0, 0, 0, 0])
+  expect(d.from).toEqual([0, 0, 0, 200_000])
   const none = dropping({ dead: 99 })
   void none.it.begin()
   await vi.waitFor(() => expect(none.it.state()).toEqual({ kind: 'problem', why: 'offline' }))
-  expect(none.from).toHaveLength(4)
+  expect(none.from).toHaveLength(3) // sooner than a line that drops: there is none
 })
 
 test('a Stop between two tries holds at once', async () => {
