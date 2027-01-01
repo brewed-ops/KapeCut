@@ -300,7 +300,9 @@ test('a film with a picture and words behind the speaker: the Frames of the Expo
     const box = (p: Buffer) => ((red) => [red.indexOf(true), red.lastIndexOf(true)])(Array.from({ length: 360 }, (_, x) => p[(500 * 360 + x) * 3] > 128))
     expect(frames.map((n) => box(film(n)))).toEqual(stage.map(box))
     expect(Math.max(...frames.map((n, i) => apart(stage[i], film(n))))).toBeLessThan(2.5) // what the encoder does to edges and colours
-    expect(apart(stage[2], film(33))).toBeGreaterThan(2.5) // 3 Frames later is another picture, and that is seen
+    // 3 Frames later is another picture, and both measures see it. By how much depends on the encoder, which is another one on Windows.
+    expect(box(film(33))).not.toEqual(box(stage[2]))
+    expect(apart(stage[2], film(33))).toBeGreaterThan(apart(stage[2], film(30)))
   } finally {
     await app.close()
   }
