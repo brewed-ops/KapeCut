@@ -30,7 +30,7 @@ export type Shown<P extends ScenePage> = { t: number; slot: Scene<P>; scene: num
 type Over = 'mixed' | 'ahead' | undefined
 
 /** What the pages need of the transport: it holds the playhead, and stands still while they load. */
-type Playhead = { readonly time: number; readonly reloading: boolean; reload(open: (t: number) => Promise<{ total: number }>): Promise<void> }
+type Playhead = { readonly time: number; readonly playing: boolean; readonly reloading: boolean; reload(open: (t: number) => Promise<{ total: number }>): Promise<void> }
 
 type Options<P extends ScenePage, Picture> = {
   tr: () => Playhead
@@ -79,6 +79,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   let on: Scene<P> | undefined // the one on the Stage
   let over: Over
   let draws = 0 // one for each time asked for, so a slow draw never shows its page over a later one
+  let stood = 0 // the newest of those that came onto the Stage
   let own = 0 // of those, the ones a Scene draws itself: a picture drawn ahead that comes after is not wanted any more
   let fresh = false // the next draw is the one a load ends with
   let drawing: Promise<unknown> = Promise.resolve() // the last picture asked for, there or not
@@ -100,6 +101,8 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     return { scene, sceneTime, slot: slots.get(file!)! }
   }
 
+  /** What draw `me` made is for the Stage: the newest one. In Play one that is late is too, unless a newer one is there: else a Scene slower than its Frames never came. */
+  const lands = (me: number) => me === draws || (tr().playing && me > stood)
   const stand = (slot: Scene<P>, picture?: Picture, by?: Over) => {
     stage(slot.page, picture)
     on = slot
@@ -165,14 +168,15 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
       })
       mixing = undefined
       // One that is late still shows while the next is on its way, or a slow Scene would show nothing of its join.
-      if ((me === draws || next !== undefined) && inFilm(under) && !taken()) {
+      if ((lands(me) || next !== undefined) && inFilm(under) && !taken()) {
+        stood = me
         stand(under, picture, 'mixed')
         passed(t, Object.values(drawn.pictures).flatMap(({ file }) => slots.get(file) ?? []), drawn.mix)
       }
     } catch (e) {
       if (mixing !== mine) return
       mixing = undefined
-      if (me === draws && next === undefined && inFilm(last.slot)) {
+      if (lands(me) && next === undefined && inFilm(last.slot)) {
         failed(last.slot, last.at, e)
         throw new SceneThrew()
       }
@@ -190,11 +194,12 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     fresh = false
     tell(hears.show, now)
     tell(hears.trouble, now.slot)
-    if (now.slot.error) return stand(now.slot)
-    if (taken()) return
+    if (now.slot.error) return (stood = me), stand(now.slot)
+    if (taken()) return void (stood = me)
     const was = own
     if (ahead(now, (picture) => {
       if (was !== own || !inFilm(now.slot)) return false
+      stood = me
       stand(now.slot, picture, 'ahead')
       return true
     })) return
@@ -214,7 +219,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
     if (drawn) return drawMix(drawn, t, me, slot)
     // Only the newest draw decides whether there is a Scene error: an older one landing late says nothing about the Frame on screen.
     const threw = (e: unknown) => {
-      if (me === draws) failed(slot, sceneTime, e)
+      if (lands(me)) failed(slot, sceneTime, e)
       throw new SceneThrew()
     }
     let later: unknown
@@ -226,7 +231,8 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
       threw(e)
     }
     const done = Promise.resolve(later).then(() => {
-      if (me !== draws || !inFilm(slot)) return
+      if (!lands(me) || !inFilm(slot)) return
+      stood = me
       stand(slot)
       passed(t, [slot])
     }, threw)

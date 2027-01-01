@@ -21,6 +21,7 @@ export async function standInVoice(key = 'stand-in-voice-key') {
     for await (const chunk of req) text += chunk
     const { pathname } = new URL(req.url!, 'http://x')
     if (pathname === '/sample.mp3') return void res.end(tone(3, -90)) // a test is never heard
+    if (req.headers['xi-api-key'] === 'not-allowed') return void answer(401, { detail: { status: 'missing_permissions' } })
     if (req.headers['xi-api-key'] !== key) return void answer(401, { detail: { status: 'invalid_api_key' } })
     if (pathname === '/v2/voices') {
       const voice = (voice_id: string, name: string, category: string, labels: object) => ({ voice_id, name, category, is_owner: category === 'professional', labels, preview_url: `${at}/sample.mp3` })

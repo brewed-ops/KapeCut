@@ -110,8 +110,10 @@ test('each service has its address and key page over https, at most four models,
     expect(s.pays).toContain('per use')
     if (s.id !== 'other') expect([s.address, s.keys].every((a) => a.startsWith('https://')) && s.models.length > 0).toBe(true)
   }
-  for (const why of ['key', 'credit', 'limit', 'model', 'tools', 'busy', 'offline', 'address', 'unknown'] as const) expect(keyProblemSays(why, 'Grok')).not.toMatch(/\d{3}|endpoint|token|error|undefined/i)
+  for (const why of ['key', 'may', 'credit', 'limit', 'model', 'tools', 'busy', 'offline', 'address', 'unknown'] as const) expect(keyProblemSays(why, 'Grok')).not.toMatch(/\d{3}|endpoint|token|error|undefined/i)
   expect(keyProblemSays('offline', 'That service', true)).toContain('Is the program open')
+  for (const name of ['Grok', 'ElevenLabs']) expect(keyProblemSays('may', name)).toMatch(/^The key is right, but it is not allowed .* new /)
+  expect(keyProblemSays('may', 'ElevenLabs')).toContain('text to speech, reading your voices, and reading your account (user)')
 })
 test('Google is offered only where KapeCut starts it, and says whose account it is and who decides', () => {
   expect(listSays(now(null, 'missing', 'missing')).map((r) => r.agent)).toEqual(['codex', 'claude', 'key'])
