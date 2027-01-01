@@ -3,6 +3,8 @@
 **Why.** Clips, Export and the study of a video need ffmpeg and ffprobe. Until now the Setup window asked the user to install them in a
 terminal. Most people who want a video cannot do that (#110, #121).
 
+**Since ADR 0044** KapeCut fetches its build also where the user has an ffmpeg, and uses the user's own only when that cannot be had.
+
 **What it does** (`src/main/video-tools.ts`). On each launch KapeCut looks for the user's own ffmpeg. It is used when it is 4.4 or newer
 and has every encoder, decoder and filter in `NEEDS`. Else, once a Project opens, KapeCut fetches one build into `video-tools` in its app
 data folder and puts that folder first on the PATH of its own process. The programs it starts, an Agent's Run too, get that PATH. Nothing

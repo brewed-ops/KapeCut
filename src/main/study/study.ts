@@ -12,7 +12,10 @@ const MAX_MINUTES = 10
 const GRACE = 2000 // ms the thread has to end its ffmpeg after a stop
 
 /** ffmpeg could not get a picture out of it, which another ffmpeg may. */
-export class Unread extends Error {}
+export class Unread extends Error {
+  /** ffmpeg's last words. */
+  why = ''
+}
 
 /** ffmpeg's last words without which part of it spoke, and without the user's folders. */
 const plain = (why: unknown, file: string) => (why instanceof Error ? why.message : String(why)).replaceAll(file, basename(file)).replace(/^(\[[^\]]*\]\s*)+/, '').replace(/\.$/, '').slice(0, 200)
@@ -70,5 +73,6 @@ export async function measureVideo(file: string, o: { signal: AbortSignal; progr
   const why = crash ?? (last && 'failed' in last ? last.text : 'it ended without a word')
   console.error(`[kapecut] A video could not be measured: ${why instanceof Error ? why.message : why}`)
   if (/^Could not run/.test(String(why))) throw new Error('The video tools are not here yet, so the video cannot be studied. Try again in a moment')
-  throw new Unread(`${name} could not be studied. Use another one, or send us this reason: ${plain(why, file)}`)
+  const said = plain(why, file)
+  throw Object.assign(new Unread(`${name} could not be studied. Use another one, or send us this reason: ${said}`), { why: said })
 }

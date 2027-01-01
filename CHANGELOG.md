@@ -2,6 +2,12 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## 0.2.4 - 2027-01-01
+
+- **KapeCut gets itself ready first.** On the first start you see what it downloads and how far it is. It then reads a short video of its own, so you know that it works before you make a film.
+- **It always uses its own video tools,** not an older one on your computer, which could fail on a good video. It downloads them once.
+- **When something does not work, it says what.** Press **Try again**, or **Copy details** and send them to us. You can check again any time under Settings, Setup.
+
 ## 0.2.3 - 2027-01-01
 
 ### New

@@ -67,6 +67,7 @@ import { blurs, ground, readSettings, withIdleMinutes, withSwitch, withTheme, wr
 import { switches } from './switches'
 import { runInstall } from './terminal'
 import { ABOUT, sourceFor, videoTools, type Source } from './video-tools'
+import { gettingReady, readSample } from './getting-ready'
 import { allPass, installSkill, makersFirst, mediaChecks, refreshPath, runChecks, skillState, withInstallDirs, withWindowsInstallDirs, type Checks } from './setup-checks'
 
 process.env.PATH = process.platform === 'win32' ? withWindowsInstallDirs(process.env.PATH ?? '', process.env) : withInstallDirs(process.env.PATH ?? '', homedir())
@@ -216,9 +217,26 @@ const tools = videoTools({
   licences: join(__dirname, '../../resources/licences'),
   fetch: (url, init) => ownSession().fetch(String(url), init),
   online: () => net.isOnline(),
-  tell: (state) => toPage('videoTools:news', state),
+  tell: (state) => (toPage('videoTools:news', state), ready?.heard()),
   ignoreOwn: test?.ignoreOwn,
 })
+// What must work before a film is begun (ADR 0044). KAPECUT_READY=1 (the tests and shots): all of it does.
+const isReady = switches.KAPECUT_READY === '1' || !toolsSource
+const ready: ReturnType<typeof gettingReady> | undefined = isReady ? undefined : gettingReady({
+  dir: app.getPath('userData'),
+  known: () => recent.saved().length > 0,
+  computer: `${process.platform === 'darwin' ? 'macOS' : 'Windows'} ${process.getSystemVersion().replace(/^(\d+\.\d+)\.0$/, '$1')}, ${process.arch}`,
+  tools,
+  version: async () => (await mediaChecks()).ffmpegVersion,
+  test: () => readSample(join(__dirname, '../../resources/check/sample.mp4')),
+  tell: (state) => toPage('ready:news', state),
+})
+function handleReady() {
+  handle('ready:state', () => ready?.state() ?? null)
+  handle('ready:again', () => ready?.again())
+  handle('ready:pass', () => ready?.pass())
+  handle('ready:copy', async () => void (ready && clipboard.writeText(await ready.details(app.getVersion()))))
+}
 // What hears speech, for captions (#120). KAPECUT_SPEECH_SOURCE (the tests and shots): the files to fetch instead.
 const speechFiles = switches.KAPECUT_SPEECH_SOURCE ? (JSON.parse(switches.KAPECUT_SPEECH_SOURCE) as Fixed[]) : speechFor()
 const speechDir = join(app.getPath('userData'), 'speech')
@@ -438,6 +456,7 @@ app.whenReady().then(async () => {
   handleProjectFiles()
   handleSkills(() => projectDir)
   handleVideoTools()
+  handleReady()
   void speech.look().then(words.look)
   handleCaptions()
   handleTemplates(templates, () => projectDir, tools.ready)
@@ -450,6 +469,7 @@ app.whenReady().then(async () => {
   })
   // The page's first ask gets checks begun now, while the window and page load, so a launch waits on them less.
   let early: Promise<Checks> | null = checks()
+  if (ready) void early.then(() => (tools.state().kind === 'ready' ? ready.heard() : tools.begin())) // and the video tools with it, before a film waits for them
   handle('tools', () => {
     const found = early ?? checks()
     early = null
@@ -747,7 +767,7 @@ app.on('will-quit', (e) => {
   // The Agent and all it started end first: they would go on writing with nobody watching. Then this runs again.
   if (agent?.busy() || studying?.busy() || connecting?.busy() || tools.busy() || words.busy() || speech.busy() || updating?.busy()) {
     e.preventDefault()
-    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
+    return void Promise.all([studying?.stop(), agent?.stop(), connecting?.stop(), ready?.stop(), tools.stop(), words.stop(), updating?.stop()]).finally(() => setTimeout(() => app.quit())) // not at once, as below
   }
   // Waits up to 3 seconds: for the brief to be saved, and for an unfinished copy or Export to stop and delete its partial files.
   if (!kept) {

@@ -32,6 +32,7 @@
 @import '../style/pack.css';
 @import '../effects/effects.css';
 @import '../video-tools/video-tools.css';
+@import '../ready/ready.css';
 @import '../panels/panels.css';
 @import '../controls/controls.css';
 @import '../zone/zone.css';
@@ -65,7 +66,7 @@ svg[data-icon] { width: var(--control-icon); height: var(--control-icon); }
 /* Every icon (icons.ts): the control size and stroke unless its control says otherwise. */
 .ico { flex: none; width: var(--control-icon); height: var(--control-icon); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Icon + label controls */
-:is(#export, .error .primary, #setup-recheck, #setup-prompt, :is(#settings-recent, .notes .acts, #setup-list) button, .zoom #zoom-fit) { display: flex; align-items: center; gap: var(--control-gap); }
+:is(#export, .error .primary, #setup-recheck, #setup-prompt, #ready-copy, :is(#settings-recent, .notes .acts, #setup-list) button, .zoom #zoom-fit) { display: flex; align-items: center; gap: var(--control-gap); }
 
 /* Press feedback (#77): :active comes on pointer-down, so every button answers at once, and springs back on release.
    The scale property, not transform, so a button that already rides a transform keeps it. */
@@ -533,7 +534,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 .pop textarea { height: 64px; padding: 8px 10px; background: var(--panel-2); color: var(--text); border: 1.5px solid var(--accent); border-radius: 10px; font: 13px/var(--lead-dense) var(--sans); resize: none; }
 .pop textarea:focus-visible { outline: none; }
 .pop .row { display: flex; justify-content: space-between; align-items: center; }
-.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #footage-stop {
+.pop .row button:not(.primary), .notes .acts button, #setup-list button, #setup-prompt, #ready button:not(.primary), #footage-stop {
   padding: 0 var(--control-pad-x-small);
   border: 1.5px solid var(--frame);
   border-radius: 8px;
@@ -546,7 +547,7 @@ body:has(> #setup:not([hidden])) > :is(main, section) { visibility: hidden; } /*
 }
 .pop .row button { height: var(--control-h); }
 .notes .acts button { height: var(--control-h-small); }
-.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
+.pop button:focus-visible, .notes button:focus-visible, #setup-list button:focus-visible, #setup-prompt:focus-visible, #ready button:not(.primary):focus-visible, #footage-stop:focus-visible { outline: 1.5px solid var(--accent); outline-offset: 2px; }
 
 .notes > p { margin: 0; padding: 8px 10px 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); }
 .notes > p b { color: var(--text); }
