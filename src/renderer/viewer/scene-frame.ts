@@ -64,6 +64,7 @@ export function sceneFrame(file: string, size: Size, now: () => { edits: SceneEd
         throw askedOutside(inFrame(frame)) ?? e
       }
     },
+    rest: () => inFrame(frame).rest?.(),
     close: () => frame.remove(),
   }
 }

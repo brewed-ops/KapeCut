@@ -42,6 +42,17 @@ keeps its place, dimmed, so nothing has to be undone. After Stop, or once KapeCu
   run that knows nothing of the one before. Each is saved whole. When the plan is used up the film plays as it is, and Go on does the next chapter.
 - The look over the film at the end shows the AI its own Scenes and those with a fault, not a hundred of the user's own clips.
 
+## A film of 120 Scenes
+
+- **Every page stays open, but a clip far from the playhead gives back what it draws with** (`rest` in `scene-pages.ts`): its canvas, the picture of its clip and the open file, some 25 MB each. The page itself costs next to nothing, and so its Parts, hand edits and words are
+  there for the Timeline and Replay build as before. The next draw has all of it again. Only pages KapeCut made can do it (`window.rest` in `own-page.ts`), as they set all of their canvas anew for each Frame; a Scene an AI wrote keeps its own. The Export does the same with the Scenes behind it.
+- **A text that changes with every Frame is changed in place** (`write` in `dom.ts`). Another text node had the browser work out the look of the whole window anew for each Frame, 45 ms with 120 Scenes.
+- **Whether a clip is there is answered without the clip** (`headOf` in `ranged.ts`). Before, some megabytes of each stayed in memory.
+
+Measured on a Mac with 16 GB, 120 Scenes of 1920 x 1080 from 101 clips, 332 seconds: it opens in 5 seconds and takes 3.2 GB at most while the playhead goes through all of it (5.4 before), of which 1.8 are in use. It plays at 60 pictures a second (20 before). Its Export took 129 seconds and 2.3 GB at most.
+
+Considered: closing the pages far from the playhead. It saves little more, and each edit, undo and search through the film would have to wait for pages to open.
+
 Considered: the AI writes all pages, in more runs. It costs a page per moment, and what it does there is what KapeCut can do by itself.
 Considered: no stop to look at the picks. A wrong pick then costs a change of a finished film, and the user cannot tell why something is in it.
 Considered: waiting for the user for as long as it takes. Who walks away while it works would come back to no film.

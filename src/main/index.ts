@@ -45,7 +45,7 @@ import { changeBrief, readBrief, saved } from './brief'
 import { isOwn, readFootage } from './footage'
 import { handleFootage } from './footage-ipc'
 import { flacPart } from './flac-part'
-import { ranged } from './ranged'
+import { headOf, ranged } from './ranged'
 import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
 import { earsProcess } from './ears-process'
@@ -325,6 +325,7 @@ async function serve(req: Request, dir = projectDir) {
     const cut = await flacPart(file, Number(searchParams.get('from')), Number(searchParams.get('to')))
     return cut ? new Response(new Uint8Array(cut.data), { headers: { 'x-from': String(cut.at), 'cache-control': 'no-store' } }) : failed()
   }
+  if (inProject && req.method === 'HEAD') return (await headOf(file)) ?? failed()
   // Part of a long Video file (kc-video.ts).
   const part = inProject && (await ranged(file, req.headers.get('range')))
   if (part) return part

@@ -20,6 +20,7 @@ const isDone = async (p: Promise<unknown>) => {
 
 /** A film whose pages load, and draw, when the test says so. Each Scene is 1 s long. */
 function film(scenes: SceneEntry[] = ['a.html', 'b.html']) {
+  const rested: string[] = [] // pages that gave back what they draw with
   const did: string[] = [] // what the pages were asked for, and what the Stage got
   const loads: ReturnType<typeof gate>[] = [] // each time pages load, once `hold` was called
   const slow = new Map<string, ReturnType<typeof gate>>() // pages whose next draw takes until its gate opens
@@ -43,6 +44,7 @@ function film(scenes: SceneEntry[] = ['a.html', 'b.html']) {
       slow.delete(file)
       return wait?.passed
     },
+    rest: () => void rested.push(file),
     close: () => void did.push(`close ${file}`),
   })
   const tr = createTransport({ fps: 30, total: 0, draw: (t) => void Promise.resolve().then(() => pages.show(t)).catch(() => {}), raf: () => {} })
@@ -67,7 +69,7 @@ function film(scenes: SceneEntry[] = ['a.html', 'b.html']) {
     },
   })
   return {
-    pages, tr, did, loads, slow, throws, given,
+    pages, tr, did, rested, loads, slow, throws, given,
     hold: () => (holds = true),
     drawsSlowly: (file: string) => slow.set(file, gate()).get(file)!,
     strips: (next: SceneEntry[]) => (strips = next),
@@ -327,5 +329,43 @@ describe('what the Stage shows', () => {
     take(true)
     pages.show(1.5)
     expect([since(), heard]).toEqual([[], [1.5, 1]])
+  })
+})
+
+describe('a film of many clips', () => {
+  const five = ['a.html', 'b.html', 'c.html', 'd.html', 'e.html']
+
+  it('the pages far from the playhead give back what they draw with, the ones beside it keep it', async () => {
+    const { pages, rested } = await opened(five)
+    expect(rested.sort()).toEqual(['c.html', 'd.html', 'e.html'])
+    rested.length = 0
+    await pages.show(1.5)
+    expect(rested).toEqual([])
+    await pages.show(2.5)
+    expect(rested).toEqual(['a.html'])
+    await pages.show(3.5)
+    await pages.show(3.6)
+    expect(rested).toEqual(['a.html', 'b.html']) // once is enough
+    expect(pages.showing(pages.slots.get('b.html')!)).toBe(undefined)
+  })
+
+  it('beside it are the ones that play: a clip that is turned off is none', async () => {
+    const { rested } = await opened(['a.html', { file: 'b.html', off: true }, 'c.html', 'd.html'])
+    expect(rested.sort()).toEqual(['b.html', 'd.html'])
+  })
+
+  it('a page somebody draws in does not rest until that is over', async () => {
+    const { pages, drawsSlowly, rested } = await opened(five)
+    rested.length = 0
+    pages.lend(pages.slots.get('d.html')!)
+    const late = drawsSlowly('e.html')
+    const slow = pages.draw(pages.slots.get('e.html')!, 0.5)
+    await pages.show(0.2)
+    expect(rested).toEqual([])
+    late.open()
+    await slow
+    pages.back()
+    await pages.show(0.3)
+    expect(rested.sort()).toEqual(['d.html', 'e.html'])
   })
 })

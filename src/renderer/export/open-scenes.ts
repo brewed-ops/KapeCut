@@ -3,15 +3,16 @@ import { projectUrl, type Size } from '../viewer/project'
 import { canvasIn, openScene, type SceneWindow } from '../viewer/scene'
 
 /** A Scene page to draw a film from. total: the length the page itself reports. */
-export type OpenScene = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number }
+export type OpenScene = { canvas: HTMLCanvasElement; renderAt: (t: number) => unknown; total: number; rest?: () => void }
 /** By Scene file. */
 export type OpenScenes = { scenes: Map<string, OpenScene>; close(): void }
 
 /** A Scene page's output canvas and renderAt (ADR 0001), or null when it has lost either. */
 export function drawable(frame: HTMLIFrameElement, total: number): OpenScene | null {
   const canvas = frame.contentDocument && canvasIn(frame.contentDocument)
-  const renderAt = (frame.contentWindow as unknown as SceneWindow | null)?.renderAt
-  return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total } : null
+  const win = frame.contentWindow as unknown as SceneWindow | null
+  const renderAt = win?.renderAt
+  return canvas && typeof renderAt === 'function' ? { canvas, renderAt, total, rest: () => win?.rest?.() } : null
 }
 
 /**
@@ -43,6 +44,7 @@ export async function openScenes(size: Size, files: string[], resolution: Size &
       )
       const scene = drawable(frame, total)
       if (!scene) throw new Error(`${file}: Scene lost its canvas#c or renderAt`)
+      scene.rest?.() // until the film gets there: a hundred of them in 4K are more than a computer has
       scenes.set(file, scene)
     }
     return scenes

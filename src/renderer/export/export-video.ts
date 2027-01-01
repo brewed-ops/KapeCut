@@ -14,7 +14,7 @@ type Sink = { write(data: Uint8Array, position: number): Promise<void> }
 
 type Film = {
   layout: SceneLayout
-  page: (file: string) => Page
+  page: (file: string) => Page & { rest?: () => void }
   /** The page of what lies over the film (ADR 0031), if anything does. */
   over?: Page
   fps: number
@@ -68,6 +68,7 @@ async function encode(opts: Film, how: Pick<VideoEncodingConfig, 'quality' | 'ha
     await drawEachFrame({
       ...opts,
       picture: picture.at,
+      rest: (file) => page(file).rest?.(),
       // The canvas lives in the Scene's iframe; mediabunny's CanvasSource rejects other-realm canvases, VideoFrame does not.
       add: async (canvas, t, d) => {
         const sample = new VideoSample(new VideoFrame(canvas, { timestamp: 0 }), { timestamp: t, duration: d })

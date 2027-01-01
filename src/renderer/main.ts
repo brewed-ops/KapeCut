@@ -35,7 +35,7 @@ import { NONE } from './timeline/selection'
 import { fileKind } from './files/kind'
 import { onSaved } from './files/saves'
 import { kapecut, type Editable } from './bridge'
-import { $, errorText, lockConfirm, toast } from './dom'
+import { $, errorText, lockConfirm, toast, write } from './dom'
 import { aboutOf } from './agent/about'
 import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
@@ -504,6 +504,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         if (on.slot === slot) await pages.draw(slot, on.sceneTime) // one that is not on screen is drawn again before it shows
       } catch {} // the next draw says so, on the Stage
       await Promise.race([Promise.all(taken).then(put), new Promise((r) => setTimeout(r, FIRST_LATE))]) // a film opens with its pictures, unless they take long
+      pages.rest(slot)
     }
     if (!begun) return here(t)
     void takeApart(slot, missing, wanted).then((apart) => {
@@ -665,9 +666,9 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const nameScene = () => {
     if (!inSight) return
     const [name, count] = [$('scene-name'), $('scene-count')]
-    name.textContent = clipName(inSight.file)
+    write(name, clipName(inSight.file))
     name.title = `${name.textContent} (${inSight.file})`
-    count.textContent = `${inSight.scene + 1} of ${pages.laid.length}`
+    write(count, `${inSight.scene + 1} of ${pages.laid.length}`)
   }
   pages.onShow(({ slot, scene }) => ((inSight = { file: slot.file, scene }), nameScene()))
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
@@ -1622,6 +1623,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     ended() {
       scenes.lock()
+      pages.back()
       tr.seek(tr.time) // the viewer shows the transport's Frame again
     },
   })
@@ -1674,7 +1676,7 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
     play.setAttribute('aria-label', on ? 'Pause' : 'Play')
     state.classList.toggle('playing', on)
     // No longer than Playing: the title row is full in the tall window.
-    state.textContent = !on ? 'Paused' : tr.sounds ? 'Playing' : `${tr.speed > 0 ? 'Fast' : 'Back'} ${Math.abs(tr.speed)}x`
+    write(state, !on ? 'Paused' : tr.sounds ? 'Playing' : `${tr.speed > 0 ? 'Fast' : 'Back'} ${Math.abs(tr.speed)}x`)
   }
   const fail = (t: number, e: unknown) => {
     tr.pause()
@@ -1702,9 +1704,9 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
       }
       scrub.max = String(tr.end)
       scrub.value = String(t)
-      time.textContent = `${t.toFixed(2)}s`
-      total.textContent = `/ ${tr.end.toFixed(2)}s`
-      frameNo.textContent = `F ${tr.frame}`
+      write(time, `${t.toFixed(2)}s`)
+      write(total, `/ ${tr.end.toFixed(2)}s`)
+      write(frameNo, `F ${tr.frame}`)
       showPlaying(tr.playing)
       if (tr.speed !== wasSpeed) menusChanged()
       wasSpeed = tr.speed

@@ -116,3 +116,10 @@ it('lays what is over the film on each Frame last, drawn at Project time before 
   expect(r.log.filter((l) => !l.startsWith('add'))).toEqual(['over 0', 'a draw 0', 'over 0.03333333333333333', 'a draw 0.03333333333333333', 'over 0.06666666666666667', 'b draw 0', 'over 0.1', 'b draw 0.03333333333333333'])
   expect(r.log.filter((l) => l.startsWith('add')).map((l) => l.split(' ')[1])).toEqual(['a+over', 'a+over', 'b+over', 'b+over'])
 })
+
+it('lets a Scene rest once the one after it is behind too: a join may still show it, and a film may have a hundred', async () => {
+  const r = recorder({ a: 0.1, b: 0.1, c: 0.1, d: 0.1 })
+  const layout = sceneLayout(r.scenes.map(({ name: file, total }) => ({ file, total })), 30)
+  await drawEachFrame({ layout, picture: picturesOf(r, layout), fps: 30, add: r.add, signal: new AbortController().signal, onProgress: () => {}, rest: (file) => void r.log.push(`rest ${file}`) })
+  expect(r.log.filter((l) => l.startsWith('rest') || / draw 0$/.test(l))).toEqual(['a draw 0', 'b draw 0', 'rest a', 'c draw 0', 'rest b', 'd draw 0'])
+})

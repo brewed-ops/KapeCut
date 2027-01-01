@@ -16,3 +16,9 @@ export async function ranged(file: string, range: string | null): Promise<Respon
   const body = Readable.toWeb(createReadStream(file, { start, end, highWaterMark: 2 ** 18 })) as ReadableStream
   return new Response(body, { status: 206, headers: { 'content-range': `bytes ${start}-${end}/${found.size}`, 'content-length': String(end - start + 1), 'accept-ranges': 'bytes', 'cache-control': 'no-store' } })
 }
+
+/** What a request gets that only asks whether a file is there, as the page of each clip does: without the file, which nobody would read and which stayed in memory. null: it cannot be read. */
+export async function headOf(file: string): Promise<Response | null> {
+  const found = await stat(file).catch(() => null)
+  return found?.isFile() ? new Response(null, { headers: { 'content-length': String(found.size), 'accept-ranges': 'bytes', 'cache-control': 'no-store' } }) : null
+}

@@ -8,6 +8,8 @@ export type Video = {
   height: number
   /** A canvas holding the Video file's picture at t seconds, upright. KapeCut redraws it on the next frameAt. */
   frameAt(t: number): Promise<HTMLCanvasElement>
+  /** Lets go of the file and the picture until the next frameAt, which opens it again. Not while a Scene still draws that picture. */
+  rest(): void
   close(): void
 }
 
@@ -102,6 +104,7 @@ export function openVideo(url: string, ahead = 0): Video {
   async function decode(t: number, at: number) {
     shown = undefined
     try {
+      if (!input) await openFile()
       if (!cur || at < from || (next && at > next.timestamp + JUMP)) {
         stop()
         run = sink.samples(at)
@@ -142,6 +145,16 @@ export function openVideo(url: string, ahead = 0): Video {
       queue = job.frame.catch(() => {})
       return job.frame
     },
+    rest: () => {
+      queue = queue.then(() => {
+        if (waiting || closed) return
+        resting.delete(video)
+        stop()
+        input?.dispose()
+        input = shown = undefined
+        pic.width = pic.height = 0
+      })
+    },
     close: () => {
       closed = true
       // After ready too: a page that goes while load() runs still frees what load() opens.
@@ -160,14 +173,19 @@ export function openVideo(url: string, ahead = 0): Video {
       throw new Error(`kcVideo: ${url} is not a file in the Project folder`)
     const res = await fetch(url, { cache: 'no-store', headers: { range: 'bytes=0-0' } })
     if (!res.ok) throw new Error(`kcVideo: ${pathname} answered ${res.status}`)
+    const track = await openFile()
+    const [width, height] = [await track.getDisplayWidth(), await track.getDisplayHeight()]
+    Object.assign(pic, { width, height })
+    Object.assign(video, { duration: await track.computeDuration(), width, height })
+  }
+  async function openFile() {
+    const { pathname } = new URL(url)
     // Read piece by piece (serve() answers ranges): a phone's clip can be gigabytes, and each Scene opens its own.
     input = new Input({ source: new UrlSource(url, { maxCacheSize: CACHE, requestInit: { cache: 'no-store' }, getRetryDelay: () => null }), formats: ALL_FORMATS })
     const track = await input.getPrimaryVideoTrack()
     if (!track) throw new Error(`kcVideo: ${pathname} has no video track`)
     if (!(await track.canDecode())) throw new Error(`This computer cannot play ${decodeURIComponent(pathname.split('/').pop()!)}. Add the clip again and KapeCut makes one that plays here`)
     sink = new VideoSampleSink(track)
-    const [width, height] = [await track.getDisplayWidth(), await track.getDisplayHeight()]
-    Object.assign(pic, { width, height })
-    Object.assign(video, { duration: await track.computeDuration(), width, height })
+    return track
   }
 }

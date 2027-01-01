@@ -47,8 +47,8 @@ ${AT}
       window.CLIP = { file: FILE, w: ${width}, h: ${height} } // KapeCut's own buttons for a clip go by it
       const query = new URLSearchParams(location.search)
       const scale = Number(query.get('scale')) > 0 ? Number(query.get('scale')) : 1
-      c.width = 2 * Math.round((W * scale) / 2)
-      c.height = 2 * Math.round((H * scale) / 2)
+      const shape = () => ((c.width = 2 * Math.round((W * scale) / 2)), (c.height = 2 * Math.round((H * scale) / 2)))
+      shape()
       const g = c.getContext('2d')
       const gone = () => { throw new Error(FILE.split('/').pop() + ' cannot be shown. Its file is not in the Project folder any more, or it is damaged. Put it back under the same name, or add it again') }
 
@@ -57,11 +57,15 @@ ${
   seconds
     ? `      const video = kcVideo(AT)
       window.ready = fetch(AT, { method: 'HEAD' }).then((r) => (r.ok ? video.ready : gone()))
-      const pictureAt = (t) => video.frameAt(t)`
+      const pictureAt = (t) => video.frameAt(t)
+      // A film can have a hundred clips: of one far from the playhead KapeCut takes back the picture and the open file. The next draw has both again.
+      window.rest = () => ((c.width = c.height = 0), video.rest?.())`
     : `      const photo = new Image()
       photo.src = AT
       window.ready = photo.decode().catch(gone)
-      const pictureAt = async () => photo`
+      const pictureAt = async () => photo
+      // A film can have a hundred photos: of one far from the playhead KapeCut takes back the picture. The next draw has it again.
+      window.rest = () => (c.width = c.height = 0)`
 }
 
       // The background: the same picture over the whole film, so soft that nothing in it is read. Made small and drawn large, which costs next to nothing.
@@ -89,6 +93,7 @@ ${parts.map((p) => `        ${text(p)},`).join('\n')}
       window.renderAt = kcParts(parts, async (t, { ground, ${id}: it }) => {
         const p = await pictureAt(t)
         // Everything is drawn from here on without waiting: KapeCut takes the picture as soon as this is done.
+        if (!c.width) shape()
         g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0)
         g.globalAlpha = 1
         g.imageSmoothingQuality = 'medium'

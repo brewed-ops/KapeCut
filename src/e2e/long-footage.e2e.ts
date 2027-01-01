@@ -58,6 +58,9 @@ test('with many clips it says before Start what is looked at; then the AI picks,
     const film = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
     expect(film.scenes[1]).toEqual({ file: 'day-2.html', to: 2 })
     expect(film.over.map((o: { text: string; from: number }) => [o.text, o.from])).toEqual([['Day 1', 0], ['Day 2', 10], ['Day 3', 20]])
+    // The ones far from the playhead hold no picture, as a film can have a hundred (ADR 0045): the Export below draws them all the same.
+    const awake = () => page.evaluate(() => [...document.querySelectorAll<HTMLIFrameElement>('.stage iframe[data-scene]')].filter((f) => (f.contentDocument!.getElementById('c') as HTMLCanvasElement).width > 0).map((f) => f.dataset.scene))
+    await expect.poll(async () => (await awake()).length).toBeLessThanOrEqual(3)
     const out = join(dir, '..', 'film.mp4')
     await answerSave(out)(app)
     await page.locator('#export').click()
@@ -65,6 +68,9 @@ test('with many clips it says before Start what is looked at; then the AI picks,
     await expect(page.locator('#export')).toBeEnabled({ timeout: 60_000 })
     const loud = (from: number) => Number(/max_volume: (-?[\d.]+|-inf)/.exec(spawnSync('ffmpeg', ['-nostdin', '-ss', String(from), '-t', '0.7', '-i', out, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8', timeout: 30_000 }).stderr)?.[1])
     expect([2.1, 3.15, 4.2].map((t) => loud(t) > -30)).toEqual([false, true, false])
+    const dark = spawnSync('ffmpeg', ['-nostdin', '-i', out, '-vf', 'blackdetect=d=0.03:pic_th=0.99', '-f', 'null', '-'], { encoding: 'utf8', timeout: 30_000 }).stderr
+    expect(dark).toMatch(/frame= *840\b/) // 28 seconds
+    expect(dark).not.toContain('black_start')
   })
 })
 
@@ -115,5 +121,36 @@ test('the picks are seen before anything is cut: one is played, taken out, put b
     await expect(page.locator('#scene-list > li')).toHaveCount(2, { timeout: 30_000 })
     expect(JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).scenes.map((s: { file: string }) => s.file)).toEqual(['day-2.html', 'day-3.html'])
     await expect(page.locator('#run-text')).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 60_000 })
+  })
+})
+
+test('the plan is used up between two chapters: the film plays as it is and can be changed, and Go on does only the chapters that are left', async () => {
+  await withClips(1500, async ({ page, dir }) => {
+    writeFileSync(join(dir, 'used-up.txt'), '')
+    await page.getByRole('textbox', { name: 'What is your video about?' }).fill('our trip')
+    await start(page).click()
+    await page.getByRole('button', { name: 'No captions' }).click()
+    // The plan is gone after the first part of the clips, if there is a second one, or after the first chapter.
+    await expect(page.locator('#run-text')).toContainText('used up', { timeout: 60_000 })
+    await expect(page.locator('#scene-list > li')).toHaveCount(COUNT)
+    const film = () => JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'))
+    const titles = () => (film().over ?? []).map((o: { text: string }) => o.text)
+    expect(titles()).toEqual(['Day 1'])
+    await page.locator('#play').click()
+    await expect.poll(async () => parseFloat((await page.locator('#time').textContent())!)).toBeGreaterThan(0.5)
+    await page.locator('#play').click()
+    // The user goes on by hand meanwhile.
+    await page.locator('#scene-list > li').nth(2).hover()
+    await page.locator('#scene-list > li').nth(2).locator('.del').click()
+    await page.getByRole('dialog', { name: 'Delete clip' }).getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.locator('#scene-list > li')).toHaveCount(COUNT - 1)
+    rmSync(join(dir, 'used-up.txt'))
+    await page.locator('#run-next').getByRole('button', { name: 'Go on', exact: true }).click()
+    await expect(page.locator('#run-text')).toHaveText('Your film is ready. Watch it once before you post it.', { timeout: 60_000 })
+    expect(titles()).toEqual(['Day 1', 'Day 2', 'Day 3'])
+    expect(film().scenes.map((s: { file: string }) => s.file)).not.toContain('day-3.html')
+    expect(film().scenes).toHaveLength(COUNT - 1)
+    const done = readFileSync(join(dir, 'chapters.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    expect(done.length).toBeGreaterThanOrEqual(3)
   })
 })
