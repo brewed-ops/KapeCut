@@ -22,3 +22,11 @@ export function clipName(clip: SceneEntry | string) {
   const file = firstPage(typeof clip === 'string' ? clip : fileOf(clip))
   return words.get(file) ?? (file.slice(file.lastIndexOf('/') + 1).replace(/(.)\.[^.]+$/, '$1'))
 }
+
+/** Said of hand edits whose place the film no longer has. Nothing of a clip that shows as its twin: Undo and Redo swap the two, and each keeps its own. */
+export function goneSays(left: readonly { id: string; file: string }[], film: readonly string[]): string[] {
+  const names = left.filter((l) => !isTwin(l.file, film)).map((l) => `"${l.id}" in ${clipName(l.file)}`)
+  if (!names.length) return []
+  const more = names.length - 3
+  return [`The film no longer has what you changed here: ${names.slice(0, 3).join(', ')}${more > 0 ? ` and ${more} more` : ''}. Your changes are kept. Undo may bring it back`]
+}

@@ -1,4 +1,4 @@
-import { clipName, isTwin, nameClips } from './viewer/clip-name'
+import { clipName, goneSays, isTwin, nameClips } from './viewer/clip-name'
 import { keepHand, NEWER, NO_SCENES, parseProject, parseStart, projectUrl, type Project, type Size, type Start } from './viewer/project'
 import { filmBeats } from './viewer/events'
 import { filmParts, fullColour, partsOn, type FilmPart, type Part } from './viewer/parts'
@@ -437,10 +437,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const [sayBroken, sayLost] = [news(teller({ stays: true })), news(teller())]
   const sayEdits = () => {
     // A corrected caption waits without a word while the captions are off, or its words are cut away.
-    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.startsWith('"says-') && !l.endsWith(` in ${OVER}`))
+    const lost = handEdits.left([...slots.values()].map((s) => ({ file: s.file, ids: s.error ? undefined : (s.parts ?? []).flatMap((p) => p.id ?? []) }))).filter((l) => !l.id.startsWith('says-') && l.file !== OVER)
     const skipped = [...slots.values(), ...(over.slot ? [over.slot] : [])].flatMap((s) => (s.skipped ?? []).map((line) => `${s.file}: ${line}`))
     sayBroken([...editsBroken, ...over.problems()].join('. ').slice(0, 600))
-    sayLost([...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...(lost.length ? [`Kept, but their Part is gone: ${lost.join(', ')}`] : [])].join('. ').slice(0, 600))
+    sayLost([...(skipped.length ? [`Some of your changes were skipped. ${skipped.join('. ')}`] : []), ...goneSays(lost, pages.files())].join('. ').slice(0, 600))
   }
   // The small pictures of each Scene that was ever in the film, by Scene time, '' for one that could not be taken. v, given: the page and the edits they are
   // of. last: one of them, shown until a new one is there.
