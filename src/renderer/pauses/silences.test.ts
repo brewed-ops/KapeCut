@@ -129,10 +129,13 @@ test('a silence at the end goes to the last Frame, also where the clip ends insi
   expect(silences.at(-1)!.to).toBe(sceneLayout([{ file: 'me.html', total }], FPS).frames)
 })
 
-test('a voice that begins or ends less than a Frame away from its clip leaves no sliver of it', () => {
+test('a voice that begins or ends a little way from its clip leaves no sliver of it', () => {
   const heard = new Map([[VOICE, { ...TALK.get(VOICE)!, length: 11.98 }]])
   expect(seconds(cuts('me.html', { heard }).silences)).toEqual([[0, 0.7], [3.3, 4.7], [7.3, 8.2], [11.3, 12]])
   expect(cuts('me.html', { voices: [voice({ start: 0.02 })] }).silences[0].from).toBe(0)
+  // Two Frames, as in a recording of a call.
+  expect(seconds(cuts('me.html', { heard: new Map([[VOICE, { ...TALK.get(VOICE)!, length: 11.93 }]]) }).silences).at(-1)).toEqual([11.3, 12])
+  expect(cuts('me.html', { voices: [voice({ start: 0.07 })] }).silences[0].from).toBe(0)
 })
 
 /** The Scenes with everything put back that is offered, from any piece, and what of the clip is then in the film. */

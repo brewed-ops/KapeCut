@@ -8,6 +8,8 @@ import { findPauses, spokenIn, TIGHTNESS, type NoPauses, type Speech, type Step,
 
 // Cutting the silences out of a clip (#135, ADR 0040): where they are in its Strip, the Strips without them, and one of them put back. Pure.
 
+const SLIVER = 0.25 // seconds of picture beside the voice's own beginning or end that go with a pause there: a recording of 78 s had 0.07 s, and left a piece of two Frames
+
 /**
  * The silences of one Strip, in its own Frames. voices: the sounds of its Scene that are a clip's voice. heard: what is known of each, by file. Only
  * where the Scene has a voice: a title before the clip is no silence.
@@ -29,9 +31,9 @@ export function silencesOf(o: { entry: SceneEntry; total: number; fps: number; v
   const speech = voices.flatMap((v) => spokenIn(v.heard).flatMap((s) => inside(v, s)))
   const { pauses, why } = findPauses({ speech, words: [], length: b - a, ...TIGHTNESS[o.step] })
   const time = (t: number) => (a + t - play.from) / play.speed
-  // Whole Frames inside the pause, but all of it at the two ends of the clip: a voice is often a few milliseconds shorter than its picture.
-  const first = (t: number) => (frameAt(time(t), o.fps) < 1 ? 0 : frameCount(time(t), o.fps))
-  const end = (t: number) => (frameCount(time(t), o.fps) >= play.frames ? play.frames : frameAt(time(t), o.fps))
+  // Whole Frames inside the pause, but all of it at the two ends of the clip: a voice is often a little shorter than its picture.
+  const first = (t: number) => (frameAt(time(t), o.fps) < 1 || (t <= 0 && time(t) < SLIVER) ? 0 : frameCount(time(t), o.fps))
+  const end = (t: number) => (frameCount(time(t), o.fps) >= play.frames || (t >= b - a && play.frames / o.fps - time(t) < SLIVER) ? play.frames : frameAt(time(t), o.fps))
   const silences = pauses.map(({ from, to }) => ({ from: first(from), to: end(to) })).filter(({ from, to }) => to > from)
   return { silences, ...(why && { why }) }
 }
