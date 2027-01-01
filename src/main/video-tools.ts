@@ -67,7 +67,7 @@ export const ABOUT = { licence: 'https://www.gnu.org/licenses/gpl-3.0.html', sou
 export const NEEDS = {
   encoders: ['libx264', 'aac', 'flac', 'mjpeg', 'png'],
   decoders: ['h264', 'hevc', 'prores', 'vp8', 'vp9', 'mpeg2video', 'mpeg4', 'mjpeg', 'png', 'aac', 'mp3', 'opus', 'flac', 'pcm_s16le'],
-  filters: ['scale', 'format', 'fps', 'select', 'setpts', 'setsar', 'setparams', 'yadif', 'lut3d', 'tile', 'aresample', 'pan', 'adelay', 'amix', 'apad', 'atrim', 'asetpts', 'aeval', 'volume'],
+  filters: ['scale', 'format', 'fps', 'select', 'setpts', 'setsar', 'setparams', 'yadif', 'lut3d', 'tile', 'aresample', 'aformat', 'pan', 'adelay', 'amix', 'apad', 'atrim', 'asetpts', 'aeval', 'volume'],
   bsfs: ['h264_metadata'],
 }
 /** Whether a list ffmpeg prints names them all: flags, then the name, then words; a bsf has its name alone. */

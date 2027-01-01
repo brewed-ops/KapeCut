@@ -17,7 +17,7 @@
 }
 
 .pop.skills-pop { position: fixed; inset: auto; width: 340px; max-height: calc(100vh - 16px); overflow-y: auto; margin: 0; gap: 10px; border-width: 1px; border-radius: var(--radius-float); background: linear-gradient(var(--panel) 0 0), var(--bg); color: var(--text); font: 400 14px/var(--lead-dense) var(--sans); scrollbar-width: thin; scrollbar-color: var(--frame) transparent; } /* solid: words lie under it */
-.skills-pop:not(:popover-open), .skills-pop[data-full] :is(.here, .files) { display: none; }
+.skills-pop:not(:popover-open), .skills-pop[data-full] :is(.here:not(.ready), .files), .skills-pop .here[hidden] { display: none; }
 .skills-pop p { margin: 0; color: var(--muted); font-size: 13px; line-height: var(--lead-dense); overflow-wrap: anywhere; }
 .skills-pop .says { color: var(--text); }
 .skills-pop .says:empty { position: absolute; }

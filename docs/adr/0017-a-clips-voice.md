@@ -37,6 +37,9 @@ at the film's own rate shows the same pictures as before.
 **A picture is enough.** A clip whose sound cannot be read (damaged, or of a kind this ffmpeg has no decoder for) comes in with what can be read of it, or without a voice, and the user
 is told. A sound track that holds nothing gives no voice. Only a stop or a full disk ends it.
 
+**More than one sound track**, as recorders write one for each microphone: the voice is all of them together, each at its own loudness, and all turned down when their loudest moment would be too loud. Tracks in several languages are no
+parts of one sound: there only the first counts. Before, the first alone was taken, and a silent first one gave a clip nobody speaks in.
+
 **Cut out of a long recording**, a clip's times may begin at any second. One that starts later than 0.1 s is written anew as it comes in, its pictures as they are, so that it starts at 0, and its voice counts from the
 same second. A film made with such a clip before keeps its file and its times.
 

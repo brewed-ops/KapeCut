@@ -1,6 +1,6 @@
 {
   "name": "kapecut",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "Desktop video editor where your AI Agent writes every scene as code",
   "license": "SEE LICENSE IN LICENSE",
@@ -67,6 +67,7 @@
       "skills/templates/**",
       "resources/logo/**",
       "resources/licences/**",
+      "resources/skills/**",
       "LICENSE",
       "!**/node_modules/js-yaml/dist/**"
     ],

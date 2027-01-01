@@ -252,8 +252,8 @@ const LATE = 0.1 // seconds: a file that starts later than this was cut out of a
 /** The picture of a clip (null: none), its length in seconds (0: not known), which sound to take, and the second it starts at when that is not 0. timed: its times are kept, so that second counts. */
 export async function probe(file: string, input: string[], stop: AbortSignal, timed = false) {
   let out = ''
-  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,color_space,color_transfer,field_order,start_time:stream_disposition=attached_pic:format=duration,start_time', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
-  type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string; color_space?: string; color_transfer?: string; field_order?: string; start_time?: string; disposition?: { attached_pic?: number } }
+  await run('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,color_space,color_transfer,field_order,start_time:stream_disposition=attached_pic:stream_tags=language:format=duration,start_time', '-of', 'json', ...input, file], { stop, each: (d) => (out += d) })
+  type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; avg_frame_rate?: string; color_space?: string; color_transfer?: string; field_order?: string; start_time?: string; disposition?: { attached_pic?: number }; tags?: { language?: string } }
   const { streams = [], format } = JSON.parse(out) as { streams?: Stream[]; format?: { duration?: string; start_time?: string } }
   const video = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic)
   // Sound that begins a moment before the picture has only its own lead-in there.
@@ -265,8 +265,11 @@ export async function probe(file: string, input: string[], stop: AbortSignal, ti
   const picture: (Picture & { codec?: string }) | null = video ? { codec: video.codec_name, width: video.width ?? 0, height: video.height ?? 0, rate: n > 0 && d > 0 ? Math.min(240, n / d) : 30, seconds, matrix: video.color_space, transfer: video.color_transfer, interlaced: /^(tt|bb|tb|bt)$/.test(video.field_order ?? '') } : null
   const sounds = streams.filter((s) => s.codec_type === 'audio')
   // Newer phones write a second sound that ffmpeg has no name for, beside the plain one.
-  const take = Math.max(0, sounds.findIndex((s) => s.codec_name && s.codec_name !== 'unknown'))
-  return { picture, sound: sounds.length > 0, take, codec: sounds[take]?.codec_name ?? '', seconds, start }
+  const known = sounds.flatMap((s, i) => (s.codec_name && s.codec_name !== 'unknown' ? [i] : []))
+  const take = known[0] ?? 0
+  // A recorder may keep each microphone on a track of its own, and the first may be silent: all are heard. Not those in several languages.
+  const languages = new Set(known.map((i) => sounds[i].tags?.language).filter((l) => l && l !== 'und'))
+  return { picture, sound: sounds.length > 0, take, all: languages.size > 1 ? [take] : known, codec: sounds[take]?.codec_name ?? '', seconds, start }
 }
 
 /** A name a Scene can write in its page as it is: letters, numbers, dots, dashes. */
@@ -553,7 +556,30 @@ async function takeOne(project: string, f: Found, tmp: string, o: Omit<Options, 
     if (sound) {
       // Sound may start late or have holes, which aresample fills with silence. Its own limit for a hole is 0.1 s, which would
       // hide three Frames. From the user's own file: a clip made ready has no sound.
-      const listen = (more: string[]) => run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...more, ...timed, f.path, '-map', `0:a:${info.take}`, '-af', 'aresample=48000:async=1:min_hard_comp=0.01:first_pts=0', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', '-progress', 'pipe:1', flac], {
+      const even = 'aresample=48000:async=1:min_hard_comp=0.01:first_pts=0'
+      const mixed = `${info.all.map((n) => `[0:a:${n}]${even},aformat=channel_layouts=stereo[a${n}];`).join('')}${info.all.map((n) => `[a${n}]`).join('')}amix=inputs=${info.all.length}:normalize=0`
+      const one = ['-map', `0:a:${info.take}`, '-af', even]
+      /** All its tracks as one. They may be too loud together, so their loudest moment is found first. null: they could not be read. */
+      const together = async () => {
+        if (info.all.length < 2) return null
+        let peak = 0
+        let odd: Buffer = Buffer.alloc(0)
+        const each = (data: Buffer) => {
+          const all = Buffer.concat([odd, data])
+          const n = all.length >> 2
+          for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(all.readFloatLE(4 * i)))
+          odd = all.subarray(4 * n)
+        }
+        try {
+          await run('ffmpeg', ['-v', 'error', '-nostdin', ...timed, f.path, '-filter_complex', mixed, '-f', 'f32le', 'pipe:1'], { stop: o.signal, each })
+          return ['-filter_complex', `${mixed},volume=${Math.min(1, 0.98 / (peak || 1)).toFixed(4)}`]
+        } catch (e) {
+          if (o.signal.aborted) throw e
+          return null
+        }
+      }
+      const from = (await together()) ?? one
+      const listen = (more: string[]) => run('ffmpeg', ['-v', 'error', '-nostdin', '-y', ...more, ...timed, f.path, ...from, '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', '-progress', 'pipe:1', flac], {
         stop: o.signal,
         each: (data) => {
           const at = Number(/out_time_us=(\d+)/.exec(String(data))?.[1] ?? 0) / 1e6

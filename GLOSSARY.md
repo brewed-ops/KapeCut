@@ -292,7 +292,7 @@ One of the user's own Templates as one file, `.kapepack`, to send to somebody (A
 _Avoid_: plugin, extension, add-on, theme
 
 **Skill**:
-Directions for the user's AI in a folder with a `SKILL.md`: a look, a way to move, to tell a story, to research. **Add a skill** copies one into the Project, from this computer, a file or a drop, and every Run reads it (ADR 0038). A Project has five at most.
+Directions for the user's AI in a folder with a `SKILL.md`: a look, a way to move, to tell a story, to research. **Add a skill** copies one into the Project, from this computer, a file or a drop, and every Run reads it (ADR 0038). A Project has five at most, and beside them any that come with KapeCut.
 _Avoid_: plugin, extension, prompt pack
 
 **Style**:

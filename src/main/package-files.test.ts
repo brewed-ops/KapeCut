@@ -13,7 +13,7 @@ test('every repo path main reads ships in the installer, outside an asar', () =>
     expect(joins.length, `${f}: every __dirname is a plain join(__dirname, '<path>')`).toBe(src.match(/__dirname/g)?.length ?? 0)
     read.push(...joins.filter((p) => p.startsWith('../../')).map((p) => p.slice(6).split('/').slice(0, 2).join('/')))
   }
-  expect([...new Set(read)].sort()).toEqual(['resources/licences', 'resources/logo', 'skills/kapecut', 'skills/templates'])
+  expect([...new Set(read)].sort()).toEqual(['resources/licences', 'resources/logo', 'resources/skills', 'skills/kapecut', 'skills/templates'])
   expect(pkg.build.asar).toBe(false)
   for (const path of [...read, 'out']) expect(pkg.build.files, path).toContain(`${path}/**`)
 })
