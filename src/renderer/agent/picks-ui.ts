@@ -162,7 +162,7 @@ export function wirePicks() {
   const there = () => {
     if (until === null || Date.now() - told < 2000) return
     told = Date.now()
-    void kapecut.agent.touchPicks().then((ms) => (until = ms === null ? null : Date.now() + ms), () => {})
+    void kapecut.agent.touchPicks().then((ms) => until !== null && (until = ms === null ? null : Date.now() + ms), () => {}) // changed meanwhile: it waits for a word now
   }
   for (const e of ['pointermove', 'wheel', 'keydown', 'pointerdown'] as const) screen.addEventListener(e, there, { passive: true })
   ask.addEventListener('input', () => {
