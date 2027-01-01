@@ -30,7 +30,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 
 ### Music goes down when somebody speaks
 
-- **Every word can be heard.** KapeCut turns the music down just before the first word and brings it back after the last. One slider sets how far.
+- **Every word can be heard.** KapeCut turns the music down just before the first word and brings it back after the last. It listens how loud you are, so a soft voice stays above a loud song. One slider sets how far.
 - **On in new films.** In your other films, pick the music and press **Down under a voice**. Move a volume point yourself, and KapeCut leaves that music alone.
 
 ## 0.2.2 - 2027-01-01

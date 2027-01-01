@@ -9,10 +9,10 @@ import { withMusicDown } from './place'
 const [VOICE, SONG] = ['footage/me.voice.flac', 'footage/song.mp3']
 const voice: Audio = { file: VOICE, scene: 'talk.html', start: 0, volume: 1 }
 const song: Audio = { file: SONG, start: 0, volume: 0.8, down: 0.75 }
-type Film = { scenes?: SceneEntry[]; audio?: Audio[]; spoken?: Record<string, Span[]>; fresh?: string[]; ours?: (p: unknown) => boolean }
-const lay = ({ scenes = ['talk.html'], audio = [voice, song], spoken = { [VOICE]: [[3, 5]] }, fresh = [], ours = () => true }: Film = {}) => {
+type Film = { scenes?: SceneEntry[]; audio?: Audio[]; spoken?: Record<string, Span[]>; fresh?: string[]; loudness?: Record<string, number>; ours?: (p: unknown) => boolean }
+const lay = ({ scenes = ['talk.html'], audio = [voice, song], spoken = { [VOICE]: [[3, 5]] }, fresh = [], loudness = {}, ours = () => true }: Film = {}) => {
   const strips = sceneLayout(scenes.map((s) => ({ ...stripOf(s), total: 20 })), 30).strips()
-  return withMusicDown(audio, { strips, lengths: { [VOICE]: 20, [SONG]: 60 }, spoken: new Map(Object.entries(spoken)), fresh: new Set(fresh) }, ours)
+  return withMusicDown(audio, { strips, lengths: { [VOICE]: 20, [SONG]: 60 }, spoken: new Map(Object.entries(spoken)), fresh: new Set(fresh), loudness: new Map(Object.entries(loudness)) }, ours)
 }
 /** How loud the music is at a second of the film, by the rule playback and the Export share. */
 const loud = (audio: Audio[], t: number, n = audio.findIndex((a) => a.file === SONG)) => {
@@ -50,6 +50,40 @@ describe('where the music is down', () => {
   test('one slider: how far down', () => {
     expect(loud(lay({ audio: [voice, { ...song, down: 0.5 }] }), 4)).toBe(0.4)
     expect(loud(lay({ audio: [voice, { ...song, down: 1 }] }), 4)).toBe(0)
+  })
+})
+
+describe('as far under a soft voice as under a loud one', () => {
+  const at = (music: number, voices: Record<string, number>, more: Film = {}) => lay({ loudness: { [SONG]: music, ...voices }, ...more })
+  /** How far the music is under what its file would be at a volume of 1, in dB. */
+  const under = (audio: Audio[], t: number) => 20 * Math.log10(loud(audio, t))
+  test('music louder than the voice ends 12 dB under it, and is as loud as before away from it', () => {
+    const audio = at(-12, { [VOICE]: -30 })
+    expect(-12 + under(audio, 4)).toBeCloseTo(-30 - 12, 0)
+    expect(loud(audio, 10)).toBe(0.8)
+    expect(-12 + under(at(-12, { [VOICE]: -30 }, { audio: [voice, { ...song, down: 0.5 }] }), 4)).toBeCloseTo(-30 - 6, 0)
+  })
+  test('a voice made louder or softer in the film counts as it is heard', () => {
+    expect(-12 + under(at(-12, { [VOICE]: -30 }, { audio: [{ ...voice, volume: 2 }, song] }), 4)).toBeCloseTo(-24 - 12, 0)
+  })
+  test('soft music under a loud voice goes down as far as it always did, and so it does when one of them is not known', () => {
+    expect(loud(at(-30, { [VOICE]: -16 }), 4)).toBe(0.2)
+    expect(loud(at(-12, {}), 4)).toBe(0.2)
+    expect(loud(lay({ loudness: { [VOICE]: -40 } }), 4)).toBe(0.2)
+    expect(loud(at(-12, { [VOICE]: -30 }, { audio: [{ ...voice, volume: 0 }, song] }), 4)).toBe(0.2)
+  })
+  test('a loud and a soft voice each have their own; in one breath the soft one counts', () => {
+    const friend = 'footage/friend.m4a'
+    const both = (start: number) => at(-12, { [VOICE]: -12, [friend]: -32 }, { audio: [voice, { file: friend, start, volume: 1 }, song], spoken: { [VOICE]: [[3, 5]], [friend]: [[0, 1]] } })
+    const apart = both(12)
+    expect([loud(apart, 4), loud(apart, 12.5)]).toEqual([0.2, 0.025])
+    expect(loud(both(6), 4)).toBe(0.025)
+  })
+  test('a soft voice all the way through: one level, and placed again the same', () => {
+    const more = { spoken: { [VOICE]: [[0, 20]] as Span[] }, audio: [voice, { ...song, to: 15 }] }
+    const once = at(-12, { [VOICE]: -32 }, more)
+    expect(once[1].points).toEqual([{ time: 0, volume: 0.025 }])
+    expect(at(-12, { [VOICE]: -32 }, { ...more, audio: once })).toEqual(once)
   })
 })
 

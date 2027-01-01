@@ -13,6 +13,7 @@ import { readFlac } from '../flac-part'
 import { forgetCopied, markCopied, moveInto } from '../owned-writes'
 import { captionLook } from '../brand/files'
 import { saveCaptions, saveSounds } from '../project-files'
+import { measure } from '../music-down/loudness'
 import { run } from '../study/ffmpeg'
 import { MODEL, MOST, NoVoice, type ElevenLabs } from './elevenlabs'
 import { FOLDER, inScene, linesOf, placed, soundOf, type Line, type Spoken } from './lines'
@@ -35,12 +36,9 @@ const readLines = async (project: string) => linesOf(await readJson(join(project
 
 /** As loud as every other line, whatever the service gave: the same gain for all of it, so nothing pumps. Two channels, as all voices of KapeCut's own have. */
 async function level(from: string, to: string, stop: AbortSignal) {
-  let said = ''
   const input = ['-v', 'error', '-y', '-nostdin', '-protocol_whitelist', 'file', '-f', 'mp3', '-i', from]
-  await run('ffmpeg', [...input, '-af', 'ebur128=peak=true:metadata=1,ametadata=mode=print:file=-', '-f', 'null', '-'], { stop, each: (d) => (said = (said + d).slice(-4000)) })
-  const last = (name: string) => Number([...said.matchAll(new RegExp(`${name}=(-?[\\d.]+)`, 'g'))].at(-1)?.[1])
-  const [loud, peak] = [last('lavfi.r128.I'), 20 * Math.log10(Math.max(last('lavfi.r128.true_peaks_ch0'), 1e-6))]
-  const gain = loud > -60 ? Math.min(LOUD - loud, PEAK - peak) : 0 // too short or too soft to measure
+  const { loud, peak } = await measure(input, { stop })
+  const gain = loud !== undefined ? Math.min(LOUD - loud, PEAK - peak) : 0 // too short or too soft to measure
   await run('ffmpeg', [...input, '-af', `volume=${(Number.isFinite(gain) ? gain : 0).toFixed(2)}dB`, '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', '-f', 'flac', to], { stop })
 }
 

@@ -6,6 +6,10 @@
 can move them. The entry of the music gets one new key, `down`: how far of its `volume` it goes down, 0 to 1. `volume` is what it comes back to. No `down`: nobody decided, and nothing happens.
 0: the user switched it off. The switch writes 0.75, which is 12 dB.
 
+**Under the voice, not only under itself.** Both files are measured (LUFS, `src/main/music-down/loudness.ts`, kept in `.kapecut/film/loudness.json`). Music that is louder than the voice goes down from where the two
+are as loud, so at 0.75 it is 12 dB under a soft voice too; a voice's own `volume` counts. Music that is softer than the voice goes down from its `volume`. In a real recording of a call (-29.5 LUFS) with a loud song
+(-12.4 LUFS), 12 dB of the song's own volume left it 5 dB louder than the voice. What cannot be measured, or not yet, is taken as before: from `volume`. Only for music that goes down.
+
 **Where** (`src/main/music-down/place.ts`, pure). It is all the way down 0.2 s before the first word and until 0.3 s after the last, falls in 0.35 s and comes back in 0.8 s. In a pause under
 2.5 s it stays down, so it does not pump in a breath. The times of a voice go through `placedSounds`, as what is heard does: a Scene in several Strips, trimmed, at another speed or on a Hold needs no
 rule of its own. A muted voice turns nothing down.

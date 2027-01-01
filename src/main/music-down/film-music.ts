@@ -10,6 +10,7 @@ import { fieldsOf, filmPath, putJson, readJson } from '../film/files'
 import { readAssets } from '../footage'
 import { detectedIn } from '../pauses'
 import { saveSounds } from '../project-files'
+import { loudnessOf } from './loudness'
 import { withMusicDown } from './place'
 
 // Music goes down under a voice (ADR 0043): its Volume points, written where the film has somebody speak now.
@@ -37,10 +38,14 @@ export async function musicDown(project: string, { strips, lengths, loud }: Spee
   const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, whenIn(file, spans)]))
   const isNew = (await readBrief(project))?.music === true
   const fresh = new Set(isNew ? (await readAssets(project)).flatMap((f) => (f.kind === 'sound' && !f.voice && f.seconds >= EFFECT ? [f.file] : [])) : [])
+  // Measured only for music that goes down, so a film without costs nothing.
+  const { audio: had } = parseProject(await readJson(join(project, 'project.json')))
+  const music = had.filter((a) => a.scene === undefined && !spoken.has(a.file) && !a.locked && (a.down ?? (fresh.has(a.file) ? 1 : 0)) > 0).map((a) => a.file)
+  const loudness = music.length ? await loudnessOf(project, [...music, ...[...spoken].flatMap(([file, spans]) => (spans.length ? [file] : []))]) : new Map<string, number>()
   const ours = (points: VolumePoint[]) => marks.has(markOf(points))
   let audio: Audio[] = []
   const place = (now: Audio[]) => {
-    audio = withMusicDown(now, { strips, lengths, spoken, fresh }, ours)
+    audio = withMusicDown(now, { strips, lengths, spoken, fresh, loudness }, ours)
     // Those in the film are the newest again, so they are never the ones that are forgotten
     audio.forEach((a, i) => {
       const mark = a.points && markOf(a.points)
