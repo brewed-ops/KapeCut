@@ -1301,7 +1301,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const findSpare = async (listed: string[]) => {
     const found = listed.filter((f) => /\.html?$/i.test(f) && !f.startsWith('style/') && !pages.files().includes(f))
     const read = (f: string) => {
-      const is: Promise<boolean> = fetch(projectUrl(f), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
+      const is: Promise<boolean> = fetch(`${projectUrl(f)}?only-read`, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(r.statusText)))).then((page) => /\brenderAt\b/.test(page))
         .catch(() => (isScene.get(f) === is && isScene.delete(f), false)) // not known: asked again next time
       isScene.set(f, is)
     }
