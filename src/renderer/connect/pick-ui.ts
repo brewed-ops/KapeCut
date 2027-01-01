@@ -208,7 +208,9 @@ export function aiControl(on: On = {}) {
   const [name, act] = [button.querySelector('b')!, button.querySelector('u')!]
   const draw = () => {
     const says = pickSays(ais())
-    name.textContent = !ais() ? 'Checking' : [says.name, says.not ?? accountSays(ais(), ais()?.used), !says.not && modelSays(ais(), modelsNow())].filter(Boolean).join(', ')
+    const model = !says.not && modelSays(ais(), modelsNow())
+    name.textContent = !ais() ? 'Checking' : [says.name, says.not ?? accountSays(ais(), ais()?.used), model].filter(Boolean).join(', ')
+    if (model && ais()?.used === 'agy') name.replaceChildren(Object.assign(document.createElement('i'), { textContent: `${says.name}, ` }), model) // its models say Gemini: the box under the picture has room for them alone
     act.textContent = says.act
     el.toggleAttribute('data-model', !!modelSays(ais(), modelsNow()))
     button.setAttribute('aria-label', `Your AI: ${name.textContent}. ${says.act}`)

@@ -724,3 +724,47 @@ test('an Export the window cannot run at full speed stops saying so, before any 
     await app.close()
   }
 })
+
+// A graphics card that says it can make the video and then fails: Chromium goes on with its own encoder, which refuses how high quality is asked for.
+for (const [when, good] of [['as it starts', 0], ['in the middle of the film', 40]] as const)
+  test(`a graphics card that fails ${when}: the processor makes the whole film`, async () => {
+    const dir = scenes([1, 1])
+    const out = join(dir, 'out.mp4')
+    const { app, page } = await launch({ project: dir, onLaunch: answerSave(out) })
+    try {
+      await page.evaluate((good) => {
+        const Real = window.VideoEncoder
+        window.VideoEncoder = class extends Real {
+          #fail?: (e: DOMException) => void
+          #left = Infinity
+          constructor(init: VideoEncoderInit) {
+            super(init)
+            this.#fail = init.error
+          }
+          static isConfigSupported(config: VideoEncoderConfig) {
+            return config.bitrateMode === 'quantizer' ? Promise.resolve({ supported: true, config }) : Real.isConfigSupported(config)
+          }
+          configure(config: VideoEncoderConfig) {
+            if (config.bitrateMode !== 'quantizer') return super.configure(config)
+            this.#left = good
+            super.configure({ ...config, bitrateMode: 'variable', bitrate: 4_000_000 })
+          }
+          encode(frame: VideoFrame, options?: VideoEncoderEncodeOptions) {
+            if (this.#left-- > 0) return super.encode(frame, this.#left === Infinity ? options : { keyFrame: options?.keyFrame })
+            ;(window as any).cardFailed = true
+            this.#fail!(new DOMException('Unsupported configuration parameters.', 'NotSupportedError'))
+          }
+        }
+      }, good)
+      await page.locator('#export').click()
+      await expect(page.locator('#export-status')).toHaveText(/^Exported /, { timeout: 60_000 })
+      expect(await page.evaluate(() => (window as any).cardFailed)).toBe(true)
+      const { streams, format } = probe(out)
+      expect(Number(streams[0].nb_read_frames)).toBe(60)
+      expect(Number(format.duration)).toBeCloseTo(2, 1)
+      expect(spawnSync('ffmpeg', ['-v', 'error', '-i', out, '-f', 'null', '-'], { encoding: 'utf8' }).stderr).toBe('')
+    } finally {
+      await app.close()
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10 })
+    }
+  })

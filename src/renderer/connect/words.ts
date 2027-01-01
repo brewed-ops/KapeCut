@@ -17,7 +17,7 @@ export const READ = '2026-12-31'
 export const CHOICES: { agent: AgentName; name: string; needs: string }[] = [
   { agent: 'codex', name: 'ChatGPT', needs: 'A free account may be enough.' },
   { agent: 'claude', name: 'Claude', needs: 'Needs a paid plan, not the free one.' },
-  { agent: 'agy', name: 'Google', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
+  { agent: 'agy', name: 'Google Antigravity', needs: 'Gemini, with your own Google account and its plan. Google decides what is allowed with it.' },
   { agent: 'key', name: 'Use an API key', needs: 'DeepSeek, Gemini, Qwen, OpenRouter, Grok or another. Most are paid per use. Gemini has some free use.' },
 ]
 let keyed = 'Your AI'

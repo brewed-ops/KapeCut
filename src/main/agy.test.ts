@@ -37,7 +37,7 @@ test('its lines say what every other AI’s do', () => {
   expect(asides[0]).toEqual({ kind: 'thinks' })
 })
 test('why it stopped, by its own words', () => {
-  expect(reader('agy', '/x')(result({ status: 'ERROR', error: 'authentication failed or timed out' }))).toMatchObject([{ kind: 'needs-sign-in', message: 'Sign in to Google to go on.' }])
+  expect(reader('agy', '/x')(result({ status: 'ERROR', error: 'authentication failed or timed out' }))).toMatchObject([{ kind: 'needs-sign-in', message: 'Sign in to Google Antigravity to go on.' }])
   for (const words of ['Quota limit reached', 'RESOURCE_EXHAUSTED: quota exceeded']) expect(meaning('agy', words).kind).toBe('plan-used-up')
 })
 test('it may write in the Project and read the instructions, runs nothing, and its own mode is never used', () => {
