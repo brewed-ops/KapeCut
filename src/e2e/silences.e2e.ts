@@ -26,7 +26,7 @@ test.beforeAll(async () => void (server = await standInSpeech(undefined, true)))
 test.afterAll(async () => (await server.close(), rmSync(root, { recursive: true, force: true, maxRetries: 10 })))
 
 const CLIP = { file: 'talk.html', effects: [{ kind: 'grain', amount: 0.3 }], color: { look: 'warm-day' } }
-/** 12 s of talk with music under it, then 4 s in which a recording speaks at 13.5 to 14.5. */
+/** 12 s of talk with music under it, then 4 s in which a recording speaks at 13.5 to 14.5. Plain, as it is exported: a CI machine has no graphics card, and draws some 5 Frames a second of CLIP. */
 function film(name: string, more: object = {}) {
   const dir = join(root, name)
   for (const d of ['footage', '.kapecut']) mkdirSync(join(dir, d), { recursive: true })
@@ -37,10 +37,11 @@ function film(name: string, more: object = {}) {
   tone(join(dir, SONG), LOW, 30, [[0, 30]])
   writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips: [{ file: 'footage/me.mp4', voice: VOICE, name: 'me.mp4', seconds: 12, width: 192, height: 108 }], files: [{ file: REC, kind: 'sound', name: 'my-voice.wav', seconds: 2, voice: true }, { file: SONG, kind: 'sound', name: 'song.wav', seconds: 30, voice: false }] }))
   const audio = [{ file: VOICE, scene: 'talk.html', start: 0, volume: 1 }, { file: REC, start: 13, volume: 1 }, { file: SONG, start: 0, volume: 0.8 }]
-  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, soundFollows: true, scenes: [CLIP, 'end.html'], audio, ...more }))
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 192, h: 108 }, fps: 30, soundFollows: true, scenes: ['talk.html', 'end.html'], audio, ...more }))
   return dir
 }
 type Strip = { file: string; from?: number; to?: number; effects?: object[]; color?: object }
+const PIECES = [[0.7, 3.333], [3.7, 6.333], [6.9, 11.333]].map(([from, to]) => ({ from: expect.closeTo(from, 2), to: expect.closeTo(to, 2) }))
 type Sound = { file: string; start: number; volume: number; soft?: boolean; points?: { time: number; volume: number }[] }
 const text = (dir: string) => readFileSync(join(dir, 'project.json'), 'utf8')
 const read = (dir: string): { scenes: Strip[]; audio: Sound[] } => JSON.parse(text(dir))
@@ -50,6 +51,19 @@ const marks = (page: Page) => page.locator('#silence-marks button')
 const open = async (page: Page) => {
   await page.locator('#strips > *').first().click()
   await press(page, 'Cut the silences').click()
+}
+
+/** The window never scrolls, with the buttons of Windows in the header too: they are beside all it says during an Export. */
+async function fits(page: Page) {
+  const over = () => page.evaluate(() => (({ scrollWidth, clientWidth, scrollHeight, clientHeight }) => [scrollWidth - clientWidth, scrollHeight - clientHeight])(document.scrollingElement!))
+  expect(await over()).toEqual([0, 0])
+  const its = await page.evaluate(() => document.documentElement.dataset.platform)
+  await page.evaluate(() => void (document.documentElement.dataset.platform = 'win32'))
+  for (const width of [1181, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await over(), `${width} px wide`).toEqual([0, 0])
+  }
+  await page.evaluate((its) => void (document.documentElement.dataset.platform = its), its)
 }
 
 /** The sound of a file as numbers, one channel at 48000 a second: one tone alone. wide: a narrow band keeps the other out, a wide one says when it begins. */
@@ -108,6 +122,7 @@ test('from the button to the exported file', async () => {
     await expect(box(page)).toContainText('Listen first')
     await expect(marks(page)).toHaveCount(4)
     await expect(marks(page).first()).toBeVisible()
+    await fits(page)
     const at = await marks(page).evaluateAll((all) => all.map((m) => [m.getBoundingClientRect().left, m.getBoundingClientRect().right]))
     const strip = (await page.locator('#strips > *').first().boundingBox())!
     const time = (x: number) => ((x - strip.x) / strip.width) * 12
@@ -152,11 +167,12 @@ test('from the button to the exported file', async () => {
     await press(page, 'Cut them out').click()
     await expect.poll(() => read(dir).scenes.length).toBe(4)
     const cut = read(dir)
-    expect(cut.scenes.slice(0, 3)).toEqual([[0.7, 3.333], [3.7, 6.333], [6.9, 11.333]].map(([from, to]) => ({ ...CLIP, effects: [expect.objectContaining(CLIP.effects[0])], from: expect.closeTo(from, 2), to: expect.closeTo(to, 2) })))
+    expect(cut.scenes.slice(0, 3)).toEqual(PIECES.map((p) => ({ file: 'talk.html', ...p })))
     expect(cut.audio[1].start).toBeCloseTo(10.7, 2)
     await expect(box(page)).toContainText('Taken out of this clip: 2.30s')
+    await fits(page)
     await page.keyboard.press('ControlOrMeta+z')
-    await expect.poll(() => read(dir).scenes).toEqual([CLIP, 'end.html'])
+    await expect.poll(() => read(dir).scenes).toEqual(['talk.html', 'end.html'])
     await expect.poll(() => read(dir).audio.slice(0, 2)).toEqual((JSON.parse(was) as ReturnType<typeof read>).audio.slice(0, 2)) // the music goes by what was heard since
     await page.keyboard.press('ControlOrMeta+Shift+z')
     await expect.poll(() => read(dir).scenes.length).toBe(4)
@@ -179,8 +195,11 @@ test('from the button to the exported file', async () => {
     // The exported file
     await expect.poll(() => read(dir).audio[2].points?.length).toBeTruthy()
     await page.locator('#export').click()
+    await expect(page.locator('#export-status')).toHaveText(/%/)
+    await fits(page)
     await expect.poll(() => existsSync(out), { timeout: 60_000 }).toBe(true)
     await expect(page.locator('#export')).toBeEnabled({ timeout: 60_000 })
+    await fits(page)
     const [picture, voice] = [white(out), loud(out, HIGH)]
     expect(picture.frames).toBe(Math.round(13.7 * 30))
     const spoken = [[0.3, 2.3], [2.933, 4.933], [5.567, 7.367], [7.867, 9.367]]
@@ -203,7 +222,7 @@ test('from the button to the exported file', async () => {
 })
 
 test('with Sound follows off it says what stays; asked for in words the AI does the same, as one step', async () => {
-  const dir = film('words', { soundFollows: false })
+  const dir = film('words', { soundFollows: false, scenes: [CLIP, 'end.html'] })
   const [bin, streams] = ['bin', 'streams'].map((d) => (mkdirSync(join(root, d)), join(root, d)))
   writeFileSync(join(streams, 'live.json'), JSON.stringify([{ hand: 'cut_silences', input: { file: 'talk.html', tightness: 'normal' } }, { hand: 'cut_silences', input: { file: 'end.html' } }]))
   fakeAgent(bin, resolve('src/main/stand-in-agent.mjs'))
@@ -218,6 +237,7 @@ test('with Sound follows off it says what stays; asked for in words the AI does 
     await expect.poll(() => read(dir).scenes.length).toBe(4)
     await expect(page.locator('body')).toContainText('Sound follows is off, so the music and words over the clip stayed where they were')
     const { scenes, audio } = read(dir)
+    expect(scenes.slice(0, 3)).toEqual(PIECES.map((p) => ({ ...CLIP, effects: [expect.objectContaining(CLIP.effects[0])], ...p }))) // each has all that the clip had
     expect(audio[1].start).toBe(13)
     await page.keyboard.press('ControlOrMeta+z')
     await expect.poll(() => read(dir)).toEqual(before)

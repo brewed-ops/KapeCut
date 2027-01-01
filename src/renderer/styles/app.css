@@ -141,9 +141,10 @@ body:has(.files.dropping) header { -webkit-app-region: no-drag; }
   #agent-status i { display: block; }
   #agent-status :is(.faces, .name) { display: none; }
   header { gap: 8px; }
-  header #export-status:not(:empty) { min-width: 72px; } /* the Crew's dock and Windows' buttons leave the Project's name no room otherwise */
   #menus > .menu > button { padding-inline: var(--control-gap); }
 }
+/* During an Export the header holds the most, and on Windows the window's buttons too: what it says has less room, and Home gives way (home.css). */
+@media (max-width: 1320px) { header #export-status:not(:empty) { min-width: 72px; } }
 /* Narrower than the window goes by itself: these give way, so the header is never wider than the window. */
 @media (width < 980px) { header > :is(#your-crew, #whats-new) { display: none; } }
 .win-buttons { align-self: center; display: flex; gap: 2px; } /* caption buttons sit nearly touching, like the OS's own */
