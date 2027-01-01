@@ -18,6 +18,7 @@ export type FetchState = { kind: 'ready' } | { kind: 'missing' } | { kind: 'gett
 
 const MARGIN = 100 * 2 ** 20 // bytes left free on the disk
 const QUIET = 30_000 // ms without a byte: the connection is gone
+const WAITS = [1000, 3000, 10_000, 20_000, 30_000] // ms before each more try of a download that goes on where it was; from the first again once more of it came
 
 /** Not the file it should be, or none at all. */
 export class Unfit extends Error {}
@@ -40,11 +41,12 @@ function troubleOf(e: unknown): Trouble {
   return e instanceof Unfit ? 'failed' : 'offline'
 }
 
-export type Net = { fetch: typeof fetch; online: () => boolean; room?: () => Promise<number>; quiet?: number }
+export type Net = { fetch: typeof fetch; online: () => boolean; room?: () => Promise<number>; quiet?: number; waits?: number[] }
 
 /**
  * dir: where they are kept. called: for the log. files: undefined where there are none for this computer. space: bytes they take once whole.
  * tell: every change, for the page. goesOn: half a file stays after a stop or a lost connection, and the next try begins there.
+ * It then also tries again by itself, as a large file on a line that drops now and then would never come whole.
  * own: nothing need be fetched. whole: the folder holds just what it should. use: ours are used from now on. gone: ours are not there; cleared
  * says that the place is free. make: turns the files in `from` into what is kept, in `to`.
  */
@@ -154,21 +156,36 @@ export function fetched(o: Net & {
       for (const file of files) {
         let first: unknown
         let done = false
-        for (const address of file.addresses) {
-          try {
-            await load(file, address, join(tmp, file.name), stop, (bytes) => {
-              const part = Math.floor((100 * (before + bytes)) / total) / 100
-              if (part > shown) set({ kind: 'getting', done: (shown = part) })
-            })
-            done = true
-            break
-          } catch (e) {
-            if (stop.aborted || ['full', 'blocked'].includes(troubleOf(e))) throw e
-            console.error(`[kapecut] ${o.called} did not come from one address:`, e instanceof Error ? e.message : e)
-            if (!(first instanceof Unfit)) first = e // one that answered says more than one that did not
+        let most = 0 // bytes of it that came
+        const waits = o.goesOn ? (o.waits ?? WAITS) : []
+        for (let tries = 0; !done; tries++) {
+          const had = most
+          first = undefined
+          for (const address of file.addresses) {
+            try {
+              await load(file, address, join(tmp, file.name), stop, (bytes) => {
+                most = Math.max(most, bytes)
+                const part = Math.floor((100 * (before + bytes)) / total) / 100
+                if (part > shown) set({ kind: 'getting', done: (shown = part) })
+              })
+              done = true
+              break
+            } catch (e) {
+              if (stop.aborted || ['full', 'blocked'].includes(troubleOf(e))) throw e
+              console.error(`[kapecut] ${o.called} did not come from one address:`, e instanceof Error ? e.message : e)
+              if (!(first instanceof Unfit)) first = e // one that answered says more than one that did not
+            }
           }
+          if (done) break
+          if (most > had) tries = 0
+          if (first instanceof Unfit || !o.online() || tries >= waits.length) throw first
+          await new Promise<void>((go) => {
+            const on = () => (clearTimeout(timer), stop.removeEventListener('abort', on), go())
+            const timer = setTimeout(on, waits[tries])
+            stop.addEventListener('abort', on, { once: true })
+          })
+          stop.throwIfAborted()
         }
-        if (!done) throw first
         before += file.bytes
       }
       await o.make(tmp, made, stop)

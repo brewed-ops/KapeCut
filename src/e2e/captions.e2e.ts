@@ -174,7 +174,7 @@ test('without internet it says so and the film is there; captions that are off a
   const { app, page } = await launch({ project: dir }) // its own source is a dead address
   try {
     await get(page, 'Get it').click()
-    await expect(line(page)).toContainText('KapeCut cannot reach the internet, so there are no captions yet.', { timeout: 20_000 })
+    await expect(line(page)).toContainText('The download for captions was cut off.', { timeout: 20_000 })
     await expect(get(page, 'Try again')).toBeVisible()
     await expect(page.locator('#export')).toBeEnabled()
     change(dir, { captions: false })
