@@ -4,7 +4,7 @@ import type { Audio } from '../viewer/project'
 import { firstPage } from '../viewer/clip-name'
 import { frameAt, frameCount, frameNear } from '../viewer/project-time'
 import { playStrip, stripOf, type SceneEntry, type Strip } from '../viewer/strips'
-import { findPauses, TIGHTNESS, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
+import { findPauses, spokenIn, TIGHTNESS, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
 
 // Cutting the silences out of a clip (#135, ADR 0040): where they are in its Strip, the Strips without them, and one of them put back. Pure.
 
@@ -26,7 +26,7 @@ export function silencesOf(o: { entry: SceneEntry; total: number; fps: number; v
     const [from, to] = [Math.max(s.from, v.from) + v.by, Math.min(s.to, v.to) + v.by]
     return Math.min(to, b) > Math.max(from, a) ? [{ from: Math.max(from, a) - a, to: Math.min(to, b) - a }] : []
   }
-  const speech = voices.flatMap((v) => [...v.heard.speech, ...v.heard.words.map(([, from, to]) => ({ from, to }))].flatMap((s) => inside(v, s)))
+  const speech = voices.flatMap((v) => spokenIn(v.heard).flatMap((s) => inside(v, s)))
   const { pauses, why } = findPauses({ speech, words: [], length: b - a, ...TIGHTNESS[o.step] })
   const time = (t: number) => (a + t - play.from) / play.speed
   // Whole Frames inside the pause, but all of it at the two ends of the clip: a voice is often a few milliseconds shorter than its picture.

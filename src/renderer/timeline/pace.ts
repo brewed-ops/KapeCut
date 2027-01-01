@@ -4,7 +4,7 @@ import { provide, type Command } from '../menus/commands'
 import { inTurn } from '../menus/turn'
 import type { Audio, SceneEntry } from '../viewer/project'
 import { frameAt } from '../viewer/project-time'
-import { isSoftSound, isVoiceOf } from '../viewer/sounds'
+import { isSpoken } from '../viewer/sounds'
 import { fileOf, MAX_SPEED, MIN_SPEED, plainEntry, playStrip, stripOf } from '../viewer/strips'
 import type { Select } from './select-ui'
 import { NONE, only, placeIn, type Selection } from './selection'
@@ -50,7 +50,7 @@ export function wirePace(o: { fps: number; select: Select; strips: HTMLElement; 
   /** The voices of these Strips go along with their speed from now on, as high as before (ADR 0031). undefined: they do already, or there are none. */
   const voicesAlong = (places: readonly number[]) => {
     const { audio } = select.film()
-    const mine = (a: Audio) => !a.paced && !isSoftSound(a) && places.some((i) => isVoiceOf(a, fileOf(scenes()[i])))
+    const mine = (a: Audio) => !a.paced && places.some((i) => isSpoken(a, fileOf(scenes()[i])))
     return audio.some(mine) ? audio.map((a) => (mine(a) ? { ...a, paced: true } : a)) : undefined
   }
   /** Strips at `places` play at `speed`; a hold among them stays as it is. */

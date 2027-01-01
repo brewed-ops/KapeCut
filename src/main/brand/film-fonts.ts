@@ -7,6 +7,8 @@ import type { Brand } from '../../renderer/brand/brand'
 
 /** The script beside them that a Scene loads them with. */
 export const LOADER = 'fonts.js'
+/** A file of a Brand is named by what is in it, so two of them never have one name. */
+export const fileName = (what: 'logo' | 'font', bytes: Uint8Array, ext: string) => `${what}-${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}.${ext}`
 /** The licence texts beside them. */
 export const LICENCE = /^OFL-[a-z-]+\.txt$/
 
@@ -44,7 +46,7 @@ export async function addFonts(dir: string, { fonts }: Brand) {
     const { files, licence, weight } = SHIPPED[family]
     for (const { file, range } of files) {
       const bytes = await readFile(join(FROM, file))
-      const name = `font-${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}.woff2`
+      const name = fileName('font', bytes, 'woff2')
       await writeFile(join(dir, name), bytes)
       faces.push([family, name, { weight, unicodeRange: range }])
     }

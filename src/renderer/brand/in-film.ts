@@ -4,13 +4,12 @@ import { DEFAULTS, type OverEntry, type OverItem, type OverKind } from '../over/
 import type { PartEdit, SceneEdits } from '../viewer/edits'
 import type { Size } from '../viewer/project'
 import { freeArea, isNineSixteen, PLATFORMS, type PlatformId } from '../zone/zone'
-import { captionsOf, FILM_BRAND, mainColours, type Brand, type Ground } from './brand'
+import { bestOn, captionsOf, FILM_BRAND, mainColours, type Brand, type Ground } from './brand'
 
 // What a film's Brand (ADR 0041) gives the film that is edited by hand. Without one all of it is as KapeCut has it.
 
 const HEADLINE = 80 // letters this large, in a film whose shorter side is 1080, are a headline
 const EDGE = 3 // to one: letters stand out from their edge
-const bestOn = (ground: string, all: string[]) => all.reduce((a, b) => (contrast(b, ground) > contrast(a, ground) ? b : a))
 
 /** The values of words or a shape with the Brand's font and colours. size: of its letters, in a film whose shorter side is 1080. What the Brand does not name stays. */
 function dressed(kind: OverKind, v: PartEdit, brand: Brand, size: number): PartEdit {

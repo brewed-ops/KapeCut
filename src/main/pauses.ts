@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MB } from '../renderer/captions/says'
+import { isSpoken } from '../renderer/viewer/sounds'
 import { outside } from '../renderer/viewer/project'
 import type { PausesNews, Speech, Stretch } from '../renderer/pauses/pauses'
 import { soundOf, wordsIn } from './captions'
@@ -38,11 +39,11 @@ async function keep(project: string, file: string, heard: Heard) {
   await putJson(project, FOUND, { version: 1, voices: Object.fromEntries(voices) })
 }
 
-/** One of the user's own, or a sound that goes with a Scene. */
+/** One of the user's own, or one that goes with a Scene. */
 async function isVoice(project: string, file: string) {
   if ((await readVoices(project)).some((v) => v.file === file)) return true
   const { audio } = fieldsOf(await readJson(join(project, 'project.json')))
-  return !outside(file) && Array.isArray(audio) && audio.map(fieldsOf).some((a) => a.file === file && typeof a.scene === 'string')
+  return !outside(file) && Array.isArray(audio) && audio.map(fieldsOf).some((a) => a.file === file && typeof a.scene === 'string' && isSpoken({ file, scene: a.scene }))
 }
 
 /** which: whose files are used, those of the captions or the detector's own. */

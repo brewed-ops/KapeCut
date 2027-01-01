@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { captionsOf, FILM_BRAND, LIMITS, MOST_COLOURS, USES, type Brand, type BrandFont, type Logo } from '../../renderer/brand/brand'
@@ -7,7 +6,7 @@ import { plainLine } from '../../renderer/style/template'
 import { hiddenHome } from '../brief'
 import { fontName, kindOf, svgWhole } from '../footage-kinds'
 import { stillSvg } from '../hands/save'
-import { addFonts, LICENCE, LOADER } from './film-fonts'
+import { addFonts, fileName, LICENCE, LOADER } from './film-fonts'
 import { forgetCopied, markCopied, move, moveInto } from '../owned-writes'
 
 // The folder of one Brand (ADR 0041): brand.json and the files it names. The same in app data and in a film, and read by the same rules, as both can be changed by anyone.
@@ -105,7 +104,7 @@ export async function takeFile(dir: string, what: 'logo' | 'font', data: unknown
         await writeFile(tmp, (whole = Buffer.from(still.text)))
       }
     } else if (kind?.what !== 'font') throw no()
-    const file = `${what}-${createHash('sha256').update(whole).digest('hex').slice(0, 12)}.${(kind as { ext: string }).ext}`
+    const file = fileName(what, whole, (kind as { ext: string }).ext)
     const family = what === 'font' ? (await fontName(tmp, given)).replace(/[^\p{L}\p{N} _-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'Your font' : ''
     await move(tmp, join(dir, file))
     return { file, family }

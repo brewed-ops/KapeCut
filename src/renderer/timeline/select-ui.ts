@@ -6,7 +6,7 @@ import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount, tidy } from '../viewer/project-time'
-import { isSoftSound, isVoiceOf, playSound, type Placed } from '../viewer/sounds'
+import { isSoftSound, isSpoken, playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
@@ -289,7 +289,7 @@ export function wireSelect(o: {
   /** The sound of a clip as a sound of its own, where it is heard now: it can go anywhere, and stays when the clip is cut or taken out (ADR 0031). */
   const freeSound = () => {
     const [s, film] = [now(), o.film()]
-    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || (!isSoftSound(a) && s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n]))))) ? [i] : []))
+    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isSpoken(a, fileOf(film.scenes[n])))) ? [i] : []))
     if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
     if (picked.some(locked)) return say(LOCKED)
     if (picked.some((i) => o.placed(film.audio[i]).some((p) => p.pace))) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')

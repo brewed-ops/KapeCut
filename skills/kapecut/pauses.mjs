@@ -15,12 +15,15 @@ export const WHY = {
   close: 'There is no pause in this clip that is long enough to cut.',
 }
 
+/** Where somebody speaks: what the detector heard and what the words say, for what it missed. In no order. */
+export const spokenIn = ({ speech, words = [] }) => [...speech, ...words.map(([, from, to]) => ({ from, to }))]
+
 /**
  * speech: [{ from, to }] where the detector hears somebody. words: [[text, from, to]] as in .kapecut/words.json, for what it missed. length: of the
  * clip. All in seconds of the clip. Gives { pauses: [{ from, to }] } to cut out, in order, with `why` (a key of WHY) when there is none.
  */
-export function findPauses({ speech, words = [], length, shortest = TIGHTNESS.normal.shortest, stays = TIGHTNESS.normal.stays }) {
-  const said = [...speech, ...words.map(([, from, to]) => ({ from, to }))].sort((a, b) => a.from - b.from)
+export function findPauses({ speech, words, length, shortest = TIGHTNESS.normal.shortest, stays = TIGHTNESS.normal.stays }) {
+  const said = spokenIn({ speech, words }).sort((a, b) => a.from - b.from)
   if (!said.length) return { pauses: [], why: 'nobody' }
   const gaps = []
   let [end, silent] = [0, 0]

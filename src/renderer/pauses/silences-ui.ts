@@ -10,7 +10,7 @@ import { NONE } from '../timeline/selection'
 import type { TimeShift } from '../timeline/strip-edits'
 import { firstPage } from '../viewer/clip-name'
 import type { LeftOut } from '../viewer/left-out'
-import { isSoftSound, isVoiceOf, playSound } from '../viewer/sounds'
+import { isSpoken, playSound } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type SceneEntry } from '../viewer/strips'
 import { WHY, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
 import { endsCut, gapsAt, piecesOf, putBack, quietIn, silencesOf, withEnds, withoutSilences } from './silences'
@@ -58,7 +58,7 @@ export function wireSilences(o: {
   const scenes = () => select.film().scenes
   const voicesOf = (entry: SceneEntry | undefined) => {
     const { off, hold, file } = stripOf(entry ?? '')
-    return off || hold !== undefined ? [] : select.film().audio.filter((a) => isVoiceOf(a, file) && !isSoftSound(a))
+    return off || hold !== undefined ? [] : select.film().audio.filter((a) => isSpoken(a, file))
   }
   /** Somebody the user filmed is heard in it. A Line KapeCut made for a drawn Scene has no pause to cut (ADR 0030). */
   const speaks = (entry: SceneEntry | undefined) => voicesOf(entry).some((a) => !a.file.startsWith('voice/'))
