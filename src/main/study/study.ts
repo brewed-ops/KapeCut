@@ -11,6 +11,9 @@ export type { CameraMove, CameraTold, Curve, Cut, Measured, Move, Progress, Scen
 const MAX_MINUTES = 10
 const GRACE = 2000 // ms the thread has to end its ffmpeg after a stop
 
+/** ffmpeg's last words without which part of it spoke, and without the user's folders. */
+const plain = (why: unknown, file: string) => (why instanceof Error ? why.message : String(why)).replaceAll(file, basename(file)).replace(/^(\[[^\]]*\]\s*)+/, '').replace(/\.$/, '').slice(0, 200)
+
 /** The video and how to read it, by its first bytes and never its name. Throws a sentence for the user. */
 export async function sourceOf(file: string): Promise<Source> {
   const name = basename(file)
@@ -64,5 +67,5 @@ export async function measureVideo(file: string, o: { signal: AbortSignal; progr
   const why = crash ?? (last && 'failed' in last ? last.text : 'it ended without a word')
   console.error(`[kapecut] A video could not be measured: ${why instanceof Error ? why.message : why}`)
   if (/^Could not run/.test(String(why))) throw new Error('The video tools are not here yet, so the video cannot be studied. Try again in a moment')
-  throw new Error(`${name} is broken: KapeCut cannot read a video from it. Use another one`)
+  throw new Error(`${name} could not be studied. Use another one, or send us this reason: ${plain(why, file)}`)
 }

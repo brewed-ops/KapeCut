@@ -63,10 +63,11 @@ export const sourceFor = (platform: string = process.platform, arch: string = pr
 /** Where their licence and source code are, for Settings. */
 export const ABOUT = { licence: 'https://www.gnu.org/licenses/gpl-3.0.html', source: `https://github.com/jellyfin/jellyfin-ffmpeg/tree/v${VERSION}` }
 
-/** What KapeCut asks of ffmpeg, by the list each is in: convert.ts, footage.ts, mix.ts, reference.ts, save-template.ts, study/, and the contact sheet of SKILL.md (tile). */
+/** libdav1d: ffmpeg's own av1 needs a graphics card that knows AV1, which many sites send now.
+ * What KapeCut asks of ffmpeg, by the list each is in: convert.ts, footage.ts, mix.ts, reference.ts, save-template.ts, study/, and the contact sheet of SKILL.md (tile). */
 export const NEEDS = {
   encoders: ['libx264', 'aac', 'flac', 'mjpeg', 'png'],
-  decoders: ['h264', 'hevc', 'prores', 'vp8', 'vp9', 'mpeg2video', 'mpeg4', 'mjpeg', 'png', 'aac', 'mp3', 'opus', 'flac', 'pcm_s16le'],
+  decoders: ['libdav1d', 'h264', 'hevc', 'prores', 'vp8', 'vp9', 'mpeg2video', 'mpeg4', 'mjpeg', 'png', 'aac', 'mp3', 'opus', 'flac', 'pcm_s16le'],
   filters: ['scale', 'format', 'fps', 'select', 'setpts', 'setsar', 'setparams', 'yadif', 'lut3d', 'tile', 'aresample', 'pan', 'adelay', 'amix', 'apad', 'atrim', 'asetpts', 'aeval', 'volume'],
   bsfs: ['h264_metadata'],
 }

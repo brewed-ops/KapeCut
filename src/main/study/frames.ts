@@ -23,7 +23,8 @@ export async function probe(source: Source, stop: AbortSignal): Promise<Info | n
     const [n, d] = String(text).split(by).map(Number)
     return n / d
   }
-  const [real, average] = [pair(video?.r_frame_rate), pair(video?.avg_frame_rate)]
+  const real = pair(video?.r_frame_rate)
+  const average = pair(video?.avg_frame_rate) || real // some files do not say how many there are
   if (!video?.width || !video.height || !(average > 0)) return null
   const steady = Math.abs(real - average) < 0.02 * average
   // An uneven one names the rate that fits all its Frames: good when it is a normal one, else (90000) their average.
@@ -42,11 +43,11 @@ export async function probe(source: Source, stop: AbortSignal): Promise<Info | n
   return { width: turned ? h : w, height: turned ? w : h, fps: named ? real : Number(fpsText), fpsText, steady, duration, sound: streams.some((s) => s.codec_type === 'audio'), hdr: /smpte2084|arib-std-b67/.test(video.color_transfer ?? '') }
 }
 
-/** Calls each(pixels, f) for every Frame in order, as rgb24. pixels is only good during the call. Returns how many there were. */
+/** Calls each(pixels, f) for every Frame in order, as rgb24. pixels is only good during the call. Returns how many there were. A damaged piece is left out: what can be seen is worth measuring. */
 export async function eachFrame({ file, input = [] }: Source, { fpsText }: Info, { w, h, box }: View, stop: AbortSignal, each: (px: Buffer, f: number) => void) {
   const frame = Buffer.allocUnsafe(w * h * 3)
   let [filled, f] = [0, 0]
-  await run('ffmpeg', ['-v', 'error', '-nostdin', '-max_pixels', '200000000', ...input, '-i', file, '-map', '0:V:0', '-vf', `fps=${fpsText}:start_time=0,format=rgb24${box ? `,crop=${box[2]}:${box[3]}:${box[0]}:${box[1]}` : ''},scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-'], {
+  await run('ffmpeg', ['-v', 'error', '-nostdin', '-max_pixels', '200000000', '-max_error_rate', '1', ...input, '-i', file, '-map', '0:V:0', '-vf', `fps=${fpsText}:start_time=0,format=rgb24${box ? `,crop=${box[2]}:${box[3]}:${box[0]}:${box[1]}` : ''},scale=${w}:${h}:flags=area`, '-f', 'rawvideo', '-'], {
     stop,
     behind: true,
     each: (chunk) => {
