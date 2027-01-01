@@ -92,6 +92,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   let next: number | undefined // the time asked for meanwhile, the newest
   // What a page's canvas shows, unless that is not known; and which draw was its last
   const canvases = new WeakMap<Scene<P>, { at?: number; given?: string; asked?: object }>()
+  const handed = new WeakMap<Scene<P>, string>() // the edits and captions a page has: new ones are known a moment before it gets them
   const awake = new Set<Scene<P>>() // drawn in since they last rested
 
   const inFilm = (slot: Scene<P>) => slots.get(slot.file) === slot
@@ -125,7 +126,7 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   const draw = (slot: Scene<P>, t: number): unknown => {
     awake.add(slot)
     const mine = {}
-    const is = { at: t, given: given(slot.file), asked: mine }
+    const is = { at: t, given: handed.get(slot), asked: mine }
     canvases.set(slot, { asked: mine })
     const later = slot.page.draw(t)
     if (!later) canvases.set(slot, is)
@@ -135,11 +136,13 @@ export function createScenePages<P extends ScenePage, Picture>({ tr, fps, scenes
   const give = (slot: Scene<P>) => {
     if (slot.error || slot.total === undefined) return
     Object.assign(slot, slot.page.give(slot.total))
+    handed.set(slot, given(slot.file))
   }
   /** A failure stays with that Scene. */
   const open = async (slot: Scene<P>, t: number) => {
     try {
       const before = { given: given(slot.file) } // it asks for them as it opens
+      handed.set(slot, before.given)
       canvases.delete(slot)
       slot.v = ++opens // what was drawn of it before is old from here
       awake.add(slot)

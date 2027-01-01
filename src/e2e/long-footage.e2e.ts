@@ -39,6 +39,7 @@ async function withClips(wait: number, ...runs: ((on: On) => Promise<unknown>)[]
 const start = (page: Page) => page.getByRole('button', { name: 'Start', exact: true })
 
 test('with many clips it says before Start what is looked at; then the AI picks, and for somebody who does nothing KapeCut cuts the film with its sound, and it can be exported', async () => {
+  test.setTimeout(240_000) // without a graphics card the film takes a minute to make and another to export
   await withClips(1500, async ({ page, dir, app }) => {
     await page.getByRole('textbox', { name: 'What is your video about?' }).fill('our trip')
     await expect(page.locator('#follow-why')).toHaveText(`KapeCut first looks through all ${COUNT} clips on this computer, in a few minutes. Your AI then gets small pictures from all of them.`)

@@ -209,6 +209,16 @@ describe('when the picture is there', () => {
     expect(await isDone(mine)).toBe(true)
   })
 
+  it('a page drawn between new hand edits and the load that hands them out is drawn again: it had the old ones', async () => {
+    const { pages, given, since } = await opened()
+    given['a.html'] = 'an edit' // read from edits.json, and no page has it yet
+    await pages.show(0) // somebody seeks right then
+    since()
+    await pages.changed('edits.json')
+    await soon()
+    expect(since()).toContain('draw a.html 0')
+  })
+
   it('a load does not draw the Frame a second time that is on the Stage already, but does once anything it is drawn from is another', async () => {
     const { pages, given, since } = await opened()
     await pages.changed('b.html')
