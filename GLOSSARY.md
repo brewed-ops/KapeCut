@@ -173,7 +173,7 @@ A video of the user's own, copied into the Project's `footage` folder (ADR 0017)
 _Avoid_: asset, media, upload
 
 **Cut-out**:
-The speaker of a **Clip** without what is behind them: a see-through **Video file** beside the Clip, made on the user's computer with "Cut out the speaker" (ADR 0033), for the seconds the film uses. Its pictures have the seconds of the Clip, and the **Voice** stays the Clip's.
+The person in a **Clip** without what is behind them: a see-through **Video file** beside the Clip, made on the user's computer with "Cut out the speaker" (ADR 0033), for the seconds the film uses. Its pictures have the seconds of the Clip, and the **Voice** stays the Clip's.
 _Avoid_: mask, matte, green screen
 
 **Your files**:
@@ -188,8 +188,8 @@ _Avoid_: linked audio, original sound
 A stretch of a **Clip** in which nobody speaks, long enough to cut, also before the first word and after the last. Which stretches are one is said in `skills/kapecut/pauses.mjs` (ADR 0040).
 
 **Cut the silences**:
-The button that takes the **Pauses** out of a picked **Clip**, once they were seen on it and heard without them. The Clip is then several **Strips** in a row, and each Pause can be put back.
-_Avoid_: silence, gap, dead air
+The button that takes the **Pauses** out of a picked **Clip**, once they were seen on it and heard without them. The Clip is then several **Strips** in a row, and each Pause can be put back. "Silence" is in the name of this button, and of the code and the tool behind it, and nowhere else.
+_Avoid_: silence for a **Pause**, gap, dead air
 
 **Soft sound**:
 A small, quiet sound KapeCut makes itself and puts on a beat of the film, by the `kind` of the beat in `window.EVENTS` (ADR 0039). An **Audio file** in `soft-sounds/` that names its Scene, so it goes with its clip, rings out over a cut and can be moved, muted, made quieter or taken out by hand. On for a new film unless the user picks "No sound", which the **Brief** keeps.
@@ -201,6 +201,7 @@ _Avoid_: voice-over, narration
 
 **Speaker**:
 Who speaks a film: nobody, the user in a **Voice recording**, or a voice of their ElevenLabs account, their own copied one too. Picked on a new Project, kept in the **Brief** and remembered for the next (ADR 0030). In the interface it is "voice".
+Only in the button "Cut out the speaker" and its row in the panel it is the person in the picture; what that makes is a **Cut-out**.
 _Avoid_: narrator, voice-over artist, TTS
 
 **Line**:

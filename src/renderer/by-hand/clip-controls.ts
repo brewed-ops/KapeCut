@@ -11,10 +11,10 @@ const ALT = document.documentElement.dataset.platform === 'darwin' ? 'Option' : 
 const CROPS = [['zoom', 'Closer', 1, 4], ['panx', 'Across', -1, 1], ['pany', 'Up, down', -1, 1]] as const
 
 /** The speaker without what is behind them (ADR 0033). has: the clip is cut out. all: also every second the film uses of it. */
-export type Speaker = { has(): boolean; all(): boolean; cut(): void; back(): void }
+export type CutOutButtons = { has(): boolean; all(): boolean; cut(): void; back(): void }
 
 /** Its two buttons, for a clip in the film and for one that lies over it. update: shows the one that can be used. */
-export function speakerButtons(button: (text: string, title: string, press: () => void) => HTMLButtonElement, speaker: Speaker) {
+export function speakerButtons(button: (text: string, title: string, press: () => void) => HTMLButtonElement, speaker: CutOutButtons) {
   const cut = button('Cut out the speaker', 'Takes away what is behind the person. You see a still first', speaker.cut)
   const back = button('Put the background back', 'The clip as it was', speaker.back)
   return { buttons: [cut, back], update: () => ((cut.hidden = speaker.all()), (back.hidden = !speaker.has())) }
@@ -25,7 +25,7 @@ export function speakerButtons(button: (text: string, title: string, press: () =
  * it is seen. All of it is values of its Parts, kept as every hand edit. clip: its own size. ground: its background's Part, whose opacity is how much of the
  * soft copy shows. Resolves to the rows, and what fills them in again.
  */
-export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size & { photo: boolean }; given(id?: string): PartEdit | undefined; swap(): void; speaker: Speaker }) {
+export function clipControls(o: { size: Size; hand: PartEdits; part(): FilmPart; clip: Size & { photo: boolean }; given(id?: string): PartEdit | undefined; swap(): void; speaker: CutOutButtons }) {
   const { hand, size, clip } = o
   const blurred = () => (o.given('ground')?.opacity ?? 0) !== 0
   const rows: HTMLElement[] = []

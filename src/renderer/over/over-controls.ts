@@ -1,4 +1,4 @@
-import { speakerButtons, type Speaker } from '../by-hand/clip-controls'
+import { speakerButtons, type CutOutButtons } from '../by-hand/clip-controls'
 import type { PartEdits } from '../timeline/part-edits'
 import type { PartEdit, Way } from '../viewer/edits'
 import type { FilmPart } from '../viewer/parts'
@@ -19,7 +19,7 @@ export type OverActions = { duplicate(part: FilmPart): void; remove(part: FilmPa
  * What a thing over the film has more than any Part (ADR 0031): its look, font, colours, edge and shadow, how it comes and goes, and what is in front. All of
  * it is values of its Part, kept as every hand edit is.
  */
-export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; speaker: Speaker; actions: OverActions }) {
+export function overControls(o: { size: Size; hand: PartEdits; part(): FilmPart; item: OverItem; values(): PartEdit; speaker: CutOutButtons; actions: OverActions }) {
   const { hand, item } = o
   const rows: HTMLElement[] = []
   const updates: (() => void)[] = []

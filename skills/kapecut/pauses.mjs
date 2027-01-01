@@ -25,16 +25,16 @@ export const spokenIn = ({ speech, words = [] }) => [...speech, ...words.map(([,
 export function findPauses({ speech, words, length, shortest = TIGHTNESS.normal.shortest, stays = TIGHTNESS.normal.stays }) {
   const said = spokenIn({ speech, words }).sort((a, b) => a.from - b.from)
   if (!said.length) return { pauses: [], why: 'nobody' }
-  const gaps = []
+  const quiet = []
   let [end, silent] = [0, 0]
   for (const { from, to } of [...said, { from: length, to: length }]) {
-    if (from > end) gaps.push({ from: end, to: from }), (silent += from - end)
+    if (from > end) quiet.push({ from: end, to: from }), (silent += from - end)
     end = Math.max(end, to)
   }
   const spoken = length - silent
   if (spoken < TALKS.seconds || spoken < TALKS.share * length) return { pauses: [], why: 'little' }
   const beside = Math.max(LEAST, stays) + EDGE
-  const pauses = gaps
+  const pauses = quiet
     .filter(({ from, to }) => to - from >= shortest - 1e-6)
     .map(({ from, to }) => ({ from: from > 0 ? from + beside : 0, to: to < length ? to - beside : length }))
     .filter(({ from, to }) => to - from >= GAIN - 1e-6)

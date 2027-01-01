@@ -51,7 +51,7 @@ export function withoutSilences(entry: SceneEntry, total: number, fps: number, s
   return kept.map((s, i) => (i || !join ? s : { ...s, join }))
 }
 
-/** What these Frames take off the two ends of a Strip, in Scene time: no gap between two pieces, so it has to be kept. */
+/** What these Frames take off the two ends of a Strip, in Scene time: not between two pieces, so it has to be kept. */
 export function endsCut(entry: SceneEntry, total: number, fps: number, silences: readonly Frames[]): Stretch[] {
   const { from, end, speed, frames } = playStrip(stripOf(entry), total, fps)
   return silences.filter((s) => s.from <= 0 || s.to >= frames).map((s) => ({ from: from + (s.from / fps) * speed, to: s.to >= frames ? end : from + (s.to / fps) * speed }))
@@ -66,7 +66,7 @@ export function withEnds(kept: readonly Stretch[], more: readonly Stretch[]): St
 }
 
 /** What was taken out after Strip `after`, before the one that follows it; with an edge, at that end of it. at: the Scene time it begins at. */
-export type Gap = { after: number; edge?: Edge; at: number; seconds: number; frames: number }
+export type TakenOut = { after: number; edge?: Edge; at: number; seconds: number; frames: number }
 /** With its speaker cut out it is the same clip still (ADR 0033). */
 const alike = (a: Strip, b: Strip) => firstPage(a.file) === firstPage(b.file) && !a.off && !b.off && a.hold === undefined && b.hold === undefined && (a.speed ?? 1) === (b.speed ?? 1)
 /** The Strips around Strip `i` that show the same clip in its order, and how they play. */
@@ -87,11 +87,11 @@ function runOf(scenes: readonly SceneEntry[], i: number, total: (file: string) =
  * What is missing in the clip that Strip `i` is a piece of, in order. total: of a Scene, undefined while it is not known. ends: what was cut off the ends
  * of this clip (endsCut); without it only what lies between two pieces is known.
  */
-export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, ends: readonly Stretch[] = []): Gap[] {
+export function takenOutAt(scenes: readonly SceneEntry[], i: number, total: (file: string) => number | undefined, fps: number, ends: readonly Stretch[] = []): TakenOut[] {
   const run = runOf(scenes, i, total, fps)
   if (!run) return []
   const { first, last, plays } = run
-  const gap = (n: number, from: number, to: number, edge?: Edge): Gap[] => {
+  const one = (n: number, from: number, to: number, edge?: Edge): TakenOut[] => {
     const seconds = (to - from) / (plays[0].speed || 1)
     const frames = frameNear(seconds, fps)
     return frames > 0 ? [{ after: first + n, at: from, seconds, frames, ...(edge && { edge }) }] : []
@@ -100,14 +100,14 @@ export function gapsAt(scenes: readonly SceneEntry[], i: number, total: (file: s
   const before = ends.find((e) => e.from < begins && begins <= e.to + near)
   const behind = ends.find((e) => e.from - near <= stops && stops < e.to)
   return [
-    ...(before ? gap(0, before.from, begins, 'start') : []),
-    ...plays.slice(1).flatMap((p, n) => gap(n, plays[n].end, p.from)),
-    ...(behind ? gap(last - first, stops, behind.to, 'end') : []),
+    ...(before ? one(0, before.from, begins, 'start') : []),
+    ...plays.slice(1).flatMap((p, n) => one(n, plays[n].end, p.from)),
+    ...(behind ? one(last - first, stops, behind.to, 'end') : []),
   ]
 }
 
-/** The Scenes with that gap closed: one Strip again when both sides still are the same, else the first of them goes on up to the second. */
-export function putBack(scenes: readonly SceneEntry[], { after, edge, frames }: Gap, total: (file: string) => number | undefined, fps: number): SceneEntry[] {
+/** The Scenes with that put back: one Strip again when both sides still are the same, else the first of them goes on up to the second. */
+export function putBack(scenes: readonly SceneEntry[], { after, edge, frames }: TakenOut, total: (file: string) => number | undefined, fps: number): SceneEntry[] {
   const [a, b] = [stripOf(scenes[after]), stripOf(scenes[after + 1] ?? '')]
   const looks = ({ from, to, join, effects = [], ...rest }: Strip) => JSON.stringify([rest, effects.map(({ from, to, ...e }) => e)])
   if (edge || b.join || looks(a) !== looks(b)) {

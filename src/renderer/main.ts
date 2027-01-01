@@ -68,7 +68,7 @@ import { wireMenus } from './menus/menus-ui'
 import { askName } from './menus/rename-project'
 import { inTurn } from './menus/turn'
 import { wireUndo } from './menus/undo-ui'
-import type { Speaker } from './by-hand/clip-controls'
+import type { CutOutButtons } from './by-hand/clip-controls'
 import { covers, type CutOut, type Used } from './cut-out/cut-out'
 import { wireCutOut } from './cut-out/cut-out-ui'
 import { teller, type Say } from './messages/messages-ui'
@@ -894,7 +894,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   })
   /** The Strip a Part is picked on. */
   const stripOfPart = (part: FilmPart) => ((here) => (here >= 0 && fileOf(project.scenes[here]) === part.file ? here : project.scenes.findIndex((s) => fileOf(s) === part.file)))(select.under())
-  const speakerOver = ({ id }: FilmPart): Speaker => ({
+  const speakerOver = ({ id }: FilmPart): CutOutButtons => ({
     has: () => !!overClip(id)?.cut,
     all: () => {
       const clip = overClip(id)
@@ -917,7 +917,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     },
     back: () => overEdits.cut(id!),
   })
-  const speaker = (part: FilmPart): Speaker => (isOver(part) ? speakerOver(part) : {
+  const speaker = (part: FilmPart): CutOutButtons => (isOver(part) ? speakerOver(part) : {
     has: () => !!ownClip(part.file)?.cut,
     all: () => {
       const [cut, used] = [ownClip(part.file)?.cut, usedAt(stripOfPart(part))]
