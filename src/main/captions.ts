@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { MB, type CaptionsNews } from '../renderer/captions/says'
 import { readWords, WORDS, type Heard, type Words } from '../renderer/captions/captions'
 import { changeBrief, hiddenHome, readBrief } from './brief'
@@ -15,6 +16,7 @@ import { run } from './study/ffmpeg'
 // the words in the Project. The page makes captions of them. Nothing waits for it for long: words that come late show late.
 
 const RATE = 16_000
+const LOOKS = 500 // ms between two looks at whether the download still goes on
 
 /** The words as they are kept, to be changed. Throws when they cannot be read. */
 const keptWords = async (project: string) => fieldsOf((await readToChange(join(hiddenHome(project), WORDS.replace(/.*\//, '')), 2 ** 24))?.clips) as Record<string, Kept | undefined>
@@ -76,7 +78,6 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
   let refused: string | undefined // the Project whose film was to have captions, and the user had said No
   let wants = NONE
   let waits = false // there are clips to hear
-  let waiting: (() => void)[] = []
 
   const state = (): CaptionsNews => ({ ...(sounds && { sounds }), ...(voiceless && read !== o.project() && { voiceless }), ...(refused && refused === o.project() && !wants.film && { refused: true as const }), tools: o.tools.state(), size: MB(o.bytes), ...wants, stopped: offers && stopped === o.project(), waits, hearing, failed: !!failed && failed.project === o.project() && failed.files.size > 0, silent })
   const tell = () => o.tell(state())
@@ -156,7 +157,6 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
         o.over()
         if (job?.stop === stop) job = undefined
         hearing = null
-        waiting.splice(0).forEach((go) => go())
         void look()
       })
     job = { project, stop, ended }
@@ -226,12 +226,10 @@ export function captionWords(o: { project: () => string | null; tools: Fetched; 
       await look()
       if (wants.wanted && wants.told && waits && stopped !== o.project()) begin()
     },
-    /** For the AI, which gets the words: waits for them a while. For the download only when told to: of many clips the words say what is worth showing. */
+    /** For the AI, which gets the words: waits for them a while. For the download only when told to, as of many clips the words say what is worth showing, and only as long as it goes on. */
     async soon(most: number, stop: AbortSignal, fetched = false) {
-      if (!job || (!fetched && o.tools.state().kind !== 'ready') || stop.aborted) return
-      let timer: ReturnType<typeof setTimeout> | undefined
-      await new Promise<void>((done) => (waiting.push(done), (timer = setTimeout(done, most)), stop.addEventListener('abort', () => done(), { once: true })))
-      clearTimeout(timer)
+      const goes = () => o.tools.state().kind === 'ready' || (fetched && !['problem', 'stopped'].includes(o.tools.state().kind))
+      for (const end = Date.now() + most; job && goes() && !stop.aborted && Date.now() < end; ) await Promise.race([job.ended, sleep(Math.min(LOOKS, end - Date.now()), undefined, { signal: stop }).catch(() => {})])
     },
     seen: () => ((silent = false), (refused = undefined), (read = o.project() ?? undefined), tell()),
     /** The film was to have captions, as somebody asked for in words, and the user's own No took them out: it is said. */
