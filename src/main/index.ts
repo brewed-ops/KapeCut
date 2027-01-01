@@ -51,6 +51,7 @@ import { flacPart } from './flac-part'
 import { ranged } from './ranged'
 import { readHistory, writeHistory } from './build-history'
 import { captionWords } from './captions'
+import { MB } from '../renderer/captions/says'
 import { earsProcess } from './ears-process'
 import { pauseFinder } from './pauses'
 import { detectorOf, ENGINE, MODEL, speechFor, speechTools, VOICE } from './speech-tools'
@@ -263,7 +264,7 @@ function handleCutOut() {
     project: () => projectDir,
     busy: exporting,
     tools: cutter,
-    size: Math.round(cutOutFiles.reduce((sum, f) => sum + f.bytes, 0) / 1e6),
+    size: MB(cutOutFiles.reduce((sum, f) => sum + f.bytes, 0)),
     page: cutOutWindow({ serve, dev: switches.ELECTRON_RENDERER_URL, project: () => projectDir, engine: cutOutDir, names: cutOutFiles.map((f) => f.name) }),
     list: readCutOuts,
     keep: keepCutOut,

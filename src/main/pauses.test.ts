@@ -120,6 +120,13 @@ test('a sound that goes with a Scene is one too, also when it is none of the cli
   await expect(open().find('../secret.wav', true)).rejects.toThrow('no voice')
 })
 
+test('a soft sound goes with a Scene and is no voice', async () => {
+  mkdirSync(join(project, 'soft-sounds'))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=d=1', join(project, 'soft-sounds/tap.wav')])
+  writeFileSync(join(project, 'project.json'), JSON.stringify({ size: { w: 9, h: 16 }, fps: 30, scenes: ['end.html'], audio: [{ file: 'soft-sounds/tap.wav', scene: 'end.html', start: 0, volume: 1 }] }))
+  await expect(open().find('soft-sounds/tap.wav', true)).rejects.toThrow('no voice')
+})
+
 test('only a voice of the open Project is listened to', async () => {
   for (const file of ['../film/footage/talk.voice.flac', 'footage/talk.mp4', 7]) await expect(open().find(file, true)).rejects.toThrow('no voice')
   expect(asked).toEqual([])

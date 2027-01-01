@@ -96,3 +96,32 @@ test('Redo after KapeCut learned more of the voice gives no half of two lists, a
   expect(sounds()[1].points!.map((p) => +p.time.toFixed(2))).toEqual([1.45, 1.8, 4.3, 5.1, 10.45, 10.8, 13.31, 14.11])
   expect(redone).toMatchObject({ kept: 'none' }) // nobody changed a thing by hand
 })
+
+test('the points that are in the film stay KapeCut\'s, however many others it wrote since', async () => {
+  const OTHER = 'footage/other.mp3'
+  const still = { ...song, file: OTHER, volume: 0.6, down: 0.5 }
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, still] } })
+  const loud = { [VOICE]: [[3, 5]] as [number, number][] }
+  const all = (from: number, spoken = loud) => musicDown(dir, { strips: sceneLayout([{ file: 'talk.html', total: 20, from }], 30).strips(), lengths: { [VOICE]: 20, [SONG]: 60, [OTHER]: 60 }, loud: spoken })
+  await all(0)
+  const kept = sounds()[1]
+  expect(kept.points).toBeDefined()
+  // Locked it keeps its points, while those of the song are placed anew again and again
+  await saveEdit(dir, { name: 'Lock', to: { audio: [voice, { ...kept, locked: true }, { ...song, down: 0.5 }] } })
+  const file = join(dir, '.kapecut/film/music-down.json')
+  for (let i = 0; i < 3; i++) {
+    const { points } = JSON.parse(readFileSync(file, 'utf8'))
+    writeFileSync(file, JSON.stringify({ version: 1, points: [...points, ...Array.from({ length: 300 }, (_, n) => `other ${i} ${n}`)] }))
+    await all(0.1 * (i + 1))
+  }
+  expect((await all(0)).placed).toEqual([1, 2])
+  expect(read('.kapecut/film/music-down.json').points.length).toBeLessThanOrEqual(500)
+})
+test('music whose last point the user took away is left alone', async () => {
+  await saveEdit(dir, { name: 'Music down', to: { audio: [voice, { ...song, down: 0.5 }] } })
+  await place()
+  const { points: _, ...plain } = sounds()[1]
+  await saveEdit(dir, { name: 'Remove volume point', to: { audio: [voice, { ...plain, down: 0 }] } })
+  expect(await place()).toMatchObject({ changed: false })
+  expect(sounds()[1]).toEqual({ ...song, down: 0 })
+})

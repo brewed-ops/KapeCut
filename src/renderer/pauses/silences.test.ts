@@ -4,7 +4,7 @@ import type { Audio } from '../viewer/project'
 import { outOfStep, placedSounds } from '../viewer/sounds'
 import { stripOf, type SceneEntry } from '../viewer/strips'
 import type { Speech } from './pauses'
-import { gapsAt, putBack, silencesOf, withoutSilences } from './silences'
+import { endsCut, takenOutAt, piecesOf, putBack, quietIn, silencesOf, withEnds, withoutSilences } from './silences'
 
 const VOICE = 'footage/me.voice.flac'
 const voice = (more: Partial<Audio> = {}): Audio => ({ file: VOICE, scene: 'me.html', part: 'clip', start: 0, volume: 1, soft: true, ...more })
@@ -79,7 +79,7 @@ test.each([30, 60])('voice and picture are within one Frame of each other after 
 test('a silence that was taken out is found again and put back, as the clip was', () => {
   const entry: SceneEntry = { file: 'me.html', effects: [{ kind: 'zoom-in' }] } as SceneEntry
   const scenes = ['intro.html', ...withoutSilences(entry, TOTAL, FPS, cuts(entry).silences), 'end.html']
-  const at = (list: SceneEntry[]) => (i: number) => gapsAt(list, i, () => TOTAL, FPS)
+  const at = (list: SceneEntry[]) => (i: number) => takenOutAt(list, i, () => TOTAL, FPS)
   expect(at(scenes)(2).map((g) => [g.after, +g.seconds.toFixed(3)])).toEqual([[1, 1.4], [2, 0.9]])
   expect(at(scenes)(1)).toEqual(at(scenes)(3)) // from any of its pieces
   expect(at(scenes)(0)).toEqual([])
@@ -94,33 +94,33 @@ test('a silence that was taken out is found again and put back, as the clip was'
 test('a piece that was changed since keeps its change when the silence before it comes back', () => {
   const [a, b, c] = withoutSilences('me.html', TOTAL, FPS, cuts('me.html').silences)
   const scenes: SceneEntry[] = [a, { ...b, color: { look: 'warm' } } as SceneEntry, c]
-  const next = putBack(scenes, gapsAt(scenes, 0, () => TOTAL, FPS)[0], () => TOTAL, FPS)
+  const next = putBack(scenes, takenOutAt(scenes, 0, () => TOTAL, FPS)[0], () => TOTAL, FPS)
   expect(next.map((s) => [stripOf(s).from, stripOf(s).to])).toEqual([[0.7, 4.7], [4.7, 7.3], [8.2, 11.3]])
   expect(stripOf(next[1]).color).toEqual({ look: 'warm' })
 })
 
-test('what was taken out before the first word and after the last comes back too, once it is known how far the clip went', () => {
+test('what was taken out before the first word and after the last comes back too, once it is known what that was', () => {
   const scenes = withoutSilences('me.html', TOTAL, FPS, cuts('me.html').silences)
-  const gaps = (list: SceneEntry[]) => gapsAt(list, 1, () => TOTAL, FPS, { from: 0.2, to: 12 })
-  expect(gaps(scenes).map((g) => [g.after, g.edge, +g.seconds.toFixed(3)])).toEqual([[0, 'start', 0.5], [0, undefined, 1.4], [1, undefined, 0.9], [2, 'end', 0.7]])
-  const start = putBack(scenes, gaps(scenes)[0], () => TOTAL, FPS)
+  const out = (list: SceneEntry[]) => takenOutAt(list, 1, () => TOTAL, FPS, [{ from: 0.2, to: 0.7 }, { from: 11.3, to: 12 }])
+  expect(out(scenes).map((g) => [g.after, g.edge, +g.seconds.toFixed(3)])).toEqual([[0, 'start', 0.5], [0, undefined, 1.4], [1, undefined, 0.9], [2, 'end', 0.7]])
+  const start = putBack(scenes, out(scenes)[0], () => TOTAL, FPS)
   expect(stripOf(start[0]).from).toBeCloseTo(0.2, 6)
-  const end = putBack(start, gaps(start).at(-1)!, () => TOTAL, FPS)
+  const end = putBack(start, out(start).at(-1)!, () => TOTAL, FPS)
   expect(stripOf(end[2]).to).toBeUndefined()
-  expect(gaps(end).map((g) => g.edge)).toEqual([undefined, undefined])
+  expect(out(end).map((g) => g.edge)).toEqual([undefined, undefined])
 })
 
 test('at another speed what comes back is as long as the film has it', () => {
   const scenes = withoutSilences({ file: 'me.html', speed: 2 }, TOTAL, FPS, cuts({ file: 'me.html', speed: 2 }).silences)
-  const [gap] = gapsAt(scenes, 0, () => TOTAL, FPS)
-  const next = putBack(scenes, gap, () => TOTAL, FPS)
-  expect(rowsOf(next).frames).toBe(rowsOf(scenes).frames + gap.frames)
-  expect(gap.frames).toBe(20)
+  const [one] = takenOutAt(scenes, 0, () => TOTAL, FPS)
+  const next = putBack(scenes, one, () => TOTAL, FPS)
+  expect(rowsOf(next).frames).toBe(rowsOf(scenes).frames + one.frames)
+  expect(one.frames).toBe(20)
 })
 
 test('the same clip that is off is no piece of it', () => {
   const [a, b, c] = withoutSilences('me.html', TOTAL, FPS, cuts('me.html').silences)
-  expect(gapsAt([a, { ...b, off: true }, c], 0, () => TOTAL, FPS)).toEqual([])
+  expect(takenOutAt([a, { ...b, off: true }, c], 0, () => TOTAL, FPS)).toEqual([])
 })
 
 test('a silence at the end goes to the last Frame, also where the clip ends inside one', () => {
@@ -133,4 +133,59 @@ test('a voice that begins or ends less than a Frame away from its clip leaves no
   const heard = new Map([[VOICE, { ...TALK.get(VOICE)!, length: 11.98 }]])
   expect(seconds(cuts('me.html', { heard }).silences)).toEqual([[0, 0.7], [3.3, 4.7], [7.3, 8.2], [11.3, 12]])
   expect(cuts('me.html', { voices: [voice({ start: 0.02 })] }).silences[0].from).toBe(0)
+})
+
+/** The Scenes with everything put back that is offered, from any piece, and what of the clip is then in the film. */
+const allBack = (scenes: SceneEntry[], ends: { from: number; to: number }[]) => {
+  for (let i = 0; i < scenes.length; ) {
+    const [one] = takenOutAt(scenes, i, () => TOTAL, FPS, ends)
+    if (one) scenes = putBack(scenes, one, () => TOTAL, FPS)
+    else i++
+  }
+  return scenes.map((s) => [stripOf(s).from ?? 0, stripOf(s).to ?? TOTAL].map((t) => +t.toFixed(3)))
+}
+const cutUp = (entry: SceneEntry, ends: { from: number; to: number }[] = [], heard = TALK) => {
+  const { silences } = cuts(entry, { heard })
+  return { pieces: withoutSilences(entry, TOTAL, FPS, silences) as SceneEntry[], ends: withEnds(ends, endsCut(entry, TOTAL, FPS, silences)) }
+}
+
+test('Put back brings no speech twice: the speaker was cut out in one of the pieces since', () => {
+  const { pieces, ends } = cutUp('me.html')
+  const without = (n: number) => allBack(pieces.map((p, i) => (i === n ? { ...stripOf(p), file: 'me.cut-out.html' } : p)), ends)
+  expect(without(0)).toEqual([[0, 4.7], [4.7, 12]])
+  expect(without(1)).toEqual([[0, 4.7], [4.7, 8.2], [8.2, 12]])
+  expect(without(2)).toEqual([[0, 8.2], [8.2, 12]])
+})
+
+test('Put back brings no speech twice: the clip is in the film twice, or in two parts with something between them', () => {
+  const one = cutUp({ file: 'me.html', to: 6 })
+  const two = cutUp({ file: 'me.html', from: 6 }, one.ends)
+  expect(allBack([...one.pieces, 'other.html', ...two.pieces], two.ends)).toEqual([[0, 6], [0, 12], [6, 12]])
+  const whole = cutUp('me.html')
+  expect(allBack([...whole.pieces, 'me.html'], whole.ends)).toEqual([[0, 12], [0, 12]])
+})
+
+test('Put back brings no speech twice, and loses nothing: silences were cut a second time in one piece', () => {
+  const first = cutUp('me.html')
+  const again = cutUp(first.pieces[2], first.ends, speech([1, 3], [5, 7], [8.5, 9.2], [10.2, 10.6]))
+  const scenes = [...first.pieces.slice(0, 2), ...again.pieces]
+  expect(scenes.length).toBeGreaterThan(3)
+  expect(allBack(scenes, again.ends)).toEqual([[0, 12]])
+})
+
+test('the pieces of a clip whose silences were cut belong together; what was split by hand does not', () => {
+  const quiet = quietIn([voice()], TALK)
+  const of = (scenes: SceneEntry[], i: number) => piecesOf(scenes, i, () => TOTAL, FPS, quiet)
+  const { pieces } = cutUp('me.html')
+  const film = ['intro.html', ...pieces, 'me.html']
+  for (const i of [1, 2, 3]) expect(of(film, i)).toEqual([1, 2, 3])
+  expect([of(film, 0), of(film, 4)]).toEqual([[0], [4]]) // another clip, and this one once more
+  // Split by hand, and with something said taken out by hand
+  expect(of([{ file: 'me.html', to: 6 }, { file: 'me.html', from: 6 }], 0)).toEqual([0])
+  expect(of([{ file: 'me.html', to: 4 }, { file: 'me.html', from: 7.5 }], 1)).toEqual([1])
+  const [a, b, c] = pieces.map(stripOf)
+  expect(of([a, { ...b, to: 6 }, { ...b, from: 6 }, c], 0)).toEqual([0, 1])
+  // One of them has its speaker cut out already: the others still belong together
+  expect(of([a, { ...b, file: 'me.cut-out.html' }, c], 0)).toEqual([0, 2])
+  expect(quietIn([], TALK)({ from: 3.3, to: 4.7 })).toBe(false) // without a voice nobody knows
 })

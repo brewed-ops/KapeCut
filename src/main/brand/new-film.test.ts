@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
@@ -51,6 +51,26 @@ test('the user picks another, or none, and that is kept', async () => {
   expect(await readBrief(film)).not.toHaveProperty('brand')
   await its.begin(film)
   expect((await brandOf(film))!.name).toBe('Night Market')
+})
+
+test('a folder called brand that is the user’s own: None keeps the choice and touches nothing; a Brand says it, with a way on', async () => {
+  const id = await named('Lola')
+  for (const own of [{ 'plan.txt': 'mine' }, { 'plan.txt': 'mine', 'brand.json': '{"their": "own"}' }]) {
+    mkdirSync(join(film, 'brand'), { recursive: true })
+    for (const [file, text] of Object.entries(own)) writeFileSync(join(film, 'brand', file), text)
+    const says = /has a folder called brand with files of yours in it.*Give that folder another name, or pick None/
+    await expect(its.begin(film)).rejects.toThrow(says)
+    await expect(its.pick(film, id)).rejects.toThrow(says)
+    await its.pick(film, null)
+    expect((await readBrief(film))?.brand).toBe(false)
+    expect(await its.name(film)).toBeNull()
+    await its.begin(film) // Start goes on
+    expect(readdirSync(join(film, 'brand')).sort()).toEqual(Object.keys(own).sort())
+    for (const [file, text] of Object.entries(own)) expect(readFileSync(join(film, 'brand', file), 'utf8')).toBe(text)
+    await expect(its.pick(film, id)).rejects.toThrow(says)
+    expect((await readBrief(film))?.brand).toBe(false) // a pick that failed changes no choice
+    writeFileSync(join(film, '.kapecut/brief.json'), '{"version":1}')
+  }
 })
 
 test('no Brand for new films, or a film that has Scenes: nothing is given', async () => {

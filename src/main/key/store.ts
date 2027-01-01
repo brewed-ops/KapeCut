@@ -46,7 +46,7 @@ export function keyStore(file: string, box: Box) {
     info: (): KeyInfo | null => {
       const s = open ?? read()
       const maker = s && makerOf(s)
-      return s && { service: s.service, name: nameOf(s), model: s.model, sees: s.sees, kept: !session, ...(maker && { maker }) }
+      return s && { service: s.service, name: nameOf(s), address: s.address, model: s.model, sees: s.sees, kept: !session, ...(maker && { maker }) }
     },
     /** With the key, for a run. null: none, or the system does not give it out. */
     get: async (): Promise<Service | null> => {

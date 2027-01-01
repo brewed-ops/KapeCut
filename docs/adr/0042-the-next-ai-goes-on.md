@@ -8,15 +8,18 @@ so a change counts at once, also in a Run at work.
 
 - **One of each maker.** KapeCut never goes from one account to another of the same maker by itself (ADR 0035). A plan and an API key for the same maker's models are the same maker too (`makerOf` in
   `services.ts`, by address and by the name of the model), also through OpenRouter. In doubt it is the same maker. The list does not take the second one, main refuses it, and a Run passes over an AI whose maker
-  worked in it already. The Run keeps the accounts it began with. The other account stays one press away.
-- **An API key is in it only when the user puts it there**, with a line that each use costs money. That yes is for the service it was given for: another key's service takes it out of the list.
+  worked in it already. Another model of the same key can make two entries one maker later: turning the list off or taking one out always works, turning it on does not until one is out. The Run keeps the accounts it began with, but what the user asks for during it goes to the AI and the account
+  picked when it was asked, if that account is not used up. The other account stays one press away.
+- **An API key is in it only when the user puts it there**, with a line that each use costs money. That yes is for the service and the address it was given for: another one takes it out of the list, and an entry
+  that names no address asks again.
 - What an AI can read beyond the film, that it sees no pictures, and that nobody can go on after it, is said before it is added.
 
 **Going on** is what "Go on" does: the next AI is started on the same files, with the brief, the finished Scenes, the hand edits and the asks that wait. Each AI has the model picked for it. The user's pick stays as it was.
 Each change of AI gets a new temp folder, as Google's program would run a `hooks.json` another one left there.
 
 **It never goes round.** An AI that is used up is not started again in that Run. One that is signed out, not installed or does not answer is passed over and named. With nobody left the Run ends, says which are used up,
-and offers to finish by hand. If the next AI starts and only then turns out to be signed out, the Run ends there.
+and offers to finish by hand. One that took over and only then turns out to be signed out is passed over and named too, if it changed nothing yet. After a change the Run ends there, and so it does when the AI
+the user picked is signed out: that one is theirs to sign in.
 
 **Who took over, and when**, is under the picture and in the Log.
 

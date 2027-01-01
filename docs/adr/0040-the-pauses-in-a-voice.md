@@ -47,8 +47,8 @@ voice is placed by it (ADR 0017). The pieces are plain Strips with the same colo
 **Heard before it is cut.** The film as it is goes on being shown; the playhead goes past the stretches (`transport.ts`, `past`), and the sounds are placed as in the shorter film (`audio.ts`, `leaveOut`). Nothing is written.
 Two things are not as they will be: music is down where it is down in the film as it is, and with Sound follows off words over the film are shown at their present time.
 
-**After the cut** nothing is kept about it: what is missing between two pieces of one clip is read from the Strips (`gapsAt`), so it also comes back after a restart, and after a cut by hand. Two pieces that are still alike become one again; a
-piece that was changed since keeps its change, and the one before it gets longer. What went before the first word and after the last is no gap between two pieces: how far the clip went is kept until the window closes, and
+**After the cut** nothing is kept about it: what is missing between two pieces of one clip is read from the Strips (`takenOutAt`), so it also comes back after a restart, and after a cut by hand. Two pieces that are still alike become one again; a
+piece that was changed since keeps its change, and the one before it gets longer. What went before the first word and after the last is not between two pieces: those stretches themselves are kept until the window closes, and
 after that a drag at the end of the clip brings it back.
 
 **Where somebody speaks is kept** in `.kapecut/film/speech.json`, by voice and the size of its file: a voice is listened to once, and music goes by it (ADR 0043).

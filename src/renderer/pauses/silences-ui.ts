@@ -8,11 +8,12 @@ import type { Frames } from '../timeline/range'
 import type { Select } from '../timeline/select-ui'
 import { NONE } from '../timeline/selection'
 import type { TimeShift } from '../timeline/strip-edits'
+import { firstPage } from '../viewer/clip-name'
 import type { LeftOut } from '../viewer/left-out'
-import { isSoftSound, isVoiceOf, playSound } from '../viewer/sounds'
+import { isSpoken, playSound } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type SceneEntry } from '../viewer/strips'
 import { WHY, type NoPauses, type Speech, type Step, type Stretch } from './pauses'
-import { gapsAt, putBack, silencesOf, withoutSilences } from './silences'
+import { endsCut, takenOutAt, piecesOf, putBack, quietIn, silencesOf, withEnds, withoutSilences } from './silences'
 
 const STEPS: Record<Step, [name: string, title: string]> = {
   relaxed: ['Relaxed', 'Only long pauses go, and a good breath stays'],
@@ -57,7 +58,7 @@ export function wireSilences(o: {
   const scenes = () => select.film().scenes
   const voicesOf = (entry: SceneEntry | undefined) => {
     const { off, hold, file } = stripOf(entry ?? '')
-    return off || hold !== undefined ? [] : select.film().audio.filter((a) => isVoiceOf(a, file) && !isSoftSound(a))
+    return off || hold !== undefined ? [] : select.film().audio.filter((a) => isSpoken(a, file))
   }
   /** Somebody the user filmed is heard in it. A Line KapeCut made for a drawn Scene has no pause to cut (ADR 0030). */
   const speaks = (entry: SceneEntry | undefined) => voicesOf(entry).some((a) => !a.file.startsWith('voice/'))
@@ -91,14 +92,14 @@ export function wireSilences(o: {
     return film.audio.some((a) => a.scene === undefined && lies(a.start, a.start + playSound(a, o.lengthOf(a.file) ?? 0).len)) || [...(film.over ?? []).map((v) => [v.from ?? 0, v.to ?? Infinity]), ...(film.effects ?? []).map((e) => [e.start, e.end])].some(([a, b]) => lies(a, b))
   }
 
-  // What went before the first word and after the last is no gap between two pieces, so how far the clip went is kept until the window closes.
-  const WHOLE = `silences ${o.key}`
-  const wholes = (): Record<string, Stretch> => JSON.parse(sessionStorage.getItem(WHOLE) ?? '{}')
-  const keepWhole = (entry: SceneEntry) => {
-    const { file, from = 0, to = o.total(file) ?? 0 } = stripOf(entry)
-    sessionStorage.setItem(WHOLE, JSON.stringify({ ...wholes(), [file]: { from, to } }))
+  // What went before the first word and after the last is not between two pieces, so it is kept until the window closes, by clip.
+  const ENDS = `silences ${o.key}`
+  const ends = (): Record<string, Stretch[]> => JSON.parse(sessionStorage.getItem(ENDS) ?? '{}')
+  const keepEnds = (entry: SceneEntry, silences: Frames[]) => {
+    const [all, clip] = [ends(), firstPage(fileOf(entry))]
+    sessionStorage.setItem(ENDS, JSON.stringify({ ...all, [clip]: withEnds(all[clip] ?? [], endsCut(entry, o.total(fileOf(entry)) ?? 0, fps, silences)) }))
   }
-  const gaps = (at: number) => (at < 0 ? [] : gapsAt(scenes(), at, o.total, fps, wholes()[fileOf(scenes()[at])]))
+  const takenOut = (at: number) => (at < 0 ? [] : takenOutAt(scenes(), at, o.total, fps, ends()[firstPage(fileOf(scenes()[at]))]))
 
   const close = () => {
     turn++
@@ -172,7 +173,7 @@ export function wireSilences(o: {
     const { change, shifts } = cutOut(list)
     const [{ at }] = list
     const stays = list.some((l) => over(l.at))
-    for (const l of list) keepWhole(scenes()[l.at])
+    for (const l of list) keepEnds(scenes()[l.at], l.silences)
     if (!select.change(EDIT, change, shifts, { ...NONE, strip: [at] }, select.rows()[at].start)) return false
     if (stays) o.say('The pauses are out. Sound follows is off, so the music and words over the clip stayed where they were')
     return true
@@ -231,7 +232,7 @@ export function wireSilences(o: {
     ]
   }
   const back = (at: number): HTMLElement[] => {
-    const out = gaps(at)
+    const out = takenOut(at)
     if (!out.length) return []
     const rows = select.rows()
     const list = make('ul', { className: 'silences-list' })
@@ -239,7 +240,7 @@ export function wireSilences(o: {
     list.append(...out.map((g, n) => {
       const time = g.edge === 'start' ? rows[g.after].start : rows[g.after].end
       const b = known(button('Put back', () => {
-        const now = gaps(target())[n]
+        const now = takenOut(target())[n]
         if (JSON.stringify(now) !== JSON.stringify(g)) return
         if (select.change('Put a pause back', { scenes: putBack(scenes(), g, o.total, fps).map(plainEntry) }, [{ at: time, by: g.frames / fps }], { ...NONE, strip: [g.after] }, time)) draw('silences-open')
       }), `back ${n}`)
@@ -264,7 +265,7 @@ export function wireSilences(o: {
     const picked = select.what()?.kind === 'strip' ? at : -1
     box.hidden = picked < 0
     box.classList.toggle('open', !!open)
-    const key = JSON.stringify([picked, open && { ...open, heard: 0 }, step, hearing, picked < 0 || [select.rows()[picked]?.start, open ? over(picked) : gaps(picked)]])
+    const key = JSON.stringify([picked, open && { ...open, heard: 0 }, step, hearing, picked < 0 || [select.rows()[picked]?.start, open ? over(picked) : takenOut(picked)]])
     if (key !== drawn) {
       drawn = key
       const had = box.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.key : undefined
@@ -303,6 +304,12 @@ export function wireSilences(o: {
   return {
     /** The film was laid out anew. */
     draw: () => draw(),
+    /** The Strips that are one clip with the one at `at` since its silences were cut (piecesOf). What was heard is kept with the film, so it is known after a restart too. */
+    async pieces(at: number): Promise<number[]> {
+      if (piecesOf(scenes(), at, o.total, fps, () => true).length < 2) return [at]
+      const heard = await listenTo([...new Set(voicesOf(scenes()[at]).map((v) => v.file))], false).catch(() => null)
+      return heard instanceof Map ? piecesOf(scenes(), at, o.total, fps, quietIn(voicesOf(scenes()[at]), heard)) : [at]
+    },
     /** The same for the AI (ADR 0040): in every place that shows this Scene, as one step. What came of it, for the AI to read. */
     async inWords(file: string, tight: Step): Promise<string> {
       const at = () => scenes().flatMap((s, i) => (fileOf(s) === file && speaks(s) ? [i] : []))

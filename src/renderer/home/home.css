@@ -45,9 +45,8 @@ body:has(> #home.open) > .confirm { background: linear-gradient(var(--panel) 0 0
 /* The way back, beside the logo. A small window has room for the house alone. */
 #go-home { align-self: center; -webkit-app-region: no-drag; display: flex; align-items: center; gap: var(--control-gap); height: var(--control-h); padding: 0 var(--control-pad-x-small); border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 13px/var(--lead-label) var(--sans); cursor: pointer; }
 #go-home:hover { background: var(--panel-2); color: var(--text); }
-@media (max-width: 1180px) { #go-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  header:has(> #export-status:not(:empty, .done)) > #go-home { display: none; } /* the film's name needs the room; File > Home is there */
-}
+@media (max-width: 1180px) { #go-home span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 1320px) { header:has(> #export-status:not(:empty, .done)) > #go-home { display: none; } } /* the film's name needs the room; File > Home is there */
 @media (max-height: 760px) {
   #home { padding-top: 12px; }
   .home-head h2 { font-size: 28px; line-height: var(--lead-display); }

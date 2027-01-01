@@ -5,27 +5,30 @@ import type { Settings } from './settings'
 
 // The next AI goes on when one is used up (ADR 0042): the user's list, and which of it is next. Nothing here starts anything; agent-bridge.ts does.
 
-/** on: left out while it is off. key: the service the API key was for when the user put it in the list. */
+/** on: left out while it is off. key: the service, name and address the API key was for when the user put it in the list. */
 export type Next = { on?: true; order: AgentName[]; key?: string }
 /** The same, as the page has it. */
 export type NextAis = { on: boolean; order: AgentName[] }
 /** One that could not go on, and why. */
 export type Passed = { agent: AgentName; why: Exclude<State, 'ready'> | 'same-maker' }
 
-const serviceIn = (key: KeyInfo) => `${key.service} ${key.name}`
+const serviceIn = (key: KeyInfo) => `${key.service} ${key.name} ${key.address}`
 /** maker: whose model the API key reaches (services.ts). */
 export const sameMaker = (a: AgentName, b: AgentName, maker?: AgentName) => a === b || (a === 'key' && maker === b) || (b === 'key' && maker === a)
 
-/** The list as it counts now. A key of another service is not in it: the user said yes to paying the one that was there. */
+/** The list as it counts now. A key of another service or address is not in it: the user said yes to paying the one that was there. */
 export const orderOf = (next: Next | undefined, key: KeyInfo | null): AgentName[] => (next?.order ?? []).filter((a) => a !== 'key' || (!!key && serviceIn(key) === next!.key))
 
-/** Checked here: one of each maker, and a key only when there is one. */
+/** Checked here: one of each maker when it goes on or one is put in, and a key only when there is one. Off always works: two may have become one maker since, by another model of the key. */
 export function withNext(settings: Settings, on: unknown, order: unknown, key: KeyInfo | null): Settings {
   if (typeof on !== 'boolean' || !Array.isArray(order) || order.some((a) => !RUNNABLE.includes(a))) throw new Error('KapeCut cannot keep that list')
-  if (order.includes('key') && !key) throw new Error('KapeCut has no API key to put in the list')
-  if (order.some((a, i) => order.slice(0, i).some((b) => sameMaker(a, b, key?.maker)))) throw new Error('Two of these are from the same maker. The list takes one of each')
+  if (!on) order = order.filter((a) => a !== 'key' || key)
+  else if (order.includes('key') && !key) throw new Error('KapeCut has no API key to put in the list')
+  const was = settings.next?.on || !on ? orderOf(settings.next, key) : []
+  const list = order as AgentName[]
+  if (list.some((a, i) => list.slice(0, i).some((b) => sameMaker(a, b, key?.maker) && (a === b || !was.includes(a) || !was.includes(b))))) throw new Error('Two of these are from the same maker. The list takes one of each')
   const { next: _was, ...rest } = settings
-  return on || order.length ? { ...rest, next: { ...(on && { on }), order: [...order], ...(order.includes('key') && { key: serviceIn(key!) }) } } : rest
+  return on || list.length ? { ...rest, next: { ...(on && { on }), order: [...list], ...(list.includes('key') && { key: serviceIn(key!) }) } } : rest
 }
 
 /** As kept in settings.json. */

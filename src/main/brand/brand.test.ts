@@ -178,6 +178,25 @@ test('a film gets a copy that stays when the Brand changes or goes, and another 
   expect(readdirSync(join(film, '.kapecut'))).toEqual([])
 })
 
+test('the film’s copy that goes, for another or for none, is in the Trash as it was; one that cannot go there stays', async () => {
+  const film = mkdtempSync(join(tmpdir(), 'kapecut-film-'))
+  const bin = mkdtempSync(join(tmpdir(), 'kapecut-bin-'))
+  let full = false
+  const its = brandStore(root, async (dir) => (full ? Promise.reject(new Error('no Trash here')) : renameSync(dir, join(bin, `${readdirSync(bin).length} ${basename(dir)}`))))
+  const [one, two] = [await its.make(), await its.make()]
+  await its.giveTo(film, one)
+  writeFileSync(join(film, 'brand/brand.json'), readFileSync(join(film, 'brand/brand.json'), 'utf8').replace('My brand', 'By hand'))
+  await its.giveTo(film, two)
+  expect(readdirSync(bin)).toEqual(['0 brand'])
+  expect(readFileSync(join(bin, '0 brand/brand.json'), 'utf8')).toContain('By hand')
+  full = true
+  for (const id of [one, null]) await expect(its.giveTo(film, id)).rejects.toThrow('could not go to the Trash')
+  expect((await brandOf(film))!.name).toBe('My brand 2')
+  full = false
+  await its.giveTo(film, null)
+  expect([await brandOf(film), readdirSync(bin), readdirSync(film), readdirSync(join(film, '.kapecut'))]).toEqual([null, ['0 brand', '1 brand'], ['.kapecut'], []])
+})
+
 test('a folder called brand that is the user’s own is never written over', async () => {
   const film = mkdtempSync(join(tmpdir(), 'kapecut-film-'))
   const id = await brands.make()

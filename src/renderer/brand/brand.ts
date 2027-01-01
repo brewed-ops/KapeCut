@@ -29,13 +29,14 @@ export const NEW_BRAND: Brand = { name: 'My brand', logos: {}, colours: [], font
 export const hexOf = (text: string) => hex(`#${text.trim().replace(/^#/, '')}`)
 
 const of = (brand: Brand, use: Use) => brand.colours.filter((c) => c.use === use).map((c) => c.hex)
-const best = (on: string, all: string[]) => all.reduce((a, b) => (contrast(b, on) > contrast(a, on) ? b : a))
+/** The one of these that reads best on it. */
+export const bestOn = (ground: string, all: string[]) => all.reduce((a, b) => (contrast(b, ground) > contrast(a, ground) ? b : a))
 
 /** The first ground, the words that read best on it, and the first accent. What the Brand does not name is black or white, or the words. */
 export function mainColours(brand: Brand) {
   const ground = of(brand, 'ground')[0] ?? '#111111'
   const named = of(brand, 'words')
-  const words = best(ground, named.length ? named : ['#ffffff', '#000000'])
+  const words = bestOn(ground, named.length ? named : ['#ffffff', '#000000'])
   return { ground, words, accent: of(brand, 'accent')[0] ?? words }
 }
 
@@ -46,7 +47,7 @@ export function hardToRead(brand: Brand): string[] {
   const reads = (a: string, b: string) => contrast(a, b) >= READS
   const lost = words.filter((w) => !grounds.some((g) => reads(w, g)))
   const bare = lost.length === words.length ? [] : grounds.filter((g) => !words.some((w) => reads(w, g)))
-  return [...lost.map((w) => `${w} is hard to read on ${best(w, grounds)}`), ...bare.map((g) => `No colour for words reads on ${g}`)]
+  return [...lost.map((w) => `${w} is hard to read on ${bestOn(w, grounds)}`), ...bare.map((g) => `No colour for words reads on ${g}`)]
 }
 
 /** The logo to put on this colour. */

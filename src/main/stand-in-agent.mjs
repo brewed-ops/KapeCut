@@ -101,7 +101,7 @@ let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
 const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : ''
-if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
+if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
 else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
 
@@ -120,6 +120,11 @@ const plays = {
     if (process.argv[2] === 'exec') process.stderr.write('Error: Not logged in. Run `codex login` or set CODEX_API_KEY.\n')
     else play('claude-no-sign-in')
     process.exitCode = 1
+  },
+  /** It writes a file, and then its sign-in is over. */
+  'half-signed-in'() {
+    say({ type: 'item.completed', item: { id: 'w', type: 'file_change', changes: [{ path: 'first-pour.html', kind: 'add' }], status: 'completed' } })
+    plays['no-sign-in']()
   },
   'used-up'() {
     say(started)

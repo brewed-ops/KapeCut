@@ -8,8 +8,13 @@ import type { Ask, Seen } from '../renderer/agent/film'
 
 const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (...a: unknown[]) => unknown>() }))
 vi.mock('./app-sender', () => ({ handle: (name: string, fn: (...a: unknown[]) => unknown) => handlers.set(name, fn) }))
-// The wall round Google's program lets it start no other one, and its stand-in is a script that starts Node.
-vi.mock('./agents', async (real) => ({ ...(await real<typeof import('./agents')>()), agyWall: () => '(version 1)(allow default)' }))
+// The wall round Google's program lets it start no other one, and its stand-in is a script that starts Node. On Windows the real one is an .exe and is given JSON, which no .cmd can
+// take (launchLine refuses it, rightly): so there its stand-in is started through Node itself. The other two are started as npm's .cmd files are.
+vi.mock('./agents', async (real) => {
+  const its = await real<typeof import('./agents')>()
+  const launchLine: typeof its.launchLine = (path, args, os, env) => (/[\\/]agy\.cmd$/i.test(path) ? { file: process.execPath, args: [fileURLToPath(new URL('stand-in-agy.mjs', import.meta.url)), ...args], options: { windowsHide: true } } : its.launchLine(path, args, os, env))
+  return { ...its, agyWall: () => '(version 1)(allow default)', launchLine }
+})
 import { handleAgent, type AgentNews } from './agent-bridge'
 import { accountIn, agyLives, type AgentName, type Choice } from './agents'
 import type { Service } from './key/store'
@@ -237,4 +242,73 @@ test('each AI gets a temp folder that no other one wrote in', async () => {
   clearInterval(looking)
   expect(folders.size).toBe(2)
   expect(readdirSync(join(root, 'data')).filter((f) => f.startsWith('kapecut-run-'))).toEqual([])
+})
+
+/** Another account of Claude, signed in. */
+const second = () => {
+  const folder = join(root, 'data/accounts/11111111-1111-4111-8111-111111111111')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, 'signed-in.txt'), 'pro')
+  return folder
+}
+test('an account the user picks once another AI went on does what they ask next, and is not asked again once it is used up itself', async () => {
+  put('stand-in.txt', 'film')
+  await film()
+  order = ['codex']
+  plays('claude', 'used-up')
+  news = []
+  await call('agent:ask', 'claude', 'wait')
+  await until(() => took().length === 1 && existsSync(join(project, 'changes.jsonl')) && read('changes.jsonl').includes('exec'))
+  const folder = second()
+  accountIn('claude', folder)
+  plays('claude', 'film')
+  await call('agent:ask', 'claude', 'bigger')
+  accountIn('claude', null) // what counts is who was picked when it was asked
+  put('go-ask.txt')
+  await until(() => asks.length === 2 && asks.every((a) => a.state === 'done'))
+  await ended()
+  const does = news.filter((n) => n.kind === 'step' && 'ask' in n && n.ask).map((n) => n.agent)
+  expect([does[0], does.at(-1)]).toEqual(['claude', 'claude'])
+  expect(took()).toHaveLength(1)
+  const changes = read('changes.jsonl').trim().split('\n').map((l) => JSON.parse(l))
+  expect(changes.at(-1).args[0]).toBe('-p')
+  expect(changes.at(-1).own).toBe(folder)
+  // That account used up too: both are named, and what was asked of it goes to the next one
+  news = []
+  plays('claude', 'used-up')
+  rmSync(join(project, 'go-ask.txt'))
+  const at = took().length
+  await call('agent:ask', 'claude', 'wait') // the first account, used up: ChatGPT does it
+  await until(() => took().length > at)
+  accountIn('claude', folder)
+  await call('agent:ask', 'claude', 'bigger')
+  order = []
+  put('go-ask.txt')
+  await ended()
+  expect(news.at(-1)).toMatchObject({ kind: 'plan-used-up', agent: 'claude', spent: [{ agent: 'claude', account: null }, { agent: 'claude', account: '11111111-1111-4111-8111-111111111111' }] })
+})
+test('the next AI starts and only then says it is signed out: the one after it goes on, and it is named', async () => {
+  order = ['codex', 'agy', 'key']
+  rmSync(join(bin, process.platform === 'win32' ? 'agy.cmd' : 'agy'))
+  await deepSeek((n) => (n ? says('Done') : scene))
+  plays('claude', 'used-up'), plays('codex', 'no-sign-in')
+  await film()
+  const agy = { agent: 'agy', why: process.platform === 'linux' ? 'not-here' : 'missing' }
+  expect(took()).toEqual([{ to: 'codex', from: 'claude', passed: [] }, { to: 'key', from: 'claude', passed: [{ agent: 'codex', why: 'signed-out' }, agy] }])
+  expect(news.at(-1)).toMatchObject({ kind: 'done', agent: 'key' })
+})
+test('with nobody after it the Run ends as used up, and says who was passed over', async () => {
+  order = ['codex']
+  plays('claude', 'used-up'), plays('codex', 'no-sign-in')
+  await film()
+  expect(started()).toEqual(['claude', 'codex'])
+  expect(news.at(-1)).toMatchObject({ kind: 'plan-used-up', agent: 'claude', spent: [{ agent: 'claude', account: null }], passed: [{ agent: 'codex', why: 'signed-out' }] })
+})
+test('one that changed something before it was signed out ends the Run, as nobody knows how far it came', async () => {
+  order = ['codex', 'key']
+  await deepSeek((n) => (n ? says('Done') : scene))
+  plays('claude', 'used-up'), plays('codex', 'half-signed-in')
+  await film()
+  expect(took().map((t) => t.to)).toEqual(['codex'])
+  expect(news.at(-1)).toMatchObject({ kind: 'needs-sign-in', agent: 'codex' })
 })

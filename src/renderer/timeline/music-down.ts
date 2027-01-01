@@ -2,7 +2,7 @@ import { kapecut } from '../bridge'
 import { peaks, secondsOf, type Lane } from '../viewer/audio'
 import { loudPieces, type Span, type SpeechNow } from '../viewer/loud'
 import type { Audio } from '../viewer/project'
-import { isSoftSound, plainSound, type VolumePoint } from '../viewer/sounds'
+import { isSoftSound, isSpoken, plainSound, type VolumePoint } from '../viewer/sounds'
 import { WAVE_PER_SECOND } from '../viewer/voices'
 
 /** Whose the Volume points of a piece of music are: KapeCut's (or it has none), or the user's or the AI's, which KapeCut leaves alone. */
@@ -28,7 +28,7 @@ export function wireMusicDown(o: { audio(): Audio[]; lanes(): Lane[]; strips(): 
   }
   let looked = look()
 
-  const speaks = (a: Audio) => !isSoftSound(a) && (a.scene !== undefined ? !music.has(a.file) : voices.has(a.file) || a.file.startsWith('voice/')) // the last: a Line of the Speaker that was taken off its Scene
+  const speaks = (a: Audio) => a.scene !== undefined ? isSpoken(a) && !music.has(a.file) : voices.has(a.file) || a.file.startsWith('voice/') // the last: a Line of the Speaker that was taken off its Scene
   const isMusic = (a: Audio) => a.scene === undefined && !isSoftSound(a) && !speaks(a)
   const loud = new WeakMap<object, Span[]>()
   const loudIn = ({ voice, buffer }: Lane) => {

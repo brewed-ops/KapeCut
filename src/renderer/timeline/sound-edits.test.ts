@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cutWithClips, faded, freed, lineMoved, louder, loudest, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
+import { cutWithClips, faded, freed, leftAlone, lineMoved, louder, loudest, pointAdded, pointAt, pointMoved, pointRange, pointRemoved, slipped, slipRange, split, trimmed, trimRange, voiceLike } from './sound-edits'
 
 const F = 1 / 30
 const plain = { file: 'a.wav', start: 2, volume: 0.5 } // of a file 10 s long: on from 2 to 12
@@ -67,6 +67,14 @@ test('a point moves between its neighbours, inside the piece, from silent to ful
 test('a point goes; the last one leaves its volume behind, so the level stays where it was', () => {
   expect(pointRemoved(drawn, 0)).toEqual({ ...plain, points: [points[1]] })
   expect(pointRemoved({ ...plain, points: [points[1]] }, 0)).toEqual({ ...plain, volume: 0.25 })
+})
+
+test('the last point of music that goes down under a voice: it is as loud as it was, and KapeCut leaves it alone', () => {
+  const music = { ...plain, down: 0.75, points: [{ time: 0, volume: 0.125 }] }
+  expect(pointRemoved(music, 0)).toEqual({ ...plain, down: 0 })
+  expect(pointRemoved({ ...music, points: [...music.points, points[1]] }, 0)).toEqual({ ...music, points: [points[1]] }) // not the last
+  expect(leftAlone(music)).toMatch(/^That was the last volume point of a\.wav, so KapeCut leaves this music alone/)
+  expect([leftAlone(drawn), leftAlone({ ...plain, points: [points[1]] })]).toEqual([undefined, undefined])
 })
 
 test('the line moves up or down: the whole of a plain one, the two points around where it is taken', () => {

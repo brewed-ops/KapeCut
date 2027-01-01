@@ -28,6 +28,24 @@ export const settingsIn = (userData: string) => {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}
 }
 
+/** Counts how often main has answered this call of the page, with what the page sent last: a test that shows that nothing happens waits for that and not for a time. */
+export async function answered(app: ElectronApplication, name: string) {
+  await app.evaluate(({ ipcMain }, name) => {
+    const its = (ipcMain as any)._invokeHandlers.get(name)
+    const seen = ((globalThis as any).answered ??= {})
+    seen[name] = []
+    ipcMain.removeHandler(name)
+    ipcMain.handle(name, async (e, ...args) => {
+      try {
+        return await its(e, ...args)
+      } finally {
+        seen[name].push(args)
+      }
+    })
+  }, name)
+  return (): Promise<any[][]> => app.evaluate((_, name) => (globalThis as any).answered[name], name)
+}
+
 /** An onLaunch that answers the native save dialog, which cannot be clicked, with filePath. */
 export const answerSave = (filePath: string) => (app: ElectronApplication) =>
   app.evaluate(({ dialog }, filePath) => {

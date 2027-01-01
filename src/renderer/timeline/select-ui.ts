@@ -6,12 +6,12 @@ import { inTurn } from '../menus/turn'
 import type { EditChanges } from '../viewer/edits'
 import { projectUrl, type Audio, type SceneEntry } from '../viewer/project'
 import { frameAt, frameCount, tidy } from '../viewer/project-time'
-import { isSoftSound, isVoiceOf, playSound, type Placed } from '../viewer/sounds'
+import { isSoftSound, isSpoken, playSound, type Placed } from '../viewer/sounds'
 import { fileOf, plainEntry, stripOf, type Join } from '../viewer/strips'
 import { copied, edited, isVoice, keepsLocked, moved, nearestCut, placed, removed, type Clip, type Film, type Row } from './film-edits'
 import type { PartEdits } from './part-edits'
 import { all, alone, count, follow, has, joined, KINDS, NONE, only, pickedOf, together, toggled, upTo, type Alone, type Kind, type Lists, type Selection, type Thing, type Together } from './selection'
-import { faded, freed, louder, loudest, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
+import { faded, freed, leftAlone, louder, loudest, pointAdded, pointAt, pointMoved, pointRemoved, slipped, split as splitSound, trimmed as trimmedSound, trimRange, voiceLike, type End } from './sound-edits'
 import { split, trimmed, unjoined, type Edge, type TimeShift } from './strip-edits'
 
 const MAC = document.documentElement.dataset.platform === 'darwin'
@@ -289,7 +289,7 @@ export function wireSelect(o: {
   /** The sound of a clip as a sound of its own, where it is heard now: it can go anywhere, and stays when the clip is cut or taken out (ADR 0031). */
   const freeSound = () => {
     const [s, film] = [now(), o.film()]
-    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || (!isSoftSound(a) && s.strip.some((n) => isVoiceOf(a, fileOf(film.scenes[n]))))) ? [i] : []))
+    const picked = film.audio.flatMap((a, i) => (isVoice(a) && (s.sound.includes(i) || s.strip.some((n) => isSpoken(a, fileOf(film.scenes[n])))) ? [i] : []))
     if (!picked.length) return say('Click a clip that has a sound, or its sound, then try again')
     if (picked.some(locked)) return say(LOCKED)
     if (picked.some((i) => o.placed(film.audio[i]).some((p) => p.pace))) return say('This clip plays at another speed. Set it to 1x first, take the sound off, then change the speed again')
@@ -367,10 +367,18 @@ export function wireSelect(o: {
     const next = pointAdded(a, d, frameTime())
     return next && [next]
   })
-  const removePoint = () => editSounds('Remove volume point of', (a, d) => {
-    const n = pointHere(a, d)
-    return n === undefined ? undefined : [pointRemoved(a, n)]
-  })
+  const removePoint = () => {
+    let text: string | undefined
+    const { audio } = o.film()
+    const done = editSounds('Remove volume point of', (a, d) => {
+      const n = pointHere(a, d)
+      if (n === undefined) return
+      text ??= leftAlone(a)
+      return [pointRemoved(a, n)]
+    })
+    if (text && o.film().audio !== audio) say(text)
+    return done
+  }
 
   // Mute, solo and lock of a sound's Lane (#100). Mute and lock are the sound's own, in project.json; a locked one can be muted.
   const flag = (places: readonly number[], key: 'muted' | 'locked', on: boolean) => {

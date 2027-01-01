@@ -22,7 +22,8 @@ and another guess about a file, and not while the AI is at work: then once, when
 
 **Points of the user or the AI are never written over.** As with Soft sounds (ADR 0039), KapeCut remembers what it wrote: `.kapecut/film/music-down.json` has a mark (a hash) of each list of
 points. Points whose mark is not there are somebody else's, and that music is left alone; the controls say so and offer to place them again. It is a list of marks and not only the last, or an Undo would
-bring back points KapeCut no longer knows. The marks are written before the film, so a crash between the two never makes KapeCut's points the user's. Locked music stays as it is.
+bring back points KapeCut no longer knows. The marks are written before the film, so a crash between the two never makes KapeCut's points the user's. The points in the film are always on that list, however old they are. Locked music stays as it is.
+**The last point taken away by hand** is a No to all of it: `down` becomes 0, the music has its `volume` again, and KapeCut says that it leaves it alone. Else the points would be back at once.
 
 **Undo.** New points after an edit are no step of their own: they join the step of that edit, so one Undo takes back both. They never end Redo. Undo and Redo take the points of music that goes down as one value: when KapeCut learned more of a voice in between, half of the old line and half of the new one
 would be nobody's, and so count as the user's.

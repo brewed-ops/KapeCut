@@ -55,6 +55,8 @@ export const isVoiceOf = (sound, file) => sound.scene !== undefined && pathOf(so
 /** Where KapeCut puts its own soft sounds (ADR 0039), and whether a sound is one of them that belongs to a Scene. */
 export const SOFT_FOLDER = 'soft-sounds'
 export const isSoftSound = (sound) => sound.scene !== undefined && pathOf(sound.file).startsWith(`${SOFT_FOLDER}/`)
+/** Whether somebody is heard in a sound that goes with a Scene, `file` or any: all of them but the soft sounds. */
+export const isSpoken = (sound, file = sound.scene) => isVoiceOf(sound, file) && !isSoftSound(sound)
 
 const bare = (path) => path.replace(/.*[\\/]/, '').replace(/(\.voice|\.cut-out[^.]*)?\.\w+$/, '')
 /**

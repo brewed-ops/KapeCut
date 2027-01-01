@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { launch } from './launch'
+import { answered, launch } from './launch'
 import { openSettings } from './menu'
 
 // Settings > Brand (ADR 0041), as a user has it: what the store refuses is in src/main/brand/brand.test.ts.
@@ -103,9 +103,11 @@ test('a Brand is made with the keyboard, filled, kept over a restart, copied and
   // Left by a slow press on another control: the field is saved while the button is down, and the press still counts
   await third.fill('#111111')
   await page.getByRole('button', { name: 'Remove colour 1, #ff5722' }).hover()
+  const lists = await answered(app, 'brands:list')
   await page.mouse.down()
-  await expect.poll(() => cards()[0].colours[2].hex).toBe('#111111')
-  await page.waitForTimeout(200) // a page drawn anew under the button would be so by now
+  await expect.poll(async () => (await lists()).length).toBeGreaterThan(0) // the page has what was saved, and would be drawn anew under the button
+  await page.evaluate(() => new Promise((done) => setTimeout(done)))
+  expect(cards()[0].colours[2].hex).toBe('#111111')
   await page.mouse.up()
   await expect.poll(() => cards()[0].colours).toEqual([{ hex: '#ffffff', use: 'ground' }, { hex: '#111111', use: 'words' }])
   await expect(warning).toBeHidden()

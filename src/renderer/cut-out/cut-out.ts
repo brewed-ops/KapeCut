@@ -10,6 +10,8 @@ export type CutOut = {
   /** Seconds of that clip it has. A picture in it has the same second as in the clip. */
   from: number
   to: number
+  /** Pictures a second it was made for, when that was fewer than the clip has: a clip at twice the speed shows every second one. */
+  fps?: number
 }
 /** One clip to cut out. page: the Scene page that shows it. name: for the user. from, to: the seconds the film uses. fps: Frames a second the film needs of it. */
 export type CutAsk = { file: string; page: string; name: string; from: number; to: number; fps: number }
@@ -89,5 +91,7 @@ export function lineSays(state: CutState): CutLine | null {
   return { text: `The speaker of ${name} is cut out${faults.length ? `, but ${faults.join(', and ')}` : ''}. Undo brings the background back.`, buttons: ok }
 }
 
+/** What the film uses of a clip: seconds of it, and Frames a second it needs of it. */
+export type Used = Pick<CutAsk, 'from' | 'to' | 'fps'>
 /** Whether a cut-out has all the film uses of its clip. A Frame may be missing at either end. */
-export const covers = (cut: Pick<CutOut, 'from' | 'to'>, from: number, to: number) => cut.from <= from + 0.05 && cut.to >= to - 0.05
+export const covers = (cut: Pick<CutOut, 'from' | 'to' | 'fps'>, used: Used) => cut.from <= used.from + 0.05 && cut.to >= used.to - 0.05 && (cut.fps ?? Infinity) >= used.fps - 0.05

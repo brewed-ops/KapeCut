@@ -106,7 +106,7 @@ async function readList(project: string): Promise<List> {
     if (f.kind === 'sound' && Number.isFinite(f.seconds)) list.files.push({ kind: 'sound', ...base, seconds: f.seconds, ...(f.voice === true && { voice: true }), ...(f.voice === false && { music: true }) })
     if (f.kind === 'font' && typeof f.family === 'string') list.files.push({ kind: 'font', ...base, family: f.family, ...small })
   }
-  for (const c of Array.isArray(cutOuts) ? (cutOuts as (CutOut | null)[]) : []) if (c && own(c.file) && typeof c.of === 'string' && [c.from, c.to].every(Number.isFinite) && (await is(c.file))) (list.cutOuts ??= []).push({ file: c.file, of: c.of, from: c.from, to: c.to })
+  for (const c of Array.isArray(cutOuts) ? (cutOuts as (CutOut | null)[]) : []) if (c && own(c.file) && typeof c.of === 'string' && [c.from, c.to].every(Number.isFinite) && (await is(c.file))) (list.cutOuts ??= []).push({ file: c.file, of: c.of, from: c.from, to: c.to, ...(Number.isFinite(c.fps) && { fps: c.fps }) })
   return list
 }
 /** The same to be shown: empty when it cannot be read. */

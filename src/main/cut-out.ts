@@ -78,7 +78,7 @@ export function cutOuts(o: {
     let agreed = !look
     let asked: CutLook | undefined
     let whole: FileHandle | undefined
-    let end: { from: number; to: number } | undefined
+    let end: Pick<CutOut, 'from' | 'to' | 'fps'> | undefined
     let nobody = false
     const begin = async () => {
       if (!job.pieces.length) await clear(dir)
@@ -101,7 +101,7 @@ export function cutOuts(o: {
         await save()
       }
       if (news.kind === 'write') await writeWhole((whole ??= await open(join(folder(dir), WHOLE), 'w')), news.data, news.position)
-      if (news.kind === 'done') end = { from: news.from, to: news.to }
+      if (news.kind === 'done') end = { from: news.from, to: news.to, ...(news.fps && { fps: news.fps }) }
       if (news.kind === 'wrong') throw new Error(news.why)
     }
     if (agreed) await begin()
@@ -135,7 +135,7 @@ export function cutOuts(o: {
       await clear(dir)
       return set({ kind: 'nobody', ask })
     }
-    const cut = await o.keep(dir, join(folder(dir), WHOLE), { of: ask.file, from: end.from, to: end.to })
+    const cut = await o.keep(dir, join(folder(dir), WHOLE), { of: ask.file, ...end })
     await clear(dir).catch(() => {}) // the next one clears it
     set({ kind: 'done', ask, cut, seen })
   }
@@ -177,7 +177,7 @@ export function cutOuts(o: {
       if (o.busy()) throw new Error('Cut it out once the Export is done')
       if (run && state.kind !== 'none') throw new Error(`KapeCut is cutting out the speaker of ${state.ask.name}. One at a time`)
       await source(dir, ask.file)
-      const there = (await o.list(dir)).find((c) => c.of === ask.file && covers(c, ask.from, ask.to))
+      const there = (await o.list(dir)).find((c) => c.of === ask.file && covers(c, ask))
       if (there) return set({ kind: 'done', ask, cut: there })
       begin(dir, { ...ask, from: Math.max(0, ask.from - MARGIN), to: ask.to + MARGIN }, true)
     },

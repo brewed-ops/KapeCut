@@ -105,6 +105,10 @@ Built on 2026-12-31: Quick alone. Careful can be added later, see below.
 - **Pieces of 5 seconds** on disk, so a crash or a closed Project costs one piece at most. They are joined as they are, without working anything out again.
 - **The file** has the clip's own seconds, only those the film uses and one more at both ends. The film gets a new page for that Strip alone; the clip's voice and every hand edit are copied to it, and Undo brings the old page back. Outside its seconds the page draws the clip.
 - **The final check** holds a voice to the cut-out as it does to the clip.
+- **A clip played faster** needs fewer pictures of each second, so its cut-out has fewer. How many is kept with it (`fps`, left out when it has all of the clip). Back at a lower speed it does not count as whole any more, and the button is there again. One from before that was kept counts as
+  whole at every speed.
+- **A clip whose silences were cut** is one clip to the user: its pieces lose their background together, and get it back together, each in one step. Pieces belong together when nobody speaks in what is missing between them (`piecesOf` in `pauses/silences.ts`, by what ADR 0040 keeps). It is looked at again when the
+  cut-out is done, so silences may be cut meanwhile. Pieces split by hand each stay their own. The silences between the pieces are worked out too, as it is one file.
 
 **Working size 512 stays.** At 384 it is 40% faster with the same clean edge, but loses more of the hands in the dark room (jumps 19.3 instead of 15.6%).
 

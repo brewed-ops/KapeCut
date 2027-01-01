@@ -2,9 +2,9 @@ import { boxFor, fitFor, PHOTO_LENGTH } from '../renderer/by-hand/place'
 import type { Size } from '../renderer/viewer/project'
 
 /** A clip or a photo of the user's own, as the page saw it. seconds: how long the clip is; 0 for a photo. */
-export type Mine = { file: string; width: number; height: number; seconds: number; cut?: Cut }
-/** The speaker of the clip alone (ADR 0033): a see-through Video file that has the clip's pictures of these seconds, each at the same second. */
-export type Cut = { file: string; from: number; to: number }
+export type Mine = { file: string; width: number; height: number; seconds: number; cut?: ClipCutOut }
+/** The speaker of the clip alone (ADR 0033): a see-through Video file that has the clip's pictures of these seconds, each at the same second. fps: as in CutOut. */
+export type ClipCutOut = { file: string; from: number; to: number; fps?: number }
 
 const text = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c') // in a page it can end no script
 
@@ -15,10 +15,10 @@ const MADE = '<!-- Made by KapeCut for one '
 export const withAddress = (page: Buffer) =>
   !page.includes(MADE) || page.includes(AT) ? page : page.toString().replace(/^ *const FILE = .*$/m, (line) => `${line}\n${AT}`).replace('kcVideo(FILE)', 'kcVideo(AT)').replace('fetch(FILE,', 'fetch(AT,').replace('photo.src = FILE\n', 'photo.src = AT\n')
 
-const cutSays = (cut: Cut) => `window.CLIP.cut = { file: ${text(cut.file)}, from: ${cut.from}, to: ${cut.to} }`
+const cutSays = (cut: ClipCutOut) => `window.CLIP.cut = { file: ${text(cut.file)}, from: ${cut.from}, to: ${cut.to}${cut.fps ? `, fps: ${cut.fps}` : ''} }`
 /** A page of ours that shows a cut-out, with another one of the same clip: what an AI put behind the speaker stays. undefined: it is no such page. */
-export function withCut(page: string, cut: Cut) {
-  const its = page.includes(MADE) && /window\.CLIP\.cut = \{ file: ".*", from: [\d.]+, to: [\d.]+ \}/.exec(page)?.[0]
+export function withCut(page: string, cut: ClipCutOut) {
+  const its = page.includes(MADE) && /window\.CLIP\.cut = \{ file: ".*", from: [\d.]+, to: [\d.]+(?:, fps: [\d.]+)? \}/.exec(page)?.[0]
   return its ? page.replace(its, () => cutSays(cut)) : undefined
 }
 

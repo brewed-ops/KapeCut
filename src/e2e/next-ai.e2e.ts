@@ -27,6 +27,13 @@ test('the list is made by keyboard; Claude is used up, ChatGPT finishes the film
     expect(await page.evaluate(() => (window as any).kapecutConnect({ add: 'claude' }))).toBe('claude')
     await expect(ai).toHaveAccessibleName('Your AI: Claude, Account 1. Change', { timeout: 15_000 })
 
+    // Settings asks each program who is signed in, and the answer may come at any moment: here when the test says so
+    await app.evaluate(({ ipcMain }) => {
+      const look = (ipcMain as any)._invokeHandlers.get('connect:look')
+      const told = new Promise<void>((go) => ((globalThis as any).tell = go))
+      ipcMain.removeHandler('connect:look')
+      ipcMain.handle('connect:look', async (...args) => (await told, look(...args)))
+    })
     await openSettings(page)
     const block = page.locator('#next-ai')
     const on = block.getByRole('switch', { name: 'The next AI goes on' })
@@ -45,7 +52,14 @@ test('the list is made by keyboard; Claude is used up, ChatGPT finishes the film
     await press(/^Add ChatGPT/)
     await press(/^Add Claude/)
     await expect(listed).toHaveText([/^1\. Google Antigravity/, /^2\. ChatGPT/, /^3\. Claude, Account 1/])
-    await press(/^Up ChatGPT/)
+    // That answer draws the rows anew while a button of one has the keyboard: it stays there
+    const up = block.getByRole('button', { name: /^Up ChatGPT/ })
+    await up.focus()
+    const was = await up.elementHandle()
+    await app.evaluate(() => (globalThis as any).tell())
+    await expect.poll(() => was!.evaluate((el) => el.isConnected)).toBe(false)
+    await expect(up).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(listed).toHaveText([/^1\. ChatGPT/, /^2\. Google Antigravity/, /^3\. Claude/])
     await press(/^Remove Google Antigravity/)
     await expect(listed).toHaveText([/^1\. ChatGPT/, /^2\. Claude/])

@@ -24,8 +24,8 @@ const SPEAKS = { id: 'elevenlabs', name: 'ElevenLabs', address: 'https://api.ele
 export type ServiceId = (typeof SERVICES)[number]['id'] | 'elevenlabs'
 export const serviceOf = (id: unknown): (Told & { id: ServiceId }) | undefined => [...SERVICES, SPEAKS].find((s) => s.id === id)
 
-/** What the page may know of the key that is kept: never the key. sees: whether the model can look at pictures. kept: false when it goes with KapeCut's end. maker: see makerOf. */
-export type KeyInfo = { service: ServiceId; name: string; model: string; sees: boolean; kept: boolean; maker?: ProgramName }
+/** What the page may know of the key that is kept: never the key. address: where it is used. sees: whether the model can look at pictures. kept: false when it goes with KapeCut's end. maker: see makerOf. */
+export type KeyInfo = { service: ServiceId; name: string; address: string; model: string; sees: boolean; kept: boolean; maker?: ProgramName }
 /** The program of the same maker as the model a key reaches, when KapeCut starts one of it (ADR 0042). By the address and the name of the model, so rather once too often: gpt-oss alone is a model anybody runs. */
 export function makerOf({ service, address, model }: { service: ServiceId; address: string; model: string }): ProgramName | undefined {
   if (service === 'gemini') return 'agy'

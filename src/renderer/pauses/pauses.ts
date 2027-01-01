@@ -19,6 +19,8 @@ export type Step = 'relaxed' | 'normal' | 'tight'
 export const TIGHTNESS: Record<Step, Tightness> = rules.TIGHTNESS
 /** What the user reads for each. */
 export const WHY: Record<NoPauses, string> = rules.WHY
+/** Where somebody speaks, by both, in no order. */
+export const spokenIn: (of: Pick<Speech, 'speech' | 'words'>) => Stretch[] = rules.spokenIn
 /** What to cut out, in order. why: there is none, and this is the reason. */
 export const findPauses: (of: Speech & Partial<Tightness>) => { pauses: Stretch[]; why?: NoPauses } = rules.findPauses
 

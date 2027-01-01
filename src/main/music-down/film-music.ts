@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
+import { spokenIn } from '../../renderer/pauses/pauses'
 import type { SpeechNow, Span } from '../../renderer/viewer/loud'
 import { parseProject, type Audio } from '../../renderer/viewer/project'
 import type { VolumePoint } from '../../renderer/viewer/sounds'
@@ -14,7 +15,7 @@ import { withMusicDown } from './place'
 // Music goes down under a voice (ADR 0043): its Volume points, written where the film has somebody speak now.
 
 const LAID = 'music-down.json'
-const KEPT = 500 // lists of points it knows as its own: more than Undo can go back to
+const KEPT = 500 // lists of points it knows as its own, those in the film last: more than Undo can go back to
 const EFFECT = 5 // s: a shorter sound is an effect and no music
 
 /** What KapeCut knows its points by. Not the points: a long talk has thousands. */
@@ -29,18 +30,22 @@ export async function musicDown(project: string, { strips, lengths, loud }: Spee
   const marks = new Set((Array.isArray(known) ? known : []).filter((m) => typeof m === 'string'))
   const [words, detected] = await Promise.all([wordsIn(project), detectedIn(project)])
   /** What the detector heard and the words are known together, as for the pauses (ADR 0040); how loud it is only counts without both. */
-  const spokenIn = (file: string, loud: Span[]): Span[] => {
-    const [heard, said] = [detected.get(file)?.speech.map(({ from, to }): Span => [from, to]), Object.hasOwn(words, file) ? words[file].map(([, from, to]): Span => [from, to]) : undefined]
-    return heard || said ? [...(heard ?? []), ...(said ?? [])] : loud
+  const whenIn = (file: string, loud: Span[]): Span[] => {
+    const [heard, said] = [detected.get(file)?.speech, Object.hasOwn(words, file) ? words[file] : undefined]
+    return heard || said ? spokenIn({ speech: heard ?? [], words: said ?? [] }).map(({ from, to }) => [from, to]) : loud
   }
-  const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, spokenIn(file, spans)]))
+  const spoken = new Map(Object.entries(loud).map(([file, spans]) => [file, whenIn(file, spans)]))
   const isNew = (await readBrief(project))?.music === true
   const fresh = new Set(isNew ? (await readAssets(project)).flatMap((f) => (f.kind === 'sound' && !f.voice && f.seconds >= EFFECT ? [f.file] : [])) : [])
   const ours = (points: VolumePoint[]) => marks.has(markOf(points))
   let audio: Audio[] = []
   const place = (now: Audio[]) => {
     audio = withMusicDown(now, { strips, lengths, spoken, fresh }, ours)
-    audio.forEach((a, i) => a.points && a.points !== now[i].points && marks.add(markOf(a.points)))
+    // Those in the film are the newest again, so they are never the ones that are forgotten
+    audio.forEach((a, i) => {
+      const mark = a.points && markOf(a.points)
+      if (mark && (a.points !== now[i].points || marks.has(mark))) marks.delete(mark), marks.add(mark)
+    })
     return audio
   }
   // Known before they are in the film: points nobody knows count as the user's for good.

@@ -9,7 +9,8 @@ looks for captions. It is made in Settings > Brand. A **Style** says how a film 
 says otherwise. One that cannot be read is named with the reason and left alone, and the others work. A deleted one goes to the OS trash.
 
 **A film has its own copy**, `brand/`, the same folder with the same rules. So it opens on another computer, and does not change when the Brand does or goes. A folder of that name
-with anything else in it is the user's: it is never written over.
+with anything else in it is the user's: it is never written over. A film can then be made without a Brand, and with one KapeCut says to give that folder another name.
+A copy that another Brand or None takes the place of goes to the OS trash, as somebody may have changed it.
 
 **The interface for all that use one:**
 

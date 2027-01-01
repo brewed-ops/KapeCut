@@ -35,6 +35,8 @@ export const pacedFile: (file: string, speed: number) => string = rules.pacedFil
 export const SOFT_FOLDER: string = rules.SOFT_FOLDER
 export const isSoftSound: (sound: Audio) => boolean = rules.isSoftSound
 export const isVoiceOf: (sound: Audio, file: string) => boolean = rules.isVoiceOf
+/** Whether somebody is heard in a sound that goes with a Scene, `file` or any. */
+export const isSpoken: (sound: Pick<Audio, 'file' | 'scene'>, file?: string) => boolean = rules.isSpoken
 /** What is wrong when a Scene draws a clip at another second than its voice has then. asked: what it drew, as [url, seconds]. */
 export const outOfStep: (voice: Audio, t: number, asked: [string, number][], fps: number, length?: number) => string | undefined = rules.outOfStep
 export const playSound: (sound: { file: string } & Cut, duration: number) => PlayedSound = rules.playSound
