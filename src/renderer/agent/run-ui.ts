@@ -7,7 +7,7 @@ import { nameOf, otherReady } from '../connect/words'
 import { $, errorText } from '../dom'
 import { waitTools } from '../video-tools/video-tools-ui'
 import { wireAsk } from './ask-ui'
-import type { Left } from './film'
+import { BEFORE, type Left } from './film'
 import { onOurs } from './ours'
 import { faultsSay, heard, lastedSays, leftSays, mendAsk, runSays, undone, type Next, type RunView } from './run-view'
 import { setRunning } from './status-ui'
@@ -199,7 +199,7 @@ export function wireRun(o: { prompt: () => Promise<string>; film: () => boolean;
     ask: askFor,
     start, working, ready, view: () => view,
     /** The film is not all there yet: it is being made, or that was cut short. */
-    making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : !view.doing) : left === 'film'),
+    making: () => (view ? (view.end ? view.end.kind !== 'done' && view.end.about !== 'ask' && !closed() : BEFORE.includes(view.doing)) : left === 'film'),
     /** How far the film is, beside what was done last. */
     progress: (says: typeof progress) => ((progress = says), draw()),
     writing: asking.writing, where: asking.where, about: asking.about, /** Called on all news, one listener. */ onChange: (cb: () => void) => void (changed = cb),

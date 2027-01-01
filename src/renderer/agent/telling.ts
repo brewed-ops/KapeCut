@@ -32,7 +32,7 @@ const firstSentence = (text: string) => /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? t
 
 const act = (does: Act['does'], from: number, more: Partial<Act> = {}): Act => ({ does, files: [], from, ...more })
 /** Whether it says something to the user once it is over. */
-const worth = (a: Act) => a.does !== 'starts' && !(a.does === 'writes' && ![PLAN, FOUND].includes(a.files[0] ?? '') && a.files[0]?.startsWith('.kapecut/')) && a.does !== 'readies' && !(a.does === 'thinks' && !a.words && a.to! - a.from <= BREATH)
+const worth = (a: Act) => a.does !== 'starts' && !(a.does === 'writes' && ![PLAN, FOUND].includes(a.files[0] ?? '') && /^\.kapecut\/(?!moments\/)/.test(a.files[0] ?? '')) && a.does !== 'readies' && !(a.does === 'thinks' && !a.words && a.to! - a.from <= BREATH)
 /** Ends the step at hand and goes on with the next one. */
 function next(t: Telling, then: Act | null, at: number): Telling {
   if (!t.now) return { ...t, now: then }
@@ -100,7 +100,7 @@ function topic(file: string | null, scenes: readonly string[]): string {
   if (file === '.kapecut/brief.json') return 'what you wrote'
   if (file.startsWith('.kapecut/film/follow')) return 'the video you follow'
   if (file.startsWith('.kapecut/film/look/')) return 'pictures of your film'
-  if (file.startsWith('.kapecut/film/clip')) return 'your clips'
+  if (/^\.kapecut\/(film\/(clip|sheet|stretches|moments)|moments\/)/.test(file)) return 'your clips'
   if (file === '.kapecut/footage.json' || file.startsWith('footage/') || file.startsWith('.kapecut/small/')) return 'your files'
   if (file.startsWith('.kapecut/web/')) return 'pages on the web'
   if (file.startsWith('from-web/')) return 'what it got from the web'
@@ -127,7 +127,7 @@ const goneTo = (now: string, did: string, all: string[]): [string, string] => [`
 /** The step as it goes on, and as it is done. */
 function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: string, did: string] {
   const both = (now: string, did: string, rest: string): [string, string] => [`${now} ${rest}`, `${did} ${rest}`]
-  if (a.does === 'starts') return ['Getting to work', '']
+  if (a.does === 'starts') return [doing === 'clips' ? 'Looking through your clips' : 'Getting to work', '']
   if (a.does === 'voices') return ['Making the voice', 'Made the voice']
   if (a.does === 'thinks') return both('Thinking about', 'Thought about', doing === 'ask' ? 'your change' : 'your film')
   if (a.does === 'readies') return ['Preparing a command', '']
@@ -148,6 +148,7 @@ function words(a: Act, scenes: readonly string[], doing: Doing = 'film'): [now: 
   if (file === 'project.json' || file === 'edits.json') return both('Putting', 'Put', 'the film together')
   if (file.startsWith('style/')) return both('Writing down', 'Wrote down', 'the look')
   if (file === FOUND) return both('Writing down', 'Wrote down', 'what it found')
+  if (file.startsWith('.kapecut/moments/')) return both('Writing down', 'Wrote down', 'the good moments')
   if (!isPage(file)) return file.startsWith('.kapecut/') ? both('Keeping', 'Kept', 'notes of its work') : both('Making', 'Made', 'a file for the film')
   const scene = sceneSays(file, scenes)
   const long = !a.edits && a.lines && a.lines > 1 ? `: ${a.lines.toLocaleString('en-US')} lines` : ''
@@ -165,7 +166,7 @@ export function nowSays({ now, past, agent, doing, heard, waits }: Telling, ms: 
   if (!now) return null
   const name = nameOf(agent)
   const [lasts, silent] = [Math.max(0, ms - now.from), Math.max(0, ms - heard)]
-  const ours = now.does === 'checks' || now.does === 'voices' // KapeCut does that, not the AI
+  const ours = now.does === 'checks' || now.does === 'voices' || doing === 'clips' // KapeCut does that, not the AI
   const [thinks, away] = [now.does === 'thinks', now.does === 'runs' || isHand(now.does)] // away: it waits for something else
   const why = ours ? undefined : waits ?? (online ? undefined : 'offline')
   const step = words(now, scenes, doing)[0]

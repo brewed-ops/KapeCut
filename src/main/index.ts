@@ -679,8 +679,8 @@ app.whenReady().then(async () => {
     skill: SKILL_FROM,
     page,
     see: (project) => (file, times, stop) => (project === projectDir ? page.see(file, times, () => sizeOf(project), stop) : Promise.resolve(null)),
-    // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer.
-    heard: async (stop) => (await words.want(), words.soon(60_000, stop)),
+    // The words of the clips are the AI's to read: they get a minute, and come by themselves when they need longer. Of many clips they say what is worth showing, so those get more.
+    heard: async (stop, much) => (await words.want(), words.soon(much ? 60 * 60_000 : 60_000, stop)),
     refused: () => words.refuse(),
     told: (asks) => tell(contents, 'agent:asks', asks),
     edited: () => tell(contents, 'fileSaved', savedNews('edits.json', 'ai')!),

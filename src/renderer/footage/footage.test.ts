@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { progressSays, takenSays, unseenSays, type Clip, type Taken } from './footage'
+import { progressSays, takenSays, muchSays, type Clip, type Taken } from './footage'
 
 const clip = (name: string): Clip => ({ file: `footage/${name}`, voice: null, name, seconds: 1, width: 1, height: 1 })
 const taken = (o: Partial<Taken>): Taken => ({ added: [], already: [], refused: [], stopped: false, ...o })
@@ -22,10 +22,13 @@ test('a clip that came in without its sound is named, also when there are many',
   expect(takenSays(taken({ added: [clip('a.mp4')], unheard: [{ name: 'a.mp4', part: true }] }))).toBe('Added a.mp4. Parts of the sound of a.mp4 are missing, as the file is damaged there')
 })
 
-test('with more clips than the AI gets pictures of, the user is told', () => {
-  expect(unseenSays(12)).toBe('')
-  expect(unseenSays(13)).toBe('Your AI sees pictures of your first 12 clips. Of the last one it only knows the name and the length.')
-  expect(unseenSays(30)).toBe('Your AI sees pictures of your first 12 clips. Of the other 18 it only knows the name and the length.')
+test('before Start: a few clips need no word, of many it says what KapeCut looks at and what it does not', () => {
+  const of = (count: number, seconds = 5) => Array.from({ length: count }, () => ({ seconds }))
+  expect(muchSays(of(12))).toBe('')
+  expect(muchSays(of(13))).toBe('KapeCut first looks through all 13 clips on this computer, in a few minutes. Your AI then gets small pictures from all of them.')
+  expect(muchSays(of(1, 1200))).toBe('KapeCut first looks through your clip on this computer, in a few minutes. Your AI then gets small pictures from it.')
+  expect(muchSays(of(320))).toBe('KapeCut first looks through your first 300 clips on this computer, in a few minutes. Your AI then gets small pictures from all of them. More than 300 clips or 3 hours is too much for one film: of the last 20 it only knows the name and the length.')
+  expect(muchSays(of(4, 3600))).toMatch(/your first 3 clips .* of the last one it only knows the name and the length\.$/)
 })
 
 test('progress names the clip, and which of how many', () => {

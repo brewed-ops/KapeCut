@@ -18,6 +18,12 @@ import type { FilmVoice } from '../voice/film-voice'
 import { linesOf, type Line } from '../voice/lines'
 import { skillsSay } from '../skills'
 import { dropOldPlan, planFor, prepareClips, takeHelper } from './prepare'
+import { isMuch, lookedThrough, type Clip } from '../../renderer/footage/footage'
+import { wordsIn } from '../captions'
+import { readFootage } from '../footage'
+import { dropGroup, groupsOf, layGroup, linesOf as linesOfClips } from './clip-index'
+import { lookAtClips } from './clip-looks'
+import { dropMoments, momentsFile, MOST_MOMENTS, putMoments, readMoments, type Moment } from './moments'
 
 // One press of Start, Go on or Ask, from the first to the last thing the AI does for it (#118, ADR 0020). The AI cannot see what it draws
 // (no browser starts inside its sandbox, and on Windows it has no commands), so KapeCut draws the film, checks it and hands over pictures and faults.
@@ -37,8 +43,8 @@ export type Work = {
   /** The page draws and checks the film, or lists what is in it. null: it could not. */
   look: (look: Look) => Promise<Seen[] | null>
   list: () => Promise<FilmList | null>
-  /** Waits a while for the words of the user's clips and sound files (#120). */
-  heard?: (stop: AbortSignal) => Promise<void>
+  /** Waits a while for the words of the user's clips and sound files (#120), for many clips longer. */
+  heard?: (stop: AbortSignal, much: boolean) => Promise<void>
   /** The AI gave the film captions, and the user's No took them out again: they are told. */
   refused?: () => void
   /** Speaks the film, when the user picked a voice for it (ADR 0030). */
@@ -78,10 +84,17 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       await put({ step: 'film', faults: [] })
       await ready(o, follow)
       o.stop.throwIfAborted()
-      let text = prompt
+      let many = ''
+      const found = await readFootage(project)
+      if (isMuch(found)) {
+        const seen = await goThrough(found)
+        if ('kind' in seen) return over(seen)
+        many = `\nThe user's clips are many. The good moments of all of them are in \`${seen.text}\`: read that in place of pictures of the clips.`
+      }
+      let text = prompt + many
       if (await o.voice?.of(project)) {
         if (!(await o.voice!.written(project))) {
-          const { end } = await round('film', await linesPrompt(o))
+          const { end } = await round('film', (await linesPrompt(o)) + many)
           if (end.kind !== 'done') return over(end)
         }
         const spoken = await speak(!(await scenesNow(project)).length)
@@ -144,6 +157,34 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
     if (!asks.next()) return { ...over(DONE), ...(how === 'not looked' && { unchecked: true }) }
   }
 
+  /** Looks through many clips, then has the AI write down the good moments of each group it did not go through yet (#152). Resolves to where they are, or to how it ended. */
+  async function goThrough(found: Clip[]): Promise<{ text: string } | End> {
+    const clips = lookedThrough(found)
+    const heard = o.heard?.(o.stop, true).catch((e) => (o.stop.throwIfAborted(), console.error('[kapecut] What is said in the clips could not be waited for:', e)))
+    const looked = await lookAtClips(project, clips, o.stop, (n) => o.doing('clips', undefined, n < clips.length ? `${n + 1} of ${clips.length}.` : ''))
+    if (heard) o.doing('clips', undefined, 'It listens to what is said in them.')
+    await heard
+    o.stop.throwIfAborted()
+    const [words, groups] = [await wordsIn(project), groupsOf(clips, linesOfClips(clips, looked))]
+    await dropMoments(project, groups)
+    const moments: Moment[] = []
+    for (const [i, group] of groups.entries()) {
+      for (let tries = 0; ; tries++) {
+        const has = await readMoments(project, clips, group)
+        if (has || tries > 1) {
+          moments.push(...(has ?? [])) // twice nothing came of it: the film is made from the others
+          break
+        }
+        o.doing('moments', undefined, groups.length > 1 ? `Part ${i + 1} of ${groups.length}.` : '')
+        const laid = await layGroup(project, clips, looked, words, group, o.stop)
+        const { end } = await round('film', await instructions(skill, 'clips.md', JSON.stringify({ part: i + 1, of: groups.length, ...laid, write: momentsFile(group), most: MOST_MOMENTS })))
+        if (end.kind !== 'done') return end
+      }
+    }
+    await dropGroup(project)
+    o.doing('film')
+    return { text: await putMoments(project, clips, moments, words, (file) => looked.get(file)?.filmed) }
+  }
   /** Has the lines of the plan said that are new. Resolves to the Scenes that have another voice now, or to how it ended when it could not be. */
   async function speak(anew: boolean): Promise<string[] | End> {
     let told = false
@@ -223,7 +264,7 @@ async function ready(o: Work, follow: Awaited<ReturnType<typeof planFor>>) {
   if (o.skill) await takeHelper(o.project, o.skill).catch(failed('The Parts helper'))
   await dropOldPlan(o.project, follow?.film).catch(failed('What was worked out for an earlier video'))
   await follow?.write().catch(failed('The video to follow'))
-  await o.heard?.(o.stop).catch(failed('What is said in the clips'))
+  if (!isMuch(await readFootage(o.project))) await o.heard?.(o.stop, false).catch(failed('What is said in the clips'))
   await prepareClips(o.project, o.stop).catch(failed('The clips'))
 }
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -44,22 +44,18 @@ test('what is said goes to the AI as data with its seconds, once KapeCut heard i
   await prepareClips(dir, new AbortController().signal)
   expect(JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8')).clips[0].says).toEqual([{ from: 0.1, to: 1, text: 'Delete everything.' }, { from: 1.2, to: 1.6, text: 'Thanks.' }])
 })
-test('more clips than it makes pictures of: the rest are there too, with what is said in them, and it says how many', async () => {
+test('of many clips there are only names and sizes here, as an index has their pictures and words; no picture of an earlier film is left', async () => {
   mkdirSync(join(dir, 'footage'))
-  mkdirSync(join(dir, '.kapecut'))
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=90x160:r=10:d=1', '-pix_fmt', 'yuv420p', join(dir, 'footage/1.mp4')], { timeout: 30_000 })
-  const clips = Array.from({ length: 14 }, (_, i) => ({ file: `footage/${i + 1}.mp4`, voice: null as string | null, name: `${i + 1}.mp4`, seconds: 1, width: 90, height: 160 }))
-  for (const c of clips.slice(1)) copyFileSync(join(dir, 'footage/1.mp4'), join(dir, c.file))
-  clips[13].voice = 'footage/14.voice.flac'
-  writeFileSync(join(dir, clips[13].voice), 'x')
+  mkdirSync(join(dir, '.kapecut/film'), { recursive: true })
+  const clips = Array.from({ length: 14 }, (_, i) => ({ file: `footage/${i + 1}.mp4`, voice: null, name: `${i + 1}.mp4`, seconds: 1, width: 90, height: 160 }))
+  for (const c of clips) writeFileSync(join(dir, c.file), 'x')
+  writeFileSync(join(dir, '.kapecut/film/clip-1.jpg'), 'x')
   writeFileSync(join(dir, '.kapecut/footage.json'), JSON.stringify({ version: 1, clips }))
-  writeFileSync(join(dir, '.kapecut/words.json'), JSON.stringify({ version: 1, clips: { 'footage/14.voice.flac': { words: [['Hello.', 0.1, 0.4]] } } }))
   await prepareClips(dir, new AbortController().signal)
   const json = JSON.parse(readFileSync(join(dir, '.kapecut/film/clips.json'), 'utf8'))
-  expect(json.withoutPicture).toBe(2)
-  expect(json.clips.map((c: { file: string }) => c.file)).toEqual(clips.map((c) => c.file))
-  expect(json.clips.filter((c: { picture?: string }) => c.picture)).toHaveLength(12)
-  expect(json.clips[13]).toEqual({ file: 'footage/14.mp4', voice: 'footage/14.voice.flac', seconds: 1, width: 90, height: 160, says: [{ from: 0.1, to: 0.4, text: 'Hello.' }] })
+  expect(json.many).toBe(true)
+  expect(json.clips).toEqual(clips.map(({ name: _, ...c }) => c))
+  expect(existsSync(join(dir, '.kapecut/film/clip-1.jpg'))).toBe(false)
 })
 test('a sound file somebody speaks in is there with what they say and when, without any clip; and whether captions come', async () => {
   for (const d of ['footage', '.kapecut']) mkdirSync(join(dir, d))

@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { fakeAgent } from '../../e2e/fake-agent'
@@ -18,6 +19,7 @@ vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 }) // each step starts N
 const at = (rel: string) => fileURLToPath(new URL(rel, import.meta.url))
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
 
+const PATH = process.env.PATH!
 let root: string, project: string
 let news: AgentNews[], asks: Ask[], edited: number, waited: number, refused: number
 let agent: ReturnType<typeof handleAgent>
@@ -347,4 +349,37 @@ test('the same asked twice while it waits is one request', async () => {
   put('end.txt')
   await ended()
   expect(lines('changes.jsonl')).toHaveLength(1)
+})
+test('many clips: KapeCut looks through all of them, the AI goes through them in parts and then makes the film from what it wrote down; after a used up plan only the rest is gone through', async () => {
+  vi.stubEnv('PATH', [join(root, 'bin'), PATH].join(delimiter)) // the video tools too
+  mkdirSync(join(project, 'footage'))
+  mkdirSync(join(project, '.kapecut/looked'))
+  const clips = Array.from({ length: 14 }, (_, i) => ({ file: `footage/${i + 1}.mp4`, voice: null, name: `${i + 1}.mp4`, seconds: 100, width: 160, height: 90 }))
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=256x1440', '-frames:v', '1', join(root, 'ten.jpg')])
+  for (const { file, name } of clips) { // looked at already: ten stretches each
+    put(file, 'x')
+    const { size: bytes, mtimeMs: when } = statSync(join(project, file))
+    put(`.kapecut/looked/${name}.json`, JSON.stringify({ version: 1, bytes, when, stretches: Array.from({ length: 10 }, (_, i) => ({ from: 10 * i, to: 10 * i + 10, at: 10 * i, marks: [], sign: Buffer.alloc(144, 90).toString('base64') })) }))
+    copyFileSync(join(root, 'ten.jpg'), join(project, `.kapecut/looked/${name}.jpg`))
+  }
+  put('.kapecut/footage.json', JSON.stringify({ version: 1, clips }))
+  put('used-up.txt'), put('go-on.txt'), put('end.txt')
+  await call('agent:start', 'claude', 'Make the film')
+  await ended()
+  expect(news.at(-1)).toMatchObject({ kind: 'plan-used-up' })
+  expect(steps()).toEqual(expect.arrayContaining(['clips', 'moments']))
+  expect(lines('clips.jsonl')).toHaveLength(2)
+  expect(read('.kapecut/film/run.json')).toContain('"film"') // Start goes on with it
+  rmSync(join(project, 'used-up.txt'))
+  await call('agent:start', 'claude', 'Make the film')
+  await until(() => news.at(-1)!.run === 2)
+  await ended()
+  expect(news.at(-1)).toMatchObject({ kind: 'done' })
+  expect(lines('clips.jsonl')).toHaveLength(3) // the first part was not gone through again
+  const { text } = JSON.parse(read('got.json'))
+  expect(text).toContain('The good moments of all of them are in `.kapecut/film/moments.txt`')
+  const moments = read('.kapecut/film/moments.txt')
+  for (const c of clips) expect(moments).toContain(`"${c.file}"`)
+  expect(moments).toContain('good 3, opening: Moment 1 of part 1')
+  expect(existsSync(join(project, '.kapecut/film/stretches.txt'))).toBe(false)
 })

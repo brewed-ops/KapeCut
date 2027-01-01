@@ -2,7 +2,7 @@
 // A stand-in for Claude Code and Codex in the tests: plays what STAND_IN says, and no account is ever used. It notes the
 // arguments and the standard input it got in got.json, in the folder it was started in.
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -100,7 +100,7 @@ if (process.argv[2] === 'app-server' || process.argv.includes('--input-format'))
 let text = ''
 for await (const chunk of process.stdin.setEncoding('utf8')) text += chunk
 // What a run is for (#118): its instructions are the first line of the text. Both are noted beside got.json, one line for each.
-const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : ''
+const round = text.startsWith('# Look at') ? 'look' : text.startsWith('# One change') ? 'change' : text.startsWith('# Write what the voice') ? 'line' : text.startsWith('# Fit the pictures') ? 'fit' : text.startsWith('# Go through the clips') ? 'clip' : ''
 if (round) appendFileSync(`${round}s.jsonl`, `${JSON.stringify({ args: process.argv.slice(2), text, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL, look: round === 'look' ? JSON.parse(readFileSync('.kapecut/film/look/look.json', 'utf8')) : null })}\n`)
 else if (!process.env.STAND_IN_DIR && process.env.STAND_IN !== 'live') writeFileSync('got.json', JSON.stringify({ args: process.argv.slice(2), text, own: process.env.CLAUDE_CONFIG_DIR ?? process.env.CODEX_HOME }))
 if (!round && process.env.STAND_IN_DIR && !/moment by moment/.test(text)) process.env.STAND_IN = 'film' // Start, after the study
@@ -159,6 +159,17 @@ const plays = {
     writeFileSync('project.json', JSON.stringify({ ...rest, size, scenes: ['first-pour.html'] }))
     tool('Edit', 'project.json')
     await until('end.txt')
+    say({ type: 'result', subtype: 'success', is_error: false })
+  },
+  // Writes down a moment of each clip in its part; with used-up.txt there is no plan left for it.
+  async clip() {
+    const { text: file, write, part } = JSON.parse(text.slice(text.lastIndexOf('\n{"part"')))
+    appendFileSync('read.jsonl', `${JSON.stringify(readFileSync(file, 'utf8'))}\n`)
+    if (part > 1 && existsSync('used-up.txt')) return plays['used-up']()
+    say(started)
+    const clips = [...readFileSync(file, 'utf8').matchAll(/^"(.+?)" ([\d.]+) s/gm)]
+    mkdirSync(dirname(write), { recursive: true })
+    writeFileSync(write, JSON.stringify({ version: 1, moments: clips.map(([, file, seconds], i) => ({ file, from: 0, to: Math.min(4, Number(seconds)), shows: `Moment ${i + 1} of part ${part}`, good: 3, reason: i ? 'funny' : 'opening' })) }))
     say({ type: 'result', subtype: 'success', is_error: false })
   },
   // Writes what the voice says: the words of the user, and in line.txt others.

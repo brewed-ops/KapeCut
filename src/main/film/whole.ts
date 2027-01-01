@@ -20,7 +20,7 @@ type Range = [number, number]
 export type Whole = { whole: Range[]; crop?: Box }
 
 /** The picture in one look (rgb24) inside its borders. null: one colour all over. The whole of it when it has none. */
-function pictureIn(px: Uint8Array, w: number, h: number): Box | null {
+export function pictureIn(px: Uint8Array, w: number, h: number): Box | null {
   const box = { x: 0, y: 0, w, h }
   const near = (i: number, c: number[]) => Math.abs(px[i] - c[0]) <= FLAT && Math.abs(px[i + 1] - c[1]) <= FLAT && Math.abs(px[i + 2] - c[2]) <= FLAT
   // Each side: its lines from the rim in, `at` the place of a line, `along` its pixels.
