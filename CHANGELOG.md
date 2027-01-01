@@ -36,6 +36,7 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 ## 0.2.2 - 2027-01-01
 
 - **Google Antigravity goes by its own name.** It was in the list of AIs as Google, so many did not find it. Press your AI's name to pick it.
+- **Export works when your graphics card gives up.** It said "Unsupported configuration parameters" and stopped. KapeCut now makes the video without the graphics card.
 
 ## 0.2.1 - 2026-12-31
 
