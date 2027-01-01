@@ -90,7 +90,9 @@ export const takenSays = (key: KeyInfo | null) => [blindSays(key), key && !key.k
 export const keyProblemSays = (why: KeyProblem, name: string, here = false) =>
   ({
     key: `${name} did not take this key. Copy all of it once more, or make a new one. A new one may need a minute.`,
-    may: `This key may not do what KapeCut needs. Change what it may do on ${name}’s page, then try again.`,
+    may: name === 'ElevenLabs'
+      ? 'The key is right, but it is not allowed everything KapeCut needs: text to speech, reading your voices, and reading your account (user). Press “Make a key at ElevenLabs”. There, allow this key all three or make a new one, then try again.'
+      : `The key is right, but it is not allowed to do what KapeCut needs. Change that on ${name}’s page or make a new key there, then try again.`,
     credit: `The key is right, but there is no credit at ${name}. Add some on its website, then try again.`,
     limit: `${name} takes no more from this key for now. Try again later.`,
     model: `${name} does not have this model for you.`,

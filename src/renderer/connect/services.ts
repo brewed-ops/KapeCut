@@ -18,7 +18,7 @@ export const SERVICES = [
   { id: 'other', name: 'Another one', address: '', models: [], keys: '', pays: 'What it does may be paid per use, to that service. One on this computer, like Ollama or LM Studio, needs no key.' },
 ] as const satisfies Told[]
 /** Speaks a film (ADR 0030), and is no AI that makes one: its key is a second one, typed in the same window. Read at elevenlabs.io on 2026-12-31. */
-const SPEAKS = { id: 'elevenlabs', name: 'ElevenLabs', address: 'https://api.elevenlabs.io', models: [{ id: 'voice' }], keys: 'https://elevenlabs.io/app/settings/api-keys', pays: 'Let the key read voices and the account, and use text to speech. What a film says is taken from the characters of your account there.' } as const satisfies Told
+const SPEAKS = { id: 'elevenlabs', name: 'ElevenLabs', address: 'https://api.elevenlabs.io', models: [{ id: 'voice' }], keys: 'https://elevenlabs.io/app/developers/api-keys', pays: 'Let the key read voices and the account, and use text to speech. What a film says is taken from the characters of your account there.' } as const satisfies Told
 export type ServiceId = (typeof SERVICES)[number]['id'] | 'elevenlabs'
 export const serviceOf = (id: unknown): (Told & { id: ServiceId }) | undefined => [...SERVICES, SPEAKS].find((s) => s.id === id)
 

@@ -10,6 +10,12 @@ KapeCut shows this list under **What's new**, in this order. How to write it: [d
 - **See the moments before the film is made.** Each has its picture, its length and why it is in. Take some out, move or play them, or ask for others. If you do nothing, it goes on by itself.
 - **Your AI plan lasts longer.** KapeCut cuts the film by itself. Your AI only adds titles and the rest, one chapter at a time. If your plan runs out on the way, the film already plays, and **Go on** adds what is missing.
 
+## 0.2.5 - 2027-01-01
+
+- **Your film moves when you press Play, on slower computers too.** On some the picture stood still while the clock ran, or showed one picture for each Scene. The same goes for the film at the end of **Replay build**.
+- **An ElevenLabs key that is not allowed enough is explained.** KapeCut names the three things the key needs, and the link opens the page where you can change it.
+- **With more than 12 clips, KapeCut says what your AI knows of the others:** the name, the length, and the words if KapeCut hears your clips.
+
 ## 0.2.4 - 2027-01-01
 
 - **KapeCut gets itself ready first.** On the first start you see what it downloads and how far it is. It then reads a short video of its own, so you know that it works before you make a film.

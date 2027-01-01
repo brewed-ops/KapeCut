@@ -8,6 +8,9 @@ export type Moment = { scene: number; file: string; at: number }
 /** What a Scene is drawn from now. v: its page, another number each time that is opened again. given: all the page around it gives it. */
 type State = { v: number; given: string }
 
+/** What a Frame is shown from. */
+type Drawn<Picture> = { frame: number; pictures: Picture[] }
+
 type Options<Picture> = {
   fps: number
   /** Bytes to keep at most. */
@@ -33,7 +36,7 @@ type Options<Picture> = {
 }
 
 const AT_ONCE = 2 // one is drawn while the next waits there already
-const LATE = 1 / 3 // s: how old the picture on the Stage may be while the newest is on its way
+export const LATE = 1 / 3 // s: how old the picture on the Stage may be while the newest is on its way
 const DISK = 1000 // ms it waits for what is on disk before it draws: a long clip is read through first
 const HELD = 250 // ms until it asks again whether it may
 const SOON = 2 // s of film
@@ -285,21 +288,22 @@ export function createAhead<Picture>(o: Options<Picture>) {
     /** Something may be different: it sees what there is to draw. */
     look,
     /**
-     * The pictures of Frame f, or of the last one before it that has them, when that is a moment ago in the same Strip; then those of the next Frames, `more`
-     * at most. way: 1 as the film plays, -1 backward. Empty: there is none for now.
+     * The pictures of Frame f, or of the last one before it that has them, when that is a moment ago in the same Strip; then those of the Frames `more`, where
+     * there are any. way: 1 as the film plays, -1 backward. found: undefined when there is none for now.
      */
-    near(f: number, way: 1 | -1, more = 0): { frame: number; pictures: Picture[] }[] {
+    near(f: number, way: 1 | -1, more: readonly number[] = []): { found?: Drawn<Picture>; others: Drawn<Picture>[] } {
       const [frames, state] = [all(), reader()]
       const of = (frame: number) => {
         const have = (frames[frame] ?? []).map((m) => { const s = state(m.file); return s && kept.get(keyOf(m, s)) })
         return have.length && have.every((h) => !!h) ? [{ frame, pictures: have.map((h) => h!.picture) }] : []
       }
+      const others = more.flatMap(of)
       const scene = frames[f]?.[0]?.scene
       for (let i = 0; i <= LATE * o.fps && frames[f - way * i]?.[0]?.scene === scene; i++) {
-        const now = of(f - way * i)
-        if (now.length) return now.concat(...Array.from({ length: more }, (_, n) => of(f + way * (n + 1))))
+        const [found] = of(f - way * i)
+        if (found) return { found, others }
       }
-      return []
+      return { others }
     },
     /** Seconds the film goes on from Frame f with a picture for each Frame that needs one, as far as `most`. */
     reserve(f: number, way: 1 | -1, most: number) {

@@ -10,7 +10,7 @@ import { createScenePages, SceneThrew, type Scene, type Shown } from './viewer/s
 import { createTransport, MAX_SPEED } from './viewer/transport'
 import { frameAt } from './viewer/project-time'
 import { createSmooth } from './viewer/smooth'
-import { createAhead } from './viewer/ahead'
+import { createAhead, LATE } from './viewer/ahead'
 import type { AheadAsk } from './viewer/ahead-job'
 import { smallCopy } from './viewer/small'
 import { createMixer, movesPicture, NO_CARD, sidesOf } from './viewer/joins'
@@ -579,12 +579,17 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     close: () => void kapecut.ahead.close(),
   })
   const softMixer = createMixer(project.size, noCard, project.size)
-  let soft: Read | undefined // the last of those pictures the Stage got
-  const WAITS = 1000 // ms
-  let lastNew = 0 // when the Stage last had another picture, or began to play
+  const WAITS = 250 // ms the Stage keeps its picture for one that is on its way
+  const DRAWS = 500 // ms it does for what the Scene itself is drawing
+  const ENOUGH = 3 // pictures in time, one soon after the other, until they are waited for again
+  let on = { frame: 0, scene: -1 } // what the Stage was last given, by a picture or by the Scene
+  let lastNew = 0 // when that was, or when it began to play
+  let vain = false // waiting was of no use in this Play: the Scenes draw themselves until pictures are in time
+  let inTime = { n: 0, frame: -1, at: 0 } // the pictures that were, since then
+  const begins = () => ([vain, lastNew] = [false, performance.now()])
   const SLOW = 60 // ms the graphics card takes for a Frame of a heavy Scene, at least
   const timed = new Map<number, 'now' | 'slow'>() // by the page (Slot.v): one is being drawn, or took that long
-  /** One that nobody knows yet, as the film was just opened or saved, plays by itself, one Frame after the other: a few of a heavy one at once would keep the card for seconds from the window that is to draw it. */
+  /** One that nobody knows yet, as the film was just opened or saved, plays by itself, one Frame after the other: a few of a heavy one at once would keep the card for seconds from the window that is to draw it. So does one whose pictures do not come. */
   const timeIt = async (slot: Slot) => {
     const { v } = slot
     timed.set(v, 'now')
@@ -595,51 +600,84 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     else timed.delete(v)
   }
   type Read = { from: Blob[]; pictures?: ImageBitmap[]; there: Promise<unknown> }
-  const reads = new Map<number, Read>() // by Frame: the one that is due and the two after it, as reading one takes a slow computer longer than a Frame lasts
-  const read = (frame: number, from: Blob[]): Read => {
-    const has = reads.get(frame)
-    if (has && has.from.every((b, i) => b === from[i])) return has // else it was drawn again since
-    const one: Read = { from, there: Promise.all(from.map((b) => createImageBitmap(b))).then((all) => (one.pictures = all), () => {}) }
+  const reads = new Map<number, Read>() // by Frame: those that are due soon, as reading one takes a slow computer longer than a Frame lasts
+  const AT_ONCE = 6 // read at the same time: more would only wait for each other
+  const MOST = 0.6 // s before it is due that one is read, at most
+  let [reading, takes] = [0, 0] // how many are being read, and the ms one takes, about
+  const read = (frame: number, from: Blob[]) => {
+    const began = performance.now()
+    reading++
+    const one: Read = { from, there: Promise.all(from.map((b) => createImageBitmap(b))).then((all) => (one.pictures = all), () => {}).finally(() => (reading--, (takes = takes * 0.8 + (performance.now() - began) * 0.2))) }
     reads.set(frame, one)
-    return one
   }
   const letGo = (keep: (frame: number) => boolean) => {
     for (const [frame, { there }] of reads)
       if (!keep(frame)) (reads.delete(frame), void there.then((all) => (all as ImageBitmap[] | undefined)?.forEach((p) => p.close())))
   }
-  /** Frame f from the pictures drawn ahead, or the last one before it. False: there is none, so the Scenes draw. */
-  const showKept = (f: number, slot: Slot, put: (picture: CanvasImageSource) => boolean): boolean => {
+  /** Frame f from the pictures drawn ahead, or the last one before it. False: there is none in time, so the Scenes draw. */
+  const showKept = (f: number, slot: Slot, scene: number, put: (picture: CanvasImageSource) => boolean): boolean => {
     const way = tr.speed < 0 ? -1 : 1
-    const [found, ...after] = ahead.near(f, way, 2)
-    // Drawing itself, a heavy Scene would only keep back the pictures that are on their way.
-    if (!found) return (timed.get(slot.v) === 'now' || ahead.comes(f, timed.get(slot.v) === 'slow')) && performance.now() - lastNew < WAITS
-    const { frame } = found
-    const one = read(frame, found.pictures)
-    for (const { frame, pictures } of after) read(frame, pictures)
-    letGo((n) => n === frame || after.some((a) => a.frame === n))
-    const isThere = () => pages.over === 'ahead' && soft === one && pages.on === slot
-    if (isThere()) return true
-    const show = async () => {
-      const drawn = pages.layout.drawnAt(frame / project.fps)
-      let n = 0 // the mixer asks for them in the order of sidesOf, as they were kept
-      const side = { renderAt: () => void (side.canvas = one.pictures![n++]), canvas: one.pictures![0] }
-      const picture = drawn ? await softMixer(drawn, () => side) : one.pictures![0]
-      if (!tr.playing || isThere() || !put(picture)) return // once the film stands still, what the Scene draws counts
-      soft = one
-      pictured++
-      lastNew = performance.now()
+    const now = performance.now()
+    const loop = replay.running() ? undefined : tl.range.loop()
+    const [first, end] = loop ? [frameAt(loop.start, project.fps), frameAt(loop.end, project.fps)] : [0, 0]
+    /** The Frame i after this one, as it plays: round the loop. */
+    const next = (i: number) => {
+      const n = f + way * i
+      return end > first && f >= first && f < end ? first + ((((n - first) % (end - first)) + end - first) % (end - first)) : n
     }
-    void (one.pictures ? show() : one.there.then(() => (one.pictures && reads.get(frame) === one ? show() : undefined))).catch(() => {}) // the next Frame has another
-    return true
+    const early = 1 + frameAt(Math.min((takes / 1000) * Math.abs(tr.speed), MOST), project.fps) // Frames that pass while one is read
+    const soon = Array.from({ length: early + 3 }, (_, i) => next(i))
+    const late = (n: number) => way * (f - n) >= 0 && way * (f - n) <= frameAt(LATE, project.fps) && pages.layout.locate(n / project.fps).scene === scene
+    const { found, others } = ahead.near(f, way, [...new Set([...soon, ...reads.keys()])])
+    const has = new Map(others.map((o) => [o.frame, o.pictures]))
+    // One that was drawn again since, or is of no use any more, goes.
+    letGo((n) => (soon.includes(n) || late(n)) && !!has.get(n)?.every((b, i) => b === reads.get(n)!.from[i]))
+    const begin = (n: number, from = has.get(n)) => void (from && !reads.has(n) && reading < AT_ONCE && read(n, from))
+    if (found && ![...reads.keys()].some((n) => soon.includes(n) || way * (n - found.frame) >= 0)) begin(found.frame, found.pictures) // nothing newer comes
+    for (const n of soon.slice(early)) begin(n)
+
+    const same = on.scene === scene
+    const jumped = !same || way * (on.frame - f) > 0
+    const [best] = [...reads.keys()].filter((n) => reads.get(n)!.pictures && late(n) && (jumped || way * (n - on.frame) > 0)).sort((a, b) => way * (b - a))
+    if (vain) {
+      if (best !== undefined && best !== inTime.frame) inTime = { n: inTime.n + 1, frame: best, at: now }
+      else if (now - inTime.at > WAITS) inTime.n = 0
+      if (inTime.n >= ENOUGH) vain = false
+    }
+    if (best !== undefined && !vain) {
+      const { pictures } = reads.get(best)!
+      const show = async () => {
+        const drawn = pages.layout.drawnAt(best / project.fps)
+        let n = 0 // the mixer asks for them in the order of sidesOf, as they were kept
+        const side = { renderAt: () => void (side.canvas = pictures![n++]), canvas: pictures![0] }
+        const picture = drawn ? await softMixer(drawn, () => side) : pictures![0]
+        if (!tr.playing || !put(picture)) return // once the film stands still, what the Scene draws counts
+        on = { frame: best, scene }
+        pictured++
+        lastNew = performance.now()
+      }
+      void show().catch(() => {}) // the next Frame has another
+      return true
+    }
+    if (!same) return false // never the picture of another Scene
+    if (timed.get(slot.v) === 'now' && now - lastNew < DRAWS) return true
+    // Drawing itself, a heavy Scene would only keep back the pictures that are on their way.
+    if (vain || !(found || ahead.comes(f, timed.get(slot.v) === 'slow'))) return false
+    if (now - lastNew < WAITS) return true
+    vain = true
+    inTime = { n: 0, frame: -1, at: now }
+    return false
   }
-  const showAhead = ({ t, slot }: Shown<SceneFrame>, put: (picture: CanvasImageSource) => boolean) => {
-    if (tr.playing && !pages.peeking && !slot.drawError && showKept(frameAt(t, project.fps), slot, put)) {
+  const showAhead = ({ t, slot, scene }: Shown<SceneFrame>, put: (picture: CanvasImageSource) => boolean) => {
+    const f = frameAt(t, project.fps)
+    if (tr.playing && !pages.peeking && !slot.drawError && showKept(f, slot, scene, put)) {
       smooth.left()
       return true
     }
-    letGo(() => false)
+    if (!tr.playing) letGo(() => false)
+    on = { frame: f, scene: pages.peeking ? -1 : scene }
     lastNew = performance.now()
-    if (tr.playing && !timed.has(slot.v) && !ahead.knows(slot.file) && !pages.layout.drawnAt(t)) void timeIt(slot)
+    if (tr.playing && timed.get(slot.v) !== 'now' && (vain || (!timed.has(slot.v) && !ahead.knows(slot.file))) && !pages.layout.drawnAt(t)) void timeIt(slot)
     return false
   }
   /** What stood on the Stage while it played is what it stops at, drawn by the Scene itself. */
@@ -699,7 +737,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   new ResizeObserver(() => (slots.forEach((s) => fit(project.size, s.page.frame)), fit(project.size, joined), over.slot && fit(project.size, over.slot.page.frame))).observe(well)
   const audio = createAudio(new AudioContext()) // one per page: switching Projects reloads the page
   sounds.use(audio.context)
-  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
+  const tr = wireTransport(project.fps, pages.show, audio, takeTime(dir), () => (replay.running() ? undefined : tl.range.loop()), () => (begins(), carried.end(), live.giveWay()), still) // a replay plays the whole film. The Crew gives way to any (ADR 0022)
   const clockOf = (i: number) => (i === OVER_STRIP ? overClock(pages.layout.duration, project.fps) : pages.layout.clock(i))
   const hand = wirePartEdits({
     fps: project.fps,

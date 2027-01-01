@@ -97,12 +97,12 @@ export const closer = (frame: Float32Array, zoom: number) => (zoom === 1 ? frame
 
 export const mix = (a: Float32Array, b: Float32Array, part: number) => a.map((v, i) => v * (1 - part) + b[i] * part)
 
-/** Writes a film as a real one is: H.264, with grain. sound: an ffmpeg expression over t. */
+/** Writes a film as a real one is: H.264, with grain. On one thread, as the pictures differ with their number, and so from computer to computer. sound: an ffmpeg expression over t. */
 export async function film(file: string, frames: number, paint: (f: number) => Float32Array, o: { grain?: number; sound?: string; fps?: number; crf?: number; args?: string[] } = {}) {
   const { grain = 3, fps = FPS, crf = 23 } = o
   const random = randomly(5)
   const noise = Float32Array.from({ length: 100_003 }, () => (random() + random() - 1) * grain)
-  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', '-', ...(o.sound ? ['-f', 'lavfi', '-t', String(frames / fps), '-i', `aevalsrc='${o.sound}':s=48000`] : []), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...(o.args ?? []), file], { stdio: ['pipe', 'inherit', 'inherit'] })
+  const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', String(fps), '-i', '-', ...(o.sound ? ['-f', 'lavfi', '-t', String(frames / fps), '-i', `aevalsrc='${o.sound}':s=48000`] : []), '-c:v', 'libx264', '-threads', '1', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', ...(o.args ?? []), file], { stdio: ['pipe', 'inherit', 'inherit'] })
   const ended = once(ff, 'close')
   for (let f = 0; f < frames; f++) {
     const px = paint(f)

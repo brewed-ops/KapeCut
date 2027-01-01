@@ -296,6 +296,24 @@ describe('what the Stage shows', () => {
     expect(pages.over).toBe(undefined)
   })
 
+  it('in Play a Scene that is late still comes onto the Stage, unless a newer picture is there; at rest it does not', async () => {
+    const { pages, tr, slow, ahead, since } = await opened()
+    const late = async (then: () => unknown) => {
+      const wait = gate()
+      slow.set('b.html', wait)
+      const drawn = pages.show(1.5)
+      then() // another Frame is asked for before it is there
+      wait.open()
+      await drawn
+      return since().filter((did) => did.startsWith('stage'))
+    }
+    const held = () => (ahead(() => true), pages.show(1.6), ahead(() => false))
+    expect(await late(held)).toEqual([])
+    tr.play()
+    expect(await late(held)).toEqual(['stage b.html'])
+    expect(await late(() => (ahead((_on, put) => put('newer')), pages.show(1.6), ahead(() => false)))).toEqual(['stage newer'])
+  })
+
   it('a picture drawn ahead shows in the place of the Scene, but not once a Scene drew itself', async () => {
     const { pages, ahead, since } = await opened()
     let put = (_: string) => false
