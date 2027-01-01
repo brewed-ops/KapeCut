@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readdir, rm } from 'node:fs/promises'
 import type { Clip } from '../../renderer/footage/footage'
 import type { Heard, Words } from '../../renderer/captions/captions'
-import { apart, putPicture, readPictures, TILE, tileOf, type Looked, type Stretch } from './clip-looks'
+import { lookedAt, apart, putPicture, readPictures, TILE, tileOf, type Looked, type Stretch } from './clip-looks'
 import { FILM, filmPath, putFile } from './files'
 
 // What the user's AI gets to read of many clips (#152, ADR 0045): a line of text for each stretch and sheets with the pictures of many, in groups it takes one at a time.
@@ -108,6 +108,18 @@ export async function layGroup(project: string, clips: Clip[], looked: ReadonlyM
   const sheets = await putSheets(project, clips, group, 'sheet', stop)
   await putFile(filmPath(project, 'stretches.txt'), `${textOf(clips, looked, words, group)}\n`)
   return { text: `${FILM}/stretches.txt`, sheets }
+}
+/** One small picture of each of these pieces, numbered as they are given: where words have room is seen on it. None for a clip that was not looked at. */
+export async function layPieces(project: string, clips: Clip[], pieces: { file: string; from: number; to: number }[], stop: AbortSignal) {
+  await dropGroup(project)
+  const mine = clips.filter((c) => pieces.some((p) => p.file === c.file))
+  const all = linesOf(mine, new Map(await Promise.all(mine.map(async (c) => [c.file, await lookedAt(project, c)] as const))))
+  const lines = pieces.flatMap(({ file, from, to }, i) => {
+    const shared = (l: Line) => Math.min(to, l.to) - Math.max(from, l.from)
+    const [most] = all.filter((l) => mine[l.clip].file === file && shared(l) > 0).sort((a, b) => shared(b) - shared(a))
+    return most ? [{ ...most, n: i + 1 }] : []
+  })
+  return putSheets(project, mine, { key: '', lines }, 'sheet', stop)
 }
 export async function dropGroup(project: string) {
   for (const f of await readdir(filmPath(project, '')).catch(() => [])) if (/^(sheet-\d+\.jpg|stretches\.txt)$/.test(f)) await rm(filmPath(project, f), { force: true, maxRetries: 5 })

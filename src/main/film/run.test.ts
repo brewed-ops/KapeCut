@@ -426,6 +426,9 @@ test('a film from many clips: the AI picks, KapeCut cuts without it, then each c
   expect(text).toContain('"last":true')
   expect(text).toContain('"scene":"cut-10.html","file":"footage/11.mp4"')
   expect(text).not.toContain('cut-9.html')
+  const about = JSON.parse(text.slice(text.lastIndexOf('\n{"chapter"')))
+  expect(about.pictures).toEqual([{ picture: '.kapecut/film/sheet-1.jpg', from: 1, to: about.scenes.length }])
+  expect(existsSync(join(project, '.kapecut/film/sheet-1.jpg'))).toBe(false) // gone with the last chapter
   const [look] = lines('looks.jsonl')
   expect(look.look.scenes.map((s: { scene: string }) => s.scene)).toEqual(['first-pour.html']) // what the page of this test sees: no Scene KapeCut cut
 })

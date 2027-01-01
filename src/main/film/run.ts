@@ -25,7 +25,7 @@ import { wordsIn } from '../captions'
 import { readAssets, readFootage } from '../footage'
 import type { Mine } from '../own-page'
 import { chaptersOf, dropChapters, LOOK, putChapters, readChapters, type Chapter } from './chapters'
-import { dropGroup, groupsOf, layGroup, linesOf as linesOfClips, saidIn } from './clip-index'
+import { dropGroup, groupsOf, layGroup, layPieces, linesOf as linesOfClips, saidIn } from './clip-index'
 import { lookAtClips } from './clip-looks'
 import { dropMoments, momentsFile, MOST_MOMENTS, putMoments, readMoments, type Moment } from './moments'
 import { atMost, dropPicks, meantFor, mendPicks, MOST_PICKS, picksOf, putPicks, readPicks, wrongWith } from './picks'
@@ -267,6 +267,7 @@ export async function work(given: Work, prompt: string | null): Promise<Over> {
       chapter.done = true
       await putChapters(project, chapters)
     }
+    await dropGroup(project)
     return null
   }
   /** Has the lines of the plan said that are new. Resolves to the Scenes that have another voice now, or to how it ended when it could not be. */
@@ -450,6 +451,7 @@ async function askPrompt(o: Work, ask: Pick<Ask, 'text' | 'scene' | 'sceneTime' 
 /** All that one chapter needs to know, so the AI reads nothing of the others (#152). */
 async function chapterPrompt(o: Work, { name, scenes }: Chapter, n: number, of: number) {
   const [film, words, clips, files] = [await o.list(), await wordsIn(o.project), await readFootage(o.project), await readAssets(o.project)]
+  const pictures = await layPieces(o.project, clips, scenes, o.stop).catch((e) => (o.stop.throwIfAborted(), console.error('[kapecut] A chapter goes without its pictures:', e), []))
   const about = {
     chapter: n, of, name, ...(n === of && { last: true }),
     ...(await freeOf(o.project)),
@@ -457,11 +459,12 @@ async function chapterPrompt(o: Work, { name, scenes }: Chapter, n: number, of: 
     look: { file: LOOK, there: existsSync(join(o.project, LOOK)) },
     music: files.flatMap((f) => (f.kind === 'sound' && !f.voice ? [{ file: f.file, seconds: f.seconds }] : [])),
     'the film lasts': film ? round2(film.reduce((end, s) => Math.max(end, s.from + s.seconds), 0)) : undefined,
-    scenes: scenes.map(({ scene, file, from, to, why }) => {
+    ...(pictures.length && { pictures }),
+    scenes: scenes.map(({ scene, file, from, to, why }, i) => {
       const at = film?.find((s) => s.scene === scene)
       const voice = clips.find((c) => c.file === file)?.voice
       const says = voice && Object.hasOwn(words, voice) ? saidIn(words[voice], from, to) : ''
-      return { scene, file, from, to, ...(at && { at: round2(at.from), until: round2(at.from + at.seconds) }), why, ...(says && { says }) }
+      return { n: i + 1, scene, file, from, to, ...(at && { at: round2(at.from), until: round2(at.from + at.seconds) }), why, ...(says && { says }) }
     }),
   }
   return instructions(o.skill, 'chapter.md', `${o.skill ? `KapeCut's instructions: ${o.skill.replace(/[\p{Cc}\p{Zl}\p{Zp}]/gu, '?')}\n` : ''}${JSON.stringify(about)}`)
