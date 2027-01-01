@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { endAll, endSignIn } from './agent-run'
-import { itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AccountAgent, type AgentName, type ProgramName } from './agents'
+import { agyKeepsOwnSignIn, agyOwnSignIn, itsEnv, launchLine, OFFLINE, readsLimited, RUNNABLE, type AccountAgent, type AgentName, type ProgramName } from './agents'
 import { findProgram, makersFirst } from './setup-checks'
 import { HOST } from './terminal'
 
@@ -28,8 +28,8 @@ export const STATUS: Record<ProgramName, string[]> = { claude: ['auth', 'status'
 export type State = 'missing' | 'signed-out' | 'wrong-plan' | 'ready' | 'not-here' | 'unknown'
 /** Google's program was tried on a Mac and on Windows alone (ADR 0028). */
 export const offered = (agent: ProgramName, os: Os = HOST) => agent !== 'agy' || os !== 'linux'
-/** Why it is not connected. same-account: the browser signed in one that KapeCut has already. blocked: this computer or network does not allow the install. full: no room on the disk. unknown: whether it is signed in could not be found out. */
-export type Problem = 'unknown' | 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan' | 'same-account'
+/** Why it is not connected. same-account: the browser signed in one that KapeCut has already. blocked: this computer or network does not allow the install. full: no room on the disk. unknown: whether it is signed in could not be found out. not-kept: the sign-in ended well, and the program does not know of it. */
+export type Problem = 'unknown' | 'offline' | 'blocked' | 'full' | 'install' | 'sign-in' | 'wrong-plan' | 'same-account' | 'not-kept'
 /** mb: what the installer has loaded so far, counted from its files. */
 export type Progress = { kind: 'downloading'; mb: number } | { kind: 'setting-up' } | { kind: 'signing-in' }
 
@@ -226,8 +226,8 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     if (!program) return 'install'
     on({ kind: 'signing-in' })
     // Its input stays open and empty: it may wait there for a code, which KapeCut never asks for or passes on.
-    // On Windows the browser it opens would take the other home for its own, and be one that knows nobody.
-    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), { ...itsEnv(o.agent, env, o.folder), ...(HOST === 'win' && usersHome) }, 'pipe')
+    // On Windows the browser it opens would take the other home for its own, and be one that knows nobody: only when the sign-in cannot be had otherwise.
+    const work = run(launchLine(program, LOGIN[o.agent], HOST, env), { ...itsEnv(o.agent, env, o.folder), ...(HOST === 'win' && !(o.agent === 'agy' && agyOwnSignIn()) && usersHome) }, 'pipe')
     // The program alone, never all it started: that may be the user's browser.
     end = async () => {
       const p = work.child()
@@ -268,7 +268,11 @@ export function connectAgent(o: { agent: ProgramName; again: boolean; renew?: bo
     state = stopped ? state : await stateOf(o.agent, env, o.folder)
     // Signed in some other way meanwhile counts too, unless the sign-in it says it has is the one that did not work.
     if (why && (o.again || state !== 'ready')) return why
-    return state === 'ready' || state === 'wrong-plan' || state === 'unknown' ? state : 'sign-in'
+    if (state === 'ready' || state === 'wrong-plan' || state === 'unknown') return state
+    if (stopped || why) return 'sign-in'
+    // Google's may have kept it in a file in the user's home, where KapeCut does not look (ADR 0028).
+    if (o.agent === 'agy') agyKeepsOwnSignIn()
+    return 'not-kept'
   }
   const ended = work().then(
     (how) => (stopped ? 'stopped' : how),

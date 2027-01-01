@@ -59,7 +59,7 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
     if (how === 'ready') {
       await o.pick(agent)
       if (signedIn) o.done()
-    }
+    } else if (how === 'not-kept') o.done() // the browser says that all is well
     return how
   })
   /** The user picked one that is signed in. Whether it still is, is asked before anything starts. */
@@ -109,7 +109,7 @@ export function handleConnect(o: { picked: () => AgentName | undefined; pick: (a
       await signOut(agent, folder)
       await o.accounts.drop(id)
     }
-    if (how === 'ready' || how === 'same-account') o.done()
+    if (how === 'ready' || how === 'same-account' || how === 'not-kept') o.done()
     return how
   })
   handle('connect:useAccount', async (_e, agent: unknown, id: unknown) => {
