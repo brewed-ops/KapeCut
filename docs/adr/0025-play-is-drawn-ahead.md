@@ -8,12 +8,20 @@ Frame of a heavy Scene as a small JPEG, about 432 x 768 px. The editor keeps the
 at full quality, in the task that stops. `renderer/viewer/ahead.ts` decides what is drawn next: what is played next first, then the rest of the film.
 
 - **Only for heavy Scenes.** The window first draws a Scene at two moments at full size. Under half a Frame's time it is light: it has no pictures and plays by itself, as before.
-- **Until all is drawn** Play shows the pictures there are, and where there is none the Scene draws itself, as before. With one on its way the last picture stands, a second at most.
+- **Until all is drawn** Play shows the pictures there are, and where there is none the Scene draws itself, as before. With one on its way the last picture stands, a quarter of a second at most, and never into another Scene (below).
 - **While it plays, what is still missing is drawn small**, about 288 x 512 px, in two thirds of the time, and drawn again as it should be once the film stands still. A film nobody drew before is so nearly in time.
 - **A Scene nobody knows yet plays by itself, one Frame after the other**, until the window says what it is. If one takes the graphics card more than 60 ms it waits for its pictures. Before, Play pressed at the moment a film
   opened could send the card a few heavy Frames at once; the window never got its turn, and the whole film played at 4 pictures a second.
   A heavy Scene that is saved is taken for heavy still, so its pictures come at once; it is asked about again once the film stands still.
 - **At rest there is nothing**: no window, no timer. The pictures take 200 MB at most, some 3 minutes of film; past that those farthest from the playhead go.
+
+**The film moves, whatever the pictures do** (0.2.5). On one computer Play stood still while its clock ran. Play waited for pictures in three ways that had no end: one that took longer to read than three Frames last (50 ms at 60 fps)
+was thrown away before it was there, and so was each one after it; a window that was slow or silent was waited for a second, again and again; and a Scene whose picture comes after its `renderAt` returned never reached the Stage, as a newer Frame had been asked for by then. Now:
+
+- **Waiting ends.** After 250 ms without another picture the Scene draws itself, and goes on so, one Frame after the other, half a second at most for each. Pictures are waited for again once three were in time, one soon after the other.
+- **At a cut nothing is waited for.** Without a picture of the new Scene that is ready, the Scene draws its first Frame itself. The pictures after a cut are read before it, so where drawing ahead works there is one.
+- **Reading begins as early as it takes here**, 0.6 s before at most, six at once at most: more would only wait for each other. One that is late still shows, if it is newer than what stands there and not older than a third of a second.
+- **A late draw of a Scene counts in Play** unless a newer one is on the Stage. Paused, only the newest does, as before.
 
 **No picture is old, by how it is found.** A picture is kept under all it was drawn from: the file, a number that is another one each time its page loads, the Scene time, and in one text the hand edits
 (those being dragged too), the captions and the ground behind the page. Play works that out anew for each Frame. So nothing has to be thrown away in time, and nothing can be forgotten:

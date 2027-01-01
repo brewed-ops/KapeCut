@@ -35,7 +35,7 @@ function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; mos
     keep: (bytes) => new TextDecoder().decode(bytes),
     close: () => void closed++,
   })
-  const near = (f: number) => ahead.near(f, 1)[0]?.pictures.join()
+  const near = (f: number) => ahead.near(f, 1).found?.pictures.join()
   const done = async () => (ahead.look(), await ahead.idle())
   return {
     ahead, asked, at, states, near, done, order,
@@ -125,12 +125,13 @@ describe('drawing ahead', () => {
   it('gives the last picture there is while the newest is on its way, never one of another Scene or of long ago', async () => {
     const f = film(['a.html', 'b.html'], { no: (file, at) => file === 'b.html' || at > 0.35 })
     await f.done()
-    expect([3, 4, 6, 7].map((n) => f.ahead.near(n, 1)[0]?.frame)).toEqual([3, 3, 3, undefined])
+    expect([3, 4, 6, 7].map((n) => f.ahead.near(n, 1).found?.frame)).toEqual([3, 3, 3, undefined])
     const g = film(['a.html', 'b.html'], { no: (file) => file === 'b.html' })
     await g.done()
-    expect([9, 10].map((n) => g.ahead.near(n, 1)[0]?.frame)).toEqual([9, undefined])
-    expect(g.ahead.near(10, -1)).toEqual([])
-    expect(g.ahead.near(7, 1, 3).map((n) => n.frame)).toEqual([7, 8, 9]) // and those that are due next
+    expect([9, 10].map((n) => g.ahead.near(n, 1).found?.frame)).toEqual([9, undefined])
+    expect(g.ahead.near(10, -1)).toEqual({ others: [] })
+    expect(g.ahead.near(7, 1, [8, 9, 10]).others.map((n) => n.frame)).toEqual([8, 9]) // and those that are due next
+    expect(g.ahead.near(10, 1, [8, 9]).others.map((n) => n.frame)).toEqual([8, 9]) // also where none is due now
   })
 })
 
