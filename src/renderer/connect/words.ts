@@ -118,7 +118,9 @@ export const takenSays = (key: KeyInfo | null) => [blindSays(key), key && !key.k
 export const keyProblemSays = (why: KeyProblem, name: string, here = false) =>
   ({
     key: `${name} did not take this key. Copy all of it once more, or make a new one. A new one may need a minute.`,
-    may: `This key may not do what KapeCut needs. Change what it may do on ${name}’s page, then try again.`,
+    may: name === 'ElevenLabs'
+      ? 'The key is right, but it is not allowed everything KapeCut needs: text to speech, reading your voices, and reading your account (user). Press “Make a key at ElevenLabs”. There, allow this key all three or make a new one, then try again.'
+      : `The key is right, but it is not allowed to do what KapeCut needs. Change that on ${name}’s page or make a new key there, then try again.`,
     credit: `The key is right, but there is no credit at ${name}. Add some on its website, then try again.`,
     limit: `${name} takes no more from this key for now. Try again later.`,
     model: `${name} does not have this model for you.`,
@@ -159,6 +161,14 @@ export function problemView(agent: ProgramName, why: Problem): { title: string; 
     full: { title: 'No room left', text: `There is not enough free space on this computer for ${name}, so make some room and try again.`, button: 'Try again', does: 'again' },
     install: { title: 'Not finished', text: `${name} could not be made ready on this computer.`, button: 'Try again', does: 'again' },
     'sign-in': { title: 'Not signed in yet', text: `The sign-in to ${name} was not finished.`, button: 'Open the page again', does: 'again' },
+    'not-kept': {
+      title: 'One more sign-in is needed',
+      text: agent === 'agy'
+        ? `You did sign in to ${name}, but KapeCut cannot use that sign-in, so sign in once more on a page that may not know you yet, and KapeCut keeps it in a place of its own.`
+        : `You did sign in to ${name}, but this computer did not keep it, so sign in once more.`,
+      button: 'Open the page again',
+      does: 'again',
+    },
     unknown: { title: `${name} could not be checked`, text: `${name} did not answer in time, so KapeCut does not know whether you are signed in. This computer may be busy.`, button: 'Try again', does: 'again' },
     'same-account': { title: 'That one is here already', text: `The page signed in the ${name} account that KapeCut has, so change to the other one on that page, or sign out there first.`, button: 'Open the page again', does: 'again' },
     'wrong-plan': {

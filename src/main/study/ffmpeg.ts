@@ -52,11 +52,11 @@ export function run(tool: string, args: string[], o: { stop: AbortSignal; cwd?: 
     p.stdout.on('data', (d: Buffer) => o.each?.(d))
     p.stderr.on('data', (d: Buffer) => (said = (said + d).slice(-2000)))
     p.on('error', (e) => p.pid === undefined && fail(new Error(`Could not run ${tool}: ${e.message}`)))
-    p.on('close', (code) => {
+    p.on('close', (code, signal) => {
       o.stop.removeEventListener('abort', stop)
       if (o.stop.aborted) fail(new Error('stopped'))
       else if (code === 0) done()
-      else fail(new Error(said.trim().split('\n').pop() || `${tool} failed (${code})`))
+      else fail(new Error(said.trim().split('\n').pop() || `${tool} failed (${signal ?? code})`))
     })
   })
 }

@@ -54,6 +54,15 @@
         </div>
       </section>
     </div>
+    <!-- What KapeCut needs, as it comes, and whether it works here (ADR 0044): ready/ready-ui.ts, ready/ready.css -->
+    <dialog id="ready" class="window" aria-labelledby="ready-title">
+      <div class="body">
+        <h2 id="ready-title"></h2>
+        <p id="ready-about"></p>
+        <ul id="ready-list" aria-label="What KapeCut needs"></ul>
+        <div class="row"><p id="ready-status" role="status"></p><button id="ready-pass" title="Until you close KapeCut. Clips and Export may not work" hidden>Go on anyway</button><button id="ready-copy" hidden><svg data-icon="copy"></svg>Copy details</button><button id="ready-go"></button></div>
+      </div>
+    </dialog>
     <!-- Guide (#27, #122): the whole way, each step naming its real menu or button. Opens by itself once, after Setup passes. guide/guide-ui.ts -->
     <dialog id="guide-panel" class="window" aria-labelledby="guide-title" closedby="any" tabindex="-1">
       <div class="titlebar"><span class="title">Guide</span><button id="guide-close" aria-label="Close Guide"><svg data-icon="dismiss"></svg></button></div>
@@ -160,7 +169,7 @@
           <section data-section="setup" hidden>
             <h2>Encoder and tools</h2>
             <div class="card">
-              <div class="row"><div><span>Checked at launch</span><p>KapeCut gets the video tools by itself when they are missing.</p></div></div>
+              <div class="row"><div><span>Checked at launch</span><p>KapeCut gets the video tools by itself when they are missing.</p></div><button id="ready-again">Check again</button></div>
               <p id="encoder">Checking encoder</p>
               <div class="row" id="ffmpeg-about"><div><span>FFmpeg</span><p>Reads and writes the videos. A free program by its own makers, under the GNU GPL, version 3 or later.</p></div><div class="two"><button data-about="licence">Licence</button><button data-about="source">Source code</button></div></div>
               <div class="row"><div><span>Captions</span><p>Whisper and Silero hear what you say, on this computer only. Free programs by their own makers, under the MIT licence.</p></div></div>

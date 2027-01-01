@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { answerSave, launch } from './launch'
 import { scenePixel } from './scene-pixel'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -132,6 +132,82 @@ test('a Video file stored on its side with a rotation tag draws upright and repo
       channel(await scene.evaluate((c: HTMLCanvasElement, [x, y]) => Array.from(c.getContext('2d')!.getImageData(x, y, 1, 1).data.slice(0, 3)), [x, y]))
     // Upright, red and blue sit one above the other: top and bottom rows differ, left and right match.
     await expect.poll(async () => [await at(10, 10), await at(310, 10), await at(10, 230)].join()).toMatch(/^(0,0,2|2,2,0)$/)
+    await app.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a film of many clips holds few decoders, and each clip still shows its exact picture after its decoder was let go (#150)', async () => {
+  const dir = videoProject(5)
+  const page0 = readFileSync(join(dir, 'one.html'), 'utf8')
+  const scenes = Array.from({ length: 12 }, (_, i) => `clip-${i}.html`)
+  for (const [i, file] of scenes.entries()) {
+    copyFileSync(join(dir, 'video.mp4'), join(dir, `video-${i}.mp4`))
+    writeFileSync(join(dir, file), page0.replace('video.mp4', `video-${i}.mp4`))
+  }
+  writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: 320, h: 240 }, fps: 30, scenes }))
+  try {
+    const { app, page } = await launch({ project: dir })
+    await app.context().addInitScript(() => {
+      if (top !== window) return
+      const alive = ((window as any).alive = new Set())
+      const Real = VideoDecoder
+      window.VideoDecoder = class extends Real {
+        constructor(init: VideoDecoderInit) {
+          super(init)
+          alive.add(this)
+        }
+        close() {
+          alive.delete(this)
+          super.close()
+        }
+      }
+    })
+    await page.reload()
+    await expect(page.locator('#export')).toBeEnabled({ timeout: 15_000 })
+    const alive = () => page.evaluate(() => (window as any).alive.size as number)
+    await expect.poll(alive, { timeout: 15_000 }).toBeLessThanOrEqual(4)
+    for (const [scene, f] of [[0, 20], [5, 4], [11, 140], [3, 61], [8, 100], [6, 7], [0, 20], [5, 5], [11, 139]]) {
+      await seek(page, scene * 150 + f)
+      await expect(page.locator('#frame-no')).toHaveText(`F ${scene * 150 + f}`)
+      await expect.poll(async () => channel((await scenePixel(page)) ?? []), `Scene ${scene}, F ${f}`).toBe(f % 3)
+    }
+    await expect.poll(alive, { timeout: 15_000 }).toBeLessThanOrEqual(4)
+    await app.close()
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a Scene that shows six clips at once keeps all their decoders while it plays (#150)', async () => {
+  const dir = videoProject(5)
+  const files = Array.from({ length: 6 }, (_, i) => `video-${i}.mp4`)
+  for (const file of files) copyFileSync(join(dir, 'video.mp4'), join(dir, file))
+  const page0 = readFileSync(join(dir, 'one.html'), 'utf8')
+  writeFileSync(
+    join(dir, 'one.html'),
+    page0
+      .replace(`const video = (window.video = kcVideo('video.mp4'))`, `const videos = ${JSON.stringify(files)}.map((f) => kcVideo(f))`)
+      .replace('window.ready = video.ready', 'window.ready = Promise.all(videos.map((v) => v.ready))')
+      .replace(/window\.renderAt = .*/, 'window.renderAt = async (t) => (await Promise.all(videos.map((v) => v.frameAt(t)))).forEach((pic, i) => g.drawImage(pic, (i * c.width) / 6, 0, c.width / 6, c.height))'),
+  )
+  try {
+    const { app, page } = await launch({ project: dir })
+    await page.evaluate(() => {
+      const Real = VideoDecoder
+      ;(window as any).made = 0
+      window.VideoDecoder = class extends Real {
+        constructor(init: VideoDecoderInit) {
+          super(init)
+          ;(window as any).made++
+        }
+      }
+    })
+    await page.locator('#play').click()
+    await expect.poll(async () => Number(/\d+/.exec((await page.locator('#frame-no').textContent()) ?? '')?.[0]), { timeout: 15_000 }).toBeGreaterThan(60)
+    // Each begins once more at most, as the film opened with more than are kept.
+    expect(await page.evaluate(() => (window as any).made as number)).toBeLessThanOrEqual(12)
     await app.close()
   } finally {
     rmSync(dir, { recursive: true, force: true })

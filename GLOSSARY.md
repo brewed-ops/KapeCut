@@ -312,7 +312,7 @@ One of the user's own Templates as one file, `.kapepack`, to send to somebody (A
 _Avoid_: plugin, extension, add-on, theme
 
 **Skill**:
-Directions for the user's AI in a folder with a `SKILL.md`: a look, a way to move, to tell a story, to research. **Add a skill** copies one into the Project, from this computer, a file or a drop, and every Run reads it (ADR 0038). A Project has five at most.
+Directions for the user's AI in a folder with a `SKILL.md`: a look, a way to move, to tell a story, to research. **Add a skill** copies one into the Project, from this computer, a file or a drop, and every Run reads it (ADR 0038). A Project has five at most, and beside them any that come with KapeCut.
 _Avoid_: plugin, extension, prompt pack
 
 **Style**:
@@ -388,8 +388,12 @@ _Avoid_: gallery, store, template picker
 What KapeCut shows instead of the editor, on a launch where ffmpeg 4.4+ is missing and KapeCut has no build of it to fetch (Linux). Nothing opens until Re-check finds it. A missing Agent or browser is only named there and holds nothing back. About this computer, never a Project: not the Set-up state.
 _Avoid_: onboarding, installer, wizard
 
+**Getting ready**:
+What KapeCut does before the first film on a computer: it fetches the Video tools and has them read a short video of its own, the **Video test** (ADR 0044). Its window shows each step, opens by itself on the first start and later only when something does not work.
+_Avoid_: setup, requirements, onboarding
+
 **Video tools**:
-ffmpeg and ffprobe, in words for the user. The user's own when they can do all KapeCut needs, else the ones KapeCut fetches by itself into its app data folder (ADR 0020). What needs them waits and goes on by itself.
+ffmpeg and ffprobe, in words for the user. The ones KapeCut fetches by itself into its app data folder (ADR 0020), or the user's own while those cannot be had. What needs them waits and goes on by itself.
 _Avoid_: ffmpeg, codec, dependency (on screen; Settings > Setup names FFmpeg for its licence)
 
 **Prompts to copy**:

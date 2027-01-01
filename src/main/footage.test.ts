@@ -279,6 +279,25 @@ describe.skipIf(skip)('taking the clips of the user', { timeout: 60_000 }, () =>
     expect(readdirSync(project)).toEqual([])
   })
 
+  test('a clip with more than one sound track: all are heard, in time and never too loud; of several languages the first', async () => {
+    const sine = (f: number, from: number, to: number) => ['-f', 'lavfi', '-i', `aevalsrc='if(between(t,${from},${to}),0.9*sin(2*PI*${f}*t),0)':s=48000:d=3`]
+    const tracks = (name: string, ...more: string[]) => ff('-i', at('quiet.mp4'), '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=mono:d=3', ...sine(300, 1, 2), ...sine(310, 1.5, 2.5), '-map', '0:v', '-map', '1', '-map', '2', '-map', '3', '-c:v', 'copy', '-c:a', 'aac', ...more, at(name))
+    tracks('tracks.mp4')
+    tracks('tongues.mp4', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=spa', '-metadata:s:a:2', 'language=fra')
+    /** The loudest sample of each half second, 0 to 1. */
+    const loud = (file: string) => {
+      const pcm = execFileSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-ar', '48000', '-f', 's16le', '-'], { maxBuffer: 1 << 28 })
+      return Array.from({ length: 6 }, (_, k) => Math.max(...Array.from({ length: 20_000 }, (_, i) => Math.abs(pcm.readInt16LE(2 * (k * 24_000 + 2000 + i))) / 32768)))
+    }
+    const project = temp('project')
+    const got = await run(project, [at('tracks.mp4'), at('tongues.mp4')])
+    const [mixed, first] = got.added.map((c) => loud(join(project, (c as Clip).voice!)))
+    expect(mixed.map((v) => v > 0.2)).toEqual([false, false, true, true, true, false])
+    expect(Math.max(...mixed)).toBeGreaterThan(0.9)
+    expect(Math.max(...mixed)).toBeLessThan(0.995)
+    expect(Math.max(...first)).toBeLessThan(0.01)
+  })
+
   test('a clip that is in the Project but does not play here, as after a move to another computer, is taken again and made ready', async () => {
     const project = temp('project')
     await run(project, [at('quiet.mp4')])

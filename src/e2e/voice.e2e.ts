@@ -37,6 +37,10 @@ test('a voice is picked once: it speaks this film, one changed line is said agai
       await typing.getByLabel('Key', { exact: true }).fill('wrong')
       await typing.getByRole('button', { name: 'Check and use it' }).click()
       await expect(typing.locator('#connect-ai-status')).toContainText('did not take this key', { timeout: 15_000 })
+      await typing.getByLabel('Key', { exact: true }).fill('not-allowed')
+      await typing.getByRole('button', { name: 'Check and use it' }).click()
+      await expect(typing.locator('#connect-ai-status')).toContainText('not allowed everything KapeCut needs: text to speech', { timeout: 15_000 })
+      await expect(typing.getByRole('button', { name: 'Make a key at ElevenLabs' })).toBeVisible()
       await typing.getByLabel('Key', { exact: true }).fill(voice.key)
       await Promise.all([typing.waitForEvent('close'), typing.getByRole('button', { name: 'Check and use it' }).click().catch(() => {})])
 

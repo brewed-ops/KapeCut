@@ -18,7 +18,7 @@ const MOST_PREVIEW = 10 * 2 ** 20
 
 const WHY = {
   key: 'ElevenLabs does not take your key. Press Voice in the Sound menu and put in another one.',
-  may: 'Your ElevenLabs key may not do this. On their page, let it read voices and the account, and use text to speech. Then put it in again.',
+  may: 'Your ElevenLabs key is right, but it is not allowed everything KapeCut needs: text to speech, reading your voices, and reading your account (user). On their page, allow it all three or make a new one. Then press Voice in the Sound menu and put it in again.',
   used: 'Your ElevenLabs account has no characters left for this. Go on when it has, or pick another voice.',
   voice: 'That voice is not in your ElevenLabs account any more. Press Voice in the Sound menu and pick another one.',
   busy: 'ElevenLabs is busy right now. Try again in a few minutes.',

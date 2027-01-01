@@ -3,7 +3,7 @@ import type { ToolsState } from '../../main/video-tools'
 
 // What KapeCut says while it fetches the video tools (#121). Plain words: no program is named.
 
-const TROUBLE: Record<Trouble, string> = {
+export const TROUBLE: Record<Trouble, string> = {
   offline: 'KapeCut cannot reach the internet, so the video tools are not here yet.',
   full: 'This computer is full. The video tools need 400 MB.',
   blocked: 'This computer does not let the video tools run. Ask the person who looks after it.',

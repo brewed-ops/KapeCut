@@ -25,6 +25,13 @@ Video file, walked forward picture by picture and restarted from a keyframe on a
 one call at a time. It refuses any URL outside `kapecut://app/project/`, and that fetch goes through `serve()`, so the
 path check that guards every Project file (`fileUnder`) guards it too.
 
+**Few decoders at once** (#150). A decoder of a 4K clip holds some ten whole pictures, 120 MB, and a film may have a hundred clips. Every Scene draws as the film opens, so all of that was held at once for as long as it was open: 48 decoders and 470 pictures in
+a film of 24 Scenes with 96 clips, which took 20 s or more to open on a fast Mac, and 3 s now. Now four clips decode at a time in a page, and the four asked last keep their decoder, as does any that is played through at the moment: a Scene may
+show more than four at once. The others are let go and start again from a keyframe when asked, as after a jump back. The picture of the same moment is not decoded again. A clip that was asked for more than one picture gives back its canvas too, 15 s after it was last asked;
+one that was asked only once keeps it, for a Scene that goes on drawing it against the rule above. 8 MB of each file are kept in memory, not 64.
+
+Considered: a small copy of each large clip for Play (minutes of work and gigabytes for each film while the AI works, and a second set of files to keep in step).
+
 Considered: `<video>` in the Scene. `kapecut://` is not a streaming scheme, so it never loads; made one, seek plus
 `drawImage` drew black Frames and `requestVideoFrameCallback` never fired during Export. Browser seeking is not a
 picture-exact source.

@@ -67,6 +67,7 @@ export default function readyEnv() {
   process.env.KAPECUT_DUMMY_BIN = bin // a PATH of only this: an Agent found, ffmpeg missing (the Setup prompt)
   process.env.KAPECUT_GUIDE_SEEN ??= '1' // the Guide's first-launch open never covers a spec's window (guide.e2e.ts tests it)
   process.env.KAPECUT_TRUST ??= '1' // nor the question about a folder KapeCut does not know (trust.e2e.ts asks it)
+  process.env.KAPECUT_READY ??= '1' // nor the window that gets KapeCut ready (ready.e2e.ts opens it)
   // No test and no shot fetches the real video tools (#121): a computer without a good ffmpeg finds "no internet" here.
   process.env.KAPECUT_TOOLS_SOURCE ??= JSON.stringify({ version: 'none', addresses: ['http://127.0.0.1:9/none'], bytes: 1, unpacked: 1, sha256: '', files: { ffmpeg: '', ffprobe: '' } })
   // Nor what hears speech (#120): some 580 MB.

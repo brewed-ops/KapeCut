@@ -1,0 +1,8 @@
+HyperFrames motion, a guide for the AI in KapeCut.
+
+Adapted from the skill "hyperframes" (references/motion.md, review.md, film.md and look.md) of
+HyperFrames, https://github.com/heygen-com/hyperframes, by HeyGen, at commit fc432fcf.
+It is under the Apache License 2.0: see LICENSE.txt beside this file.
+
+Changed for KapeCut: shortened, rewritten for Scenes that draw any moment from the time t, and
+everything that needs HyperFrames itself left out. HeyGen did not make or approve this version.

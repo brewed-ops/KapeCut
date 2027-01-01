@@ -16,6 +16,7 @@ import type { Lost } from '../main/hand-wins'
 import type { Taken } from '../main/project-files'
 import type { Saved } from '../main/saved-news'
 export type { Saved }
+import type { Ready } from '../main/getting-ready'
 import type { Checks, Media } from '../main/setup-checks'
 import type { ToolsState } from '../main/video-tools'
 import type { UndoNames } from '../main/undo-list'
@@ -332,6 +333,14 @@ export type Bridge = {
     stop(): Promise<void>
     about(what: 'licence' | 'source'): Promise<void>
     onNews(cb: (state: ToolsState) => void): void
+  }
+  /** What must work before a film is begun (ADR 0044). state: null where nothing is asked. pass: goes on without it. copy: what to send to who makes KapeCut, to the clipboard. */
+  ready: {
+    state(): Promise<Ready | null>
+    again(): Promise<void>
+    pass(): Promise<void>
+    copy(): Promise<void>
+    onNews(cb: (ready: Ready) => void): void
   }
   /** Captions from what is said in the clips (#120, ADR 0023). begin fetches what it needs, whose size `state` says, and listens. */
   captions: {

@@ -10,7 +10,7 @@ import type { Facts } from './study/shape'
 import { factsFile, studyPrompt } from './study/prompt'
 import { checkSaid, momentOf, type Wrong } from './study/said'
 import { framesOf, makeSheets, nameOf } from './study/stills'
-import { measureVideo, sourceOf, type Measured } from './study/study'
+import { measureVideo, sourceOf, Unread, type Measured } from './study/study'
 import { keyOf, putMeasured, putTeardown, readMeasured, readMoments, readTeardown, teardownOf } from './teardown'
 
 const AT_ONCE = 24 // moments of one run: starting an Agent takes about 5 s and 5,000 tokens, a moment about as many, and what it has read it reads again with every step
@@ -27,7 +27,7 @@ type Tell = (study: Study) => void
  * itself. Each moment is held against the measurement and kept at once, so a study that ends early goes on from there. The Agent
  * works in a folder of its own outside the Project, with those stills, and nothing it writes is used but the descriptions.
  */
-export async function studyVideo(project: string, agent: AgentName, o: { agents: Agents; signal: AbortSignal; tell: Tell; measure?: typeof measureVideo; ready?: (signal: AbortSignal) => Promise<void> }): Promise<void> {
+export async function studyVideo(project: string, agent: AgentName, o: { agents: Agents; signal: AbortSignal; tell: Tell; measure?: typeof measureVideo; ready?: (signal: AbortSignal) => Promise<void>; instead?: (signal: AbortSignal) => Promise<boolean> }): Promise<void> {
   const follow = (await readBrief(project))?.follow
   if (!follow) throw new Error('The video to follow is not there any more. Press Back and add it again')
   const file = join(project, follow.file)
@@ -42,7 +42,12 @@ export async function studyVideo(project: string, agent: AgentName, o: { agents:
   let measured = await readMeasured(project, key)
   let facts = measured && safely(measured)
   if (!measured || !facts) {
-    measured = await (o.measure ?? measureVideo)(file, { signal: o.signal, progress: (p) => say({ frames: p }) })
+    const measure = () => (o.measure ?? measureVideo)(file, { signal: o.signal, progress: (p) => say({ frames: p }) })
+    // The ffmpeg on the user's computer may fail where KapeCut's own build does not.
+    measured = await measure().catch(async (e) => {
+      if (!(e instanceof Unread) || !(await o.instead?.(o.signal))) throw e
+      return measure()
+    })
     facts = factsOf(measured)
     over()
     await putMeasured(project, key, measured)

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
@@ -51,6 +51,15 @@ test('a stop ends it at once and leaves no program and no file behind', { timeou
   await expect(measureVideo(at('film.mp4'), { signal: stop.signal })).rejects.toThrow('Cancelled')
 })
 
+test('a video whose first seconds are damaged is measured from what can be seen', { timeout: 60_000 }, async () => {
+  make('whole.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=180x320:r=30:d=6', '-c:v', 'libx264', '-g', '150', '-pix_fmt', 'yuv420p')
+  const bytes = readFileSync(at('whole.mp4'))
+  const from = bytes.indexOf('mdat') + 4
+  bytes.fill(0, from, from + Math.round((bytes.length - from) * 0.7))
+  writeFileSync(at('hurt.mp4'), bytes)
+  expect((await measureVideo(at('hurt.mp4'), { signal: never })).frames).toBeGreaterThan(10)
+})
+
 test('what cannot be measured is told in plain words', { timeout: 60_000 }, async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const says = (name: string) => measureVideo(at(name), { signal: never }).then(() => '', (e: Error) => e.message)
@@ -64,6 +73,7 @@ test('what cannot be measured is told in plain words', { timeout: 60_000 }, asyn
   expect(await says('empty.mp4')).toBe('empty.mp4 is empty')
   expect(await says('words.mp4')).toBe('words.mp4 cannot be read. Use an MP4, MOV or WebM')
   expect(await says('still.jpg')).toBe('still.jpg is a picture, not a video')
-  expect(await says('broken.mp4')).toBe('broken.mp4 is broken: KapeCut cannot read a video from it. Use another one')
+  expect(await says('broken.mp4')).toMatch(/^broken\.mp4 could not be studied\. Use another one, or send us this reason: (?!\[).{5,}$/)
+  expect(await says('broken.mp4')).not.toContain(dir)
   expect(await says('long.mp4')).toBe('long.mp4 is over 10 minutes. Cut out the part you like and use that')
 })

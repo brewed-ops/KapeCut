@@ -33,11 +33,12 @@ let news: AgentNews[]
 let agent: ReturnType<typeof handleAgent>
 let study: ReturnType<typeof handleStudy>
 let tools: (signal: AbortSignal) => Promise<void>
+let instead: (signal: AbortSignal) => Promise<boolean>
 const call = async (name: string, ...args: unknown[]) => handlers.get(name)!({}, ...args)
 const open = () => {
   ;(told = []), (news = [])
   agent = handleAgent({ project: () => project, data: join(root, 'data'), reads: [join(root, 'bin')], tell: (n) => news.push(n), ask: async () => true, studying: () => study.busy() })
-  study = handleStudy({ project: () => project, agents: agent, tell: (s) => told.push(s), tools: (signal) => tools(signal) })
+  study = handleStudy({ project: () => project, agents: agent, tell: (s) => told.push(s), tools: (signal) => tools(signal), instead: (signal) => instead(signal) })
 }
 const follow = async (name: string) => {
   copyFileSync(join(films, name), join(project, '.kapecut/follow/video.mp4'))
@@ -54,6 +55,7 @@ beforeEach(async () => {
   vi.stubEnv('STAND_IN_DIR', says)
   await follow('one.mp4')
   tools = async () => {}
+  instead = async () => false
   open()
 })
 afterEach(async () => {
@@ -69,6 +71,17 @@ const go = async () => {
 }
 const onDisk = (): Teardown => JSON.parse(readFileSync(join(project, '.kapecut/follow/teardown.json'), 'utf8'))
 const runs = () => (existsSync(join(says, 'runs.jsonl')) ? readFileSync(join(says, 'runs.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : [])
+
+test.skipIf(process.platform === 'win32')("an ffmpeg on the computer that cannot do it: another one is asked for once, and the study goes on with that", async () => {
+  const bad = join(root, 'bin', 'ffmpeg')
+  writeFileSync(bad, '#!/bin/sh\necho "Error while opening decoder: Function not implemented" >&2\nexit 1\n', { mode: 0o755 })
+  let asked = 0
+  instead = async () => (asked++, false)
+  expect((await go()).wrong).toContain('send us this reason: Error while opening decoder: Function not implemented')
+  instead = async () => (asked++, rmSync(bad), true)
+  const done = await go()
+  expect([asked, done.wrong, onDisk().moments.length > 0]).toEqual([2, '', true])
+})
 
 test('without the video tools it waits, Stop ends that, and it goes on by itself once they are there (#121)', async () => {
   let there = () => {}

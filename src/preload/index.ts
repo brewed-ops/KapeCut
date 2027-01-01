@@ -81,6 +81,7 @@ const bridge: Bridge = {
   installSkill: () => call('installSkill'),
   runInstall: (id) => call('runInstall', id),
   videoTools: { ...calls('videoTools', 'state', 'begin', 'stop', 'about'), onNews: (cb) => hear('videoTools:news', cb) },
+  ready: { ...calls('ready', 'state', 'again', 'pass', 'copy'), onNews: (cb) => hear('ready:news', cb) },
   captions: { ...calls('captions', 'state', 'begin', 'stop', 'seen'), onNews: (cb) => hear('captions:news', cb), onHeard: (cb) => hear('captions:heard', cb) },
   pauses: { ...calls('pauses', 'state', 'find', 'stop'), onNews: (cb) => hear('pauses:news', cb) },
   settings: {

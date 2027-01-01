@@ -22,7 +22,7 @@ test('a line goes with the ones around it, and comes back as sound with the time
 test.each([
   [401, { detail: { status: 'invalid_api_key' } }, /does not take your key/, true],
   [401, { detail: { status: 'quota_exceeded' } }, /no characters left/, false],
-  [401, { detail: { status: 'missing_permissions' } }, /may not do this/, true],
+  [401, { detail: { status: 'missing_permissions' } }, /not allowed .*text to speech, reading your voices, and reading your account/, true],
   [404, { detail: { status: 'voice_not_found' } }, /not in your ElevenLabs account/, false],
   [500, {}, /busy/, false],
 ])('%i %j is said in plain words, and the key is in none of them', async (status, body, says, key) => {

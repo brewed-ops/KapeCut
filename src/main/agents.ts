@@ -4,6 +4,7 @@ import { basename, dirname, join, posix, relative, sep, win32 } from 'node:path'
 import type { Os } from '../renderer/setup/setup'
 import { inside } from './file-under'
 import { jsonStrings } from './json-strings'
+import { HOST } from './terminal'
 
 // The Agents KapeCut can start itself (ADR 0016): how each is started, and what its stream of JSON lines says as the few
 // events of our own. Nothing here runs anything; agent-run.ts does.
@@ -326,6 +327,8 @@ function agyArgs({ project, reads, tmp }: Reach, os: Os, web: boolean): string[]
 }
 const [AGENT, AGENT_WEB] = ['kapecut-files', 'kapecut-web']
 let lives = ''
+let ownSignIn = HOST !== 'win' // Google's program keeps the sign-in in a file in that home, and looks nowhere else
+const OWN_SIGN_IN = 'own-sign-in'
 /**
  * The home folder Google's program gets, set once: a folder of KapeCut's own, so nothing of the owner's is in it: no hooks, servers, rules or settings. Off Windows it keeps
  * the sign-in there too, in a file nobody else opens. In it are the agents it works as: one with the tools for files alone, and one with its web search beside them (ADR 0037); it gets
@@ -339,7 +342,15 @@ export function agyLives(home: string) {
   const files = ['read_file', 'write_file', 'edit_file']
   for (const [name, tools] of [[AGENT, files], [AGENT_WEB, [...files, 'search_web']]] as const) writeFileSync(join(dir, `${name}.md`), `---\nname: ${name}\ndescription: Works on the files of one folder.\ntools:\n${tools.map((t) => `  - ${t}\n`).join('')}---\nYou work on the files of one folder.\n`)
   lives = home
+  ownSignIn = HOST !== 'win' || existsSync(join(home, OWN_SIGN_IN))
   agyWeb(null) // of a KapeCut that did not end by itself
+}
+/** Whether the next sign-in to Google's program is kept in the home it gets here. */
+export const agyOwnSignIn = () => ownSignIn
+/** On Windows too from now on, also when KapeCut opens again: the one it made in the user's home was not to be had from here (#149). */
+export function agyKeepsOwnSignIn() {
+  ownSignIn = true
+  writeFileSync(join(lives, OWN_SIGN_IN), '')
 }
 /** eager: it is told of these at once. Otherwise it is to read what they take in a file, which is closed to it. */
 const HAND_NAMES = ['open_page', 'save_from_web', 'see_clip', 'cut_silences']
@@ -511,7 +522,7 @@ export function itsEnv(agent: ProgramName, env: Env, folder: string | null = use
   }
   return {
     ...Object.fromEntries(Object.entries(env).filter(([name]) => !NOT_ITS.test(name) && names.some((n) => n.test(name)))),
-    ...(agent === 'agy' && { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(process.platform !== 'win32' && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }) }), // a Mac's keychain is found by the home, Windows' own store is not
+    ...(agent === 'agy' && { AGY_CLI_DISABLE_AUTO_UPDATE: 'true', ...(ownSignIn && { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' }) }), // a Mac's keychain is found by the home, Windows' own store is not
     NoDefaultCurrentDirectoryInExePath: '1', // Windows: a plain name is looked for on PATH only, never in the folder it works in, which is the Project
   }
 }

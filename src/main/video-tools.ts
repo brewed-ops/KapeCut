@@ -67,7 +67,7 @@ export const ABOUT = { licence: 'https://www.gnu.org/licenses/gpl-3.0.html', sou
 export const NEEDS = {
   encoders: ['libx264', 'aac', 'flac', 'mjpeg', 'png'],
   decoders: ['h264', 'hevc', 'prores', 'vp8', 'vp9', 'mpeg2video', 'mpeg4', 'mjpeg', 'png', 'aac', 'mp3', 'opus', 'flac', 'pcm_s16le'],
-  filters: ['scale', 'format', 'fps', 'select', 'setpts', 'setsar', 'setparams', 'yadif', 'lut3d', 'tile', 'aresample', 'pan', 'adelay', 'amix', 'apad', 'atrim', 'asetpts', 'aeval', 'volume'],
+  filters: ['scale', 'format', 'fps', 'select', 'setpts', 'setsar', 'setparams', 'yadif', 'lut3d', 'tile', 'aresample', 'aformat', 'pan', 'adelay', 'amix', 'apad', 'atrim', 'asetpts', 'aeval', 'volume'],
   bsfs: ['h264_metadata'],
 }
 /** Whether a list ffmpeg prints names them all: flags, then the name, then words; a bsf has its name alone. */
@@ -104,6 +104,8 @@ export function videoTools(o: Net & {
   const works = o.works ?? (async (program) => (await out(program, ['-version'], env)) !== null)
   const others = () => (env.PATH ?? '').split(delimiter).filter((d) => d && d !== dir)
   const first = () => void (env.PATH = [dir, ...others()].join(delimiter))
+  let failed = false // the user's own, at real work
+  let trouble: (() => void) | undefined
 
   /** The user's own can do all of it. env: without ours on PATH. */
   const ownWill = async (env: Env) => {
@@ -129,13 +131,15 @@ export function videoTools(o: Net & {
     )
   }
 
-  return fetched({
+  const tools = fetched({
     ...o,
+    tell: (state) => (o.tell(state), (state.kind === 'problem' || state.kind === 'stopped') && trouble?.()),
     called: 'The video tools',
     files: source && [{ name: 'archive', addresses: source.addresses, bytes: source.bytes, sha256: source.sha256 }],
     space: source?.unpacked ?? 0,
     whole,
     own: async () => {
+      if (failed || (await whole(dir))) return false // once ours are here they stay in use: the user's own was not good enough
       const PATH = others().join(delimiter)
       const will = await ownWill({ ...env, PATH })
       if (will) env.PATH = PATH
@@ -154,5 +158,27 @@ export function videoTools(o: Net & {
       for (const f of await readdir(o.licences, { withFileTypes: true })) if (f.isFile()) await copyFile(join(o.licences, f.name), join(to, f.name))
     },
   })
+  return {
+    ...tools,
+    /** The user's own did not do real work, though its lists name all: ours from now on. Resolves with whether they are there and were not in use before, so that a second try is worth it. */
+    async instead(signal: AbortSignal) {
+      if (!source || failed || env.PATH?.split(delimiter)[0] === dir) return false
+      failed = true
+      const quit = new AbortController()
+      trouble = () => quit.abort()
+      try {
+        await tools.look()
+        await tools.ready(AbortSignal.any([signal, quit.signal]))
+        return true
+      } catch {
+        // Not to be had now: the user's own goes on with all it can do.
+        failed = false
+        await tools.look()
+        return false
+      } finally {
+        trouble = undefined
+      }
+    },
+  }
 }
 export type VideoTools = ReturnType<typeof videoTools>

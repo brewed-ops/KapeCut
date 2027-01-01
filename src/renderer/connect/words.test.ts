@@ -13,12 +13,20 @@ test('ChatGPT first, then Claude, Google and a key, each with what account it ne
 
 test('every problem is one sentence and one button, in plain words', () => {
   for (const agent of ['claude', 'codex', 'agy'] as const)
-    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan', 'same-account'] satisfies Problem[]) {
+    for (const why of ['offline', 'blocked', 'full', 'install', 'sign-in', 'wrong-plan', 'same-account', 'not-kept'] satisfies Problem[]) {
       const v = problemView(agent, why)
       expect(v.text, why).toMatch(/^[^.]+\.$/)
       expect(v.button, why).not.toBe('')
       expect(`${v.title} ${v.text} ${v.button}`, why).not.toMatch(/terminal|command|codex|path|install(er|ation)|error|CLI/i)
     }
+})
+
+test('a sign-in that was done and not kept is never said to be unfinished (#149)', () => {
+  for (const agent of ['claude', 'codex', 'agy'] as const) {
+    const { title, text } = problemView(agent, 'not-kept')
+    expect(text).toMatch(/^You did sign in to .* so sign in once more/)
+    expect(`${title} ${text}`).not.toMatch(/not finished|not signed in/i)
+  }
 })
 
 test('the download says what really came, and nothing before the first of it', () => {
@@ -102,8 +110,10 @@ test('each service has its address and key page over https, at most four models,
     expect(s.pays).toContain('per use')
     if (s.id !== 'other') expect([s.address, s.keys].every((a) => a.startsWith('https://')) && s.models.length > 0).toBe(true)
   }
-  for (const why of ['key', 'credit', 'limit', 'model', 'tools', 'busy', 'offline', 'address', 'unknown'] as const) expect(keyProblemSays(why, 'Grok')).not.toMatch(/\d{3}|endpoint|token|error|undefined/i)
+  for (const why of ['key', 'may', 'credit', 'limit', 'model', 'tools', 'busy', 'offline', 'address', 'unknown'] as const) expect(keyProblemSays(why, 'Grok')).not.toMatch(/\d{3}|endpoint|token|error|undefined/i)
   expect(keyProblemSays('offline', 'That service', true)).toContain('Is the program open')
+  for (const name of ['Grok', 'ElevenLabs']) expect(keyProblemSays('may', name)).toMatch(/^The key is right, but it is not allowed .* new /)
+  expect(keyProblemSays('may', 'ElevenLabs')).toContain('text to speech, reading your voices, and reading your account (user)')
 })
 test('Google is offered only where KapeCut starts it, and says whose account it is and who decides', () => {
   expect(listSays(now(null, 'missing', 'missing')).map((r) => r.agent)).toEqual(['codex', 'claude', 'key'])

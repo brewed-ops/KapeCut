@@ -7,7 +7,7 @@ export type CaptionsNews = { tools: FetchState; size: number; wanted: boolean; f
 export const MB = (bytes: number) => Math.round(bytes / 1e6)
 
 const TROUBLE: Record<Trouble, (size: number) => string> = {
-  offline: () => 'KapeCut cannot reach the internet, so there are no captions yet.',
+  offline: () => 'The download for captions was cut off. Try again, and it goes on from where it was.',
   full: (size) => `This computer is full. Captions need ${size} MB.`,
   blocked: () => 'This computer does not let KapeCut make captions. Ask the person who looks after it.',
   failed: () => 'What captions need did not come through. Try again.',

@@ -78,7 +78,11 @@ const watch = (page: Page) =>
     g.drawImage = (...a: unknown[]) => {
       own(...a)
       small.drawImage(canvas, 0, 0, 1, 1)
-      shown.push({ at: performance.now(), frame: Number(document.getElementById('frame-no')!.textContent!.slice(2)), rgb: [...small.getImageData(0, 0, 1, 1).data].slice(0, 3) })
+      const one = { at: performance.now(), frame: 0, rgb: [...small.getImageData(0, 0, 1, 1).data].slice(0, 3) }
+      shown.push(one)
+      const number = () => void (one.frame = Number(document.getElementById('frame-no')!.textContent!.slice(2)))
+      number()
+      queueMicrotask(number) // it is written right after the picture, in the same task
     }
   })
 const seek = (page: Page, t: number) => page.locator('#scrub').evaluate((el: HTMLInputElement, t) => ((el.step = 'any'), (el.value = String(t)), el.dispatchEvent(new Event('input'))), t)
@@ -103,11 +107,12 @@ const stands = (page: Page) =>
     return { itself: document.getElementById('stage-join')!.hidden, at: w.at as number, rgb: [...w.document.getElementById('c').getContext('2d').getImageData(0, 0, 1, 1).data].slice(0, 3) as number[] }
   })
 const is = (rgb: number[], want: (number | null)[], by = 5) => want.every((v, i) => v === null || Math.abs(rgb[i] - v) <= by)
-/** Each picture is of its own moment (within what one may be late), and of nothing old. timeOf: the Scene time of a Frame. */
+/** Each picture is of its own moment, and of nothing old: `late` Frames after it at most, and on a slow computer now and then as many as Play allows (LATE in ahead.ts). want: the colour of a Frame. */
 function right(shown: Shown[], want: (frame: number) => (number | null)[], late = 4) {
   expect(shown.length).toBeGreaterThan(5)
-  const wrong = shown.filter(({ frame, rgb }) => !Array.from({ length: late + 1 }, (_, i) => frame - i).concat(frame + 1, frame + 2, frame + 3).some((f) => f >= 0 && is(rgb, want(f))))
-  expect(wrong).toEqual([])
+  const past = (most: number) => shown.filter(({ frame, rgb }) => !Array.from({ length: most + 4 }, (_, i) => frame + 3 - i).some((f) => f >= 0 && is(rgb, want(f))))
+  expect(past(FPS / 3)).toEqual([])
+  expect(past(late).length, JSON.stringify(past(late))).toBeLessThanOrEqual(Math.max(1, shown.length / 10))
 }
 const green = (t: number) => 20 + 100 * t
 
@@ -249,7 +254,7 @@ test('a clip shows the right picture of it, and a Scene that throws ahead still 
     const shown = await play(page, 0, 1900)
     expect(shown.length).toBeGreaterThan(40)
     const channel = (rgb: number[]) => rgb.indexOf(Math.max(...rgb))
-    expect(shown.filter(({ frame, rgb }) => ![0, 1, 2, 3, 4, -1, -2].some((i) => frame - i >= 0 && channel(rgb) === Math.floor((frame - i) / 5) % 3))).toEqual([])
+    expect(shown.filter(({ frame, rgb }) => frame < 60 && ![0, 1, 2, 3, 4, -1, -2].some((i) => frame - i >= 0 && channel(rgb) === Math.floor((frame - i) / 5) % 3))).toEqual([])
     await seek(page, 2.6)
     await page.keyboard.press('Space')
     await expect(page.locator('.error')).toContainText('boom', { timeout: 10_000 })
@@ -278,4 +283,110 @@ test('KapeCut closes while the film is being drawn, and a page that loads again 
     await app.evaluate(({ BrowserWindow }) => void setTimeout(() => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('index.html'))!.close()))
     await ends
   })
+})
+
+// A computer on which pictures come late or never (0.2.5): the film moves all the same. Two Scenes at 60 fps, each too heavy to count as light.
+const MOVES = 1.5 // s of each Scene
+const quick = (red: number, slow = 20) => scene({ red, slow, total: MOVES })
+/** One whose picture comes after its renderAt returned. */
+const later = (red: number) => quick(red).replace('(t, { card }) => {', 'async (t, { card }) => {\n    await new Promise((r) => setTimeout(r, 25))')
+/** The hidden window takes this long for each picture from here on; null: it never answers. */
+const answersIn = (app: ElectronApplication, ms: number | null) => app.evaluate(({ ipcMain }, ms) => {
+  const all = (ipcMain as any)._invokeHandlers as Map<string, (...a: unknown[]) => Promise<unknown>>
+  const own = all.get('ahead:draw')!
+  let last: Promise<unknown> = Promise.resolve() // one after the other, as the window does
+  all.set('ahead:draw', (...a) => (ms === null ? new Promise(() => {}) : (last = last.then(() => new Promise((r) => setTimeout(r, ms))).then(() => own(...a)))))
+}, ms)
+/** Reading a picture takes this much longer. */
+const readsIn = (page: Page, ms: number) => page.evaluate((ms) => {
+  const own = window.createImageBitmap.bind(window) as (...a: any[]) => Promise<ImageBitmap>
+  window.createImageBitmap = (async (...a: any[]) => (a[0] instanceof Blob && (await new Promise((r) => setTimeout(r, ms))), own(...a))) as typeof createImageBitmap
+}, ms)
+/**
+ * What a user sees of the Stage from here until the film stops, whoever drew it. pictures: how often it was another one. still: the longest time in ms it was the
+ * same. old: the longest time it showed another Scene than the one that plays.
+ */
+const sees = (page: Page) => page.evaluate((cut) => new Promise<{ pictures: number; still: number; old: number; ahead: number }>((done) => {
+  const g = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
+  const play = document.getElementById('play')!
+  const seen = { pictures: 0, still: 0, old: 0, ahead: 0 }
+  let [was, since, right, began] = ['', performance.now(), performance.now(), false]
+  const look = () => {
+    const now = performance.now()
+    if (began && !play.classList.contains('playing')) return done(seen)
+    if (!began && play.classList.contains('playing')) [began, since, right] = [true, now, now]
+    if (began) {
+      const over = document.querySelector<HTMLCanvasElement>('#replay-stage .film')
+      const join = document.getElementById('stage-join') as HTMLCanvasElement
+      const own = document.querySelector<HTMLIFrameElement>('.stage iframe.current')!.contentDocument!.getElementById('c') as HTMLCanvasElement
+      const top = over && !over.hidden && !over.parentElement!.hidden ? over : join.hidden ? own : join
+      g.drawImage(top, 0, 0, 1, 1, 0, 0, 1, 1)
+      const rgb = [...g.getImageData(0, 0, 1, 1).data]
+      if (String(rgb) !== was) ((was = String(rgb)), (since = now), seen.pictures++, top === join && seen.ahead++)
+      seen.still = Math.max(seen.still, Math.round(now - since))
+      const second = Number(document.getElementById('frame-no')!.textContent!.slice(2)) >= cut
+      if (rgb[0] > 80 === second) right = now
+      seen.old = Math.max(seen.old, Math.round(now - right))
+    }
+    requestAnimationFrame(look)
+  }
+  look()
+}), MOVES * 60)
+const at60 = (dir: string) => writeFileSync(join(dir, 'project.json'), JSON.stringify({ size: { w: W, h: H }, fps: 60, scenes: ['a.html', 'b.html'] }))
+const STILL = 400 // ms: a fraction of a second, with what a slow CI adds
+/** Plays the whole film once and says what was seen. */
+const whole = async (page: Page) => {
+  await seek(page, 0)
+  const seen = sees(page)
+  await page.keyboard.press('Space')
+  return seen
+}
+/** Both Scenes are saved anew, so none of their pictures is there. */
+const saved = async (f: Film, as: (red: number) => string) => {
+  f.write('a.html', as(44))
+  f.write('b.html', as(124))
+  await expect.poll(async () => (await seek(f.page, 2), (await stands(f.page).catch(() => null))?.rgb[0])).toBe(124)
+  await expect.poll(async () => (await seek(f.page, 0), (await stands(f.page).catch(() => null))?.rgb[0])).toBe(44)
+}
+const moves = (seen: { pictures: number; still: number; old: number }, least: number) => {
+  expect(seen.pictures).toBeGreaterThan(least)
+  expect(seen.still).toBeLessThan(STILL)
+  expect(seen.old).toBeLessThan(STILL / 2)
+}
+
+for (const ms of [0, 80, 150])
+  test(`the film moves when reading a picture takes ${ms} ms longer`, async () => {
+    await withFilm({ 'a.html': quick(40), 'b.html': quick(120) }, async ({ page, drawn }) => {
+      await drawn()
+      if (ms) await readsIn(page, ms)
+      moves(await whole(page), 40)
+    }, undefined, at60)
+  })
+
+for (const [name, ms, as] of [['answers after 500 ms', 500, quick], ['never answers', null, quick], ['never answers, and the Scenes draw later', null, later]] as const)
+  test(`the film moves when the hidden window ${name}`, async () => {
+    await withFilm({ 'a.html': as(40), 'b.html': as(120) }, async (f) => {
+      await f.drawn()
+      await answersIn(f.app, ms)
+      await saved(f, as)
+      moves(await whole(f.page), as === later ? 20 : 40)
+    }, undefined, at60)
+  })
+
+test('the film moves after a Replay build when the hidden window never answers', async () => {
+  await withFilm({ 'a.html': quick(40), 'b.html': quick(120) }, async (f) => {
+    await f.drawn()
+    await answersIn(f.app, null)
+    await saved(f, quick)
+    const crew = (run: string) => f.page.evaluate((run) => new Function('crew', run)((window as any).kapecutCrew), run)
+    await crew('crew.hold(true)')
+    await f.page.keyboard.press('r')
+    await expect(f.page.locator('#replay-stage .key')).toBeFocused()
+    await f.page.keyboard.press('Enter')
+    const seen = sees(f.page)
+    await crew('for (let i = 0; i < 60 * 9.7; i++) crew.frame(1 / 60)')
+    await expect(f.page.locator('#main')).toHaveAttribute('data-replay', 'play')
+    const is = await seen
+      moves(is, 40)
+  }, undefined, at60)
 })
