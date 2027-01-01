@@ -31,14 +31,7 @@ export function wireNext(section: HTMLElement, say: (text: string) => void) {
   const button = (label: string, inner: string, press: () => NextAis) => {
     const el = Object.assign(document.createElement('button'), { type: 'button', innerHTML: inner })
     el.setAttribute('aria-label', label)
-    el.addEventListener('click', async () => {
-      const [first] = el.getAttribute('aria-label')!.split(' ')
-      const row = el.closest<HTMLElement>('.row')!.dataset.ai
-      await keep(press())
-      // The rows are new: the keyboard stays with the AI it was at
-      const its = card.querySelector(`.row[data-ai="${row}"]`)
-      ;(its?.querySelector<HTMLElement>(`button[aria-label^="${first} "]`) ?? its?.querySelector('button') ?? on).focus()
-    })
+    el.addEventListener('click', () => (el.focus(), void keep(press())))
     return el
   }
   const rowOf = (tag: 'li' | 'div', title: string, says: string, ...acts: HTMLElement[]) => {
@@ -55,6 +48,7 @@ export function wireNext(section: HTMLElement, say: (text: string) => void) {
     on.setAttribute('aria-checked', String(next.on))
     list.hidden = rest.hidden = !next.on
     if (!now) return
+    const had = [list, rest].some((l) => l.contains(document.activeElement)) ? (document.activeElement as HTMLElement) : null
     const { order } = next
     const called = (a: AgentName) => [nameOf(a), accountSays(now, a)].filter(Boolean).join(', ')
     const of = (row: HTMLElement, agent: AgentName) => ((row.dataset.ai = agent), row)
@@ -76,6 +70,10 @@ export function wireNext(section: HTMLElement, say: (text: string) => void) {
         }),
       ...now.accounts.filter((a) => !a.used && a.id !== undefined && now.accounts.some((b) => b.agent === a.agent && b.used)).map((a) => rowOf('div', `${nameOf(a.agent)}, ${a.name}`, secondSays)),
     )
+    if (!had) return
+    // The rows are new: the keyboard stays with the AI it was at, and with what it was about to do there
+    const its = card.querySelector(`.row[data-ai="${had.closest<HTMLElement>('.row')!.dataset.ai}"]`)
+    ;(its?.querySelector<HTMLElement>(`button[aria-label^="${had.getAttribute('aria-label')!.split(' ')[0]} "]`) ?? its?.querySelector('button') ?? on).focus()
   }
   const look = async () => {
     const mine = ++turn
