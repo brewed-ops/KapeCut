@@ -2,6 +2,11 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## 0.2.6 - 2027-01-02
+
+- **A new video can be made when Windows protects your Videos folder.** Some computers stopped there with "ENOENT: no such file or directory". KapeCut now makes the video in a folder named KapeCut in your own user folder instead.
+- **When a film cannot be saved, KapeCut says why in plain words,** and what you can do about it.
+
 ## 0.2.5 - 2027-01-01
 
 - **Your film moves when you press Play, on slower computers too.** On some the picture stood still while the clock ran, or showed one picture for each Scene. The same goes for the film at the end of **Replay build**.

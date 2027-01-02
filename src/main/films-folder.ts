@@ -12,3 +12,6 @@ export function filmsFolder(app: { getPath(name: 'videos'): string }) {
     return join(homedir(), process.platform === 'darwin' ? 'Movies' : 'Videos', 'KapeCut')
   }
 }
+
+/** Where new videos are made when no file can be saved there: KapeCut in the user's own folder, which Windows does not protect by itself. */
+export const spareFolder = () => join(homedir(), 'KapeCut')

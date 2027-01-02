@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { newFolder, startProject } from './new-project'
+import { newFilm, newFolder, startProject } from './new-project'
 import { ownWrite } from './owned-writes'
 
 const made: string[] = []
@@ -52,4 +52,28 @@ it('makes a folder for a new video, uses an empty one again, and never one with 
   expect(newFolder(root)).toBe(join(root, 'New video 3'))
   mkdirSync(join(root, 'New video 3', '.kapecut'))
   expect(newFolder(root)).toBe(join(root, 'New video 4'))
+})
+
+it('makes a new video elsewhere when nothing can be saved in Videos, as Windows can have it', () => {
+  const [videos, spare] = [join(temp(), 'Videos'), join(temp(), 'KapeCut')]
+  const refuse = (code: string) => (dir: string) => {
+    if (dir.startsWith(videos)) throw Object.assign(new Error(`${code}: no such file or directory, open`), { code })
+  }
+  expect(newFilm([videos, spare], refuse('ENOENT'))).toBe(join(spare, 'New video'))
+  expect(() => newFilm([videos], refuse('ENOENT'))).toThrow('ENOENT')
+  expect(() => newFilm([videos, spare], refuse('ENOSPC'))).toThrow('ENOSPC') // a full disk is no reason to go elsewhere
+  expect(newFilm([videos, spare])).toBe(join(videos, 'New video'))
+  expect(readdirSync(join(videos, 'New video'))).toEqual([]) // nothing of the try is left
+})
+
+it('says in words that the folder of a film is gone', async () => {
+  const dir = join(temp(), 'Bakery')
+  await expect(startProject(dir, { platforms: [], shape: 'tall' })).rejects.toThrow('is not there any more, so nothing was saved')
+})
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('says in words that the computer lets nothing be saved in a folder, and not that a file is open elsewhere', async () => {
+  const dir = temp()
+  chmodSync(dir, 0o555)
+  await expect(startProject(dir, { platforms: [], shape: 'tall' })).rejects.toThrow(`KapeCut may not save in ${dir}`)
+  chmodSync(dir, 0o755)
 })

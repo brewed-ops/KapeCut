@@ -1,10 +1,10 @@
-import { mkdirSync, readdirSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SHAPES } from '../renderer/new-project/choice'
 import { parseStart } from '../renderer/viewer/project'
 import { readPlatforms } from '../renderer/zone/zone'
 import { staysUnder } from './file-under'
-import { overSaves, readText, writeOwned } from './owned-writes'
+import { isRefused, overSaves, readText, writeOwned } from './owned-writes'
 
 /**
  * Writes what the first screen of a new Project was told (#113) into project.json: the size and the Platforms, with no Scenes
@@ -51,4 +51,29 @@ export function newFolder(root: string) {
     } catch {} // a file, or a folder that cannot be read
   }
   throw new Error(`Too many new videos in ${root}. Give some of them a name`)
+}
+
+const TRY = '.kapecut-try'
+const canSave = (dir: string) => {
+  writeFileSync(join(dir, TRY), '')
+  rmSync(join(dir, TRY), { force: true, maxRetries: 5 })
+}
+
+/**
+ * The folder for a new video, in the first of `roots` that takes files. Windows can keep programs it does not know from saving in Videos (Controlled
+ * folder access): no folder and no file is made there, and the error is ENOENT. The video tools and the user's AI are programs of their own and would be refused
+ * too, so the whole film goes elsewhere.
+ */
+export function newFilm(roots: string[], tried: (dir: string) => void = canSave) {
+  for (const [i, root] of roots.entries()) {
+    try {
+      const dir = newFolder(root)
+      tried(dir)
+      return dir
+    } catch (e) {
+      if (i === roots.length - 1 || !isRefused(e)) throw e
+      console.error(`[kapecut] No file can be saved in ${root}, so the new video goes elsewhere:`, e)
+    }
+  }
+  throw new Error('There is no folder for new videos')
 }
