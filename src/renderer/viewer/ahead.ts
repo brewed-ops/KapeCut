@@ -40,6 +40,8 @@ export const LATE = 1 / 3 // s: how old the picture on the Stage may be while th
 const DISK = 1000 // ms it waits for what is on disk before it draws: a long clip is read through first
 const HELD = 250 // ms until it asks again whether it may
 const SOON = 2 // s of film
+const FOLLOWS = 1 // s of film from one picture to the next that a clip is read on for, and not from a keyframe again
+const SPARE = 2 * 2 ** 20 // bytes over the most that are thrown away at once, as finding out which goes through the whole film
 const SAMPLES = 0.25 // s between the moments a Scene is judged by
 const MOST_SAMPLES = 24
 const AHEAD = 0.8 // of the film's length: what is left to draw is done before it is played
@@ -51,7 +53,9 @@ export function createAhead<Picture>(o: Options<Picture>) {
   const rough = new Set<string>() // pages found heavy by how long a small picture takes, which says less
   const under = new Set<string>() // on their way
   let bytes = 0
-  let each = 0 // ms a picture takes, about
+  let each = 0 // ms a picture takes, about, when it follows the one before
+  let jump = 0 // ms the last one took that did not
+  let last: number | undefined // the Frame that was asked for last
   let working: Promise<void> | undefined
   let waiting: (() => void)[] = []
 
@@ -61,11 +65,14 @@ export function createAhead<Picture>(o: Options<Picture>) {
   const keyAt = (file: string, at: string, s: State) => `${pageOf(file, s)}\n${at}\n${numberOf(s.given)}`
   const keyOf = (m: Moment, s: State) => keyAt(m.file, atKey(m.at), s)
 
-  let laid: { film: object; all: Moment[][] } | undefined
+  let laid: { film: object; all: Moment[][]; files: string[] } | undefined
   /** The moments of every Frame, worked out once for each way the Strips lie. */
   const all = () => {
     const film = o.film()
-    if (laid?.film !== film) laid = { film, all: Array.from({ length: o.frames() }, (_, f) => o.moments(f)) }
+    if (laid?.film !== film) {
+      const all = Array.from({ length: o.frames() }, (_, f) => o.moments(f))
+      laid = { film, all, files: [...new Set(all.flat().map((m) => m.file))] }
+    }
     return laid.all
   }
   /** Asks for the state of each Scene once in a pass. */
@@ -80,21 +87,26 @@ export function createAhead<Picture>(o: Options<Picture>) {
     const { frame, speed, loop } = o.now()
     const way = speed < 0 ? -1 : 1
     // What plays now is there or too late: it begins with what can still be in time.
-    const from = frame + (speed ? way * (1 + Math.floor((each * AT_ONCE * o.fps) / 1000)) : 0)
+    const first = (ms: number) => frame + way * (1 + Math.floor((ms * o.fps) / 1000))
+    const on = last === undefined ? NaN : way * (last - frame) // Frames from the playhead to the last one asked for
+    let from = speed ? first(Math.abs(on) <= SOON * o.fps ? each * AT_ONCE : Math.max(each * AT_ONCE, jump)) : frame // from a little behind a clip is read on, which is no jump
+    // And it goes on from there: what a picture takes is another with each, and one step back in a clip costs more than twenty on, which made all that came after late too.
+    if (speed && on <= SOON * o.fps && way * (last! - from) > 0) from = last!
     const round = (at: number, low: number, count: number) => low + ((((at - low) % count) + count) % count)
     if (loop && loop.to > loop.from) for (let i = 0; i < loop.to - loop.from; i++) yield round(from + way * i, loop.from, loop.to - loop.from)
     for (let i = 0; i < n; i++) yield round(from + way * i, 0, n)
   }
   type Want = { m: Moment; s: State; key: string; page: string }
-  let keyed: { film: object; is: string; all: Want[][] } | undefined
-  /** The same with what each is kept under, worked out once for each state the film is in. */
+  let keyed: { film: object; is: (State | undefined)[]; all: Want[][]; pages: Map<string, Want> } | undefined
+  /** The same with what each is kept under, worked out once for each state the film is in. It is asked for with every picture, so it goes through the film only then. */
   const wants = () => {
     const state = reader()
-    const files = new Set(all().flat().map((m) => m.file))
-    const is = JSON.stringify([...files].map((file) => state(file) ?? null))
-    if (keyed?.film !== laid!.film || keyed.is !== is) {
+    all()
+    const is = laid!.files.map(state)
+    if (keyed?.film !== laid!.film || keyed.is.some((was, i) => was?.v !== is[i]?.v || was?.given !== is[i]?.given)) {
       const of = (m: Moment) => { const s = state(m.file); return s ? [{ m, s, key: keyOf(m, s), page: pageOf(m.file, s) }] : [] }
-      keyed = { film: laid!.film, is, all: all().map((ms) => ms.flatMap(of)) }
+      const frames = all().map((ms) => ms.flatMap(of))
+      keyed = { film: laid!.film, is, all: frames, pages: new Map(frames.flat().map((w) => [w.page, w])) }
       clean()
       since = performance.now()
     }
@@ -105,10 +117,10 @@ export function createAhead<Picture>(o: Options<Picture>) {
   const looked = new Set<string>() // each state of a page that was looked up on disk
   const looking = new Set<string>() // the pages of those that are not there yet
   /** What was drawn of these Scenes before. A page that is new at once, else once the film stays as it is. */
-  const lookUp = (frames: Want[][], settled: boolean) => {
+  const lookUp = (settled: boolean) => {
     const found: Promise<void>[] = []
     if (!o.kept) return found
-    for (const { m, s, page } of new Map(frames.flat().map((w) => [w.page, w])).values()) {
+    for (const { m, s, page } of keyed!.pages.values()) {
       const [now, first] = [`${page}\n${numberOf(s.given)}`, `${page}\n`]
       if (looked.has(now) || (!settled && looked.has(first))) continue
       looked.add(now).add(first)
@@ -134,7 +146,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
     for (const f of order())
       for (const w of frames[f] ?? []) {
         const verdict = verdicts.get(w.page)
-        if (verdict === undefined || verdict === 'heavy') yield { ...w, judged: !!verdict }
+        if (verdict === undefined || verdict === 'heavy') yield { ...w, judged: !!verdict, f }
       }
   }
   /** A Scene that plays soon and is not known yet comes first: its page is open by the time its pictures are due. */
@@ -149,7 +161,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
     const first = unknown(frames)
     if (first) return first
     if (rough.size && !o.now().speed)
-      for (const w of frames.flat()) if (rough.has(w.page)) return under.has(w.page) ? undefined : { ...w, judged: false }
+      for (const w of keyed!.pages.values()) if (rough.has(w.page)) return under.has(w.page) ? undefined : { ...w, judged: false }
     let before = 0 // of what is kept and comes sooner
     let small: ReturnType<typeof wanted> extends Generator<infer W> ? W | undefined : never
     const passed = new Set<string>()
@@ -175,7 +187,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
   const drop = (key: string) => ((bytes -= kept.get(key)!.bytes), kept.delete(key))
   /** Down to what may be kept: first what the film does not show now, then what plays last. */
   const trim = () => {
-    if (bytes <= o.most) return
+    if (bytes <= o.most + Math.min(SPARE, o.most / 100)) return
     const soon = [...new Set([...wanted(wants())].map((w) => w.key))].filter((key) => kept.has(key))
     const now = new Set(soon)
     for (const key of [...kept.keys()].filter((k) => !now.has(k)).concat(soon.reverse())) {
@@ -185,7 +197,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
   }
   /** Pictures of a page that was opened again are of no use any more. One that left the film may come back with an undo. */
   const clean = () => {
-    const pages = new Set(keyed!.all.flat().map((w) => w.page))
+    const pages = new Set(keyed!.pages.keys())
     const files = new Set([...pages].map((page) => page.split('\n')[0]))
     const gone = (page: string) => files.has(page.split('\n')[0]) && !pages.has(page)
     for (const [key, { page }] of kept) if (gone(page)) drop(key)
@@ -201,7 +213,10 @@ export function createAhead<Picture>(o: Options<Picture>) {
   }
 
   let lastEnd = 0
-  const one = async ({ m, s, key, page, judged }: NonNullable<ReturnType<typeof next>>) => {
+  const one = async ({ m, s, key, page, judged, f }: Want & { judged: boolean; f?: number }) => {
+    const step = f === undefined || last === undefined ? NaN : (o.now().speed < 0 ? -1 : 1) * (f - last)
+    const follows = step >= 0 && step <= FOLLOWS * o.fps
+    if (judged) last = f
     const mark = judged ? key : page
     under.add(mark)
     try {
@@ -220,7 +235,8 @@ export function createAhead<Picture>(o: Options<Picture>) {
       const end = performance.now()
       const took = end - Math.max(from, lastEnd) // it waited for the one before
       lastEnd = end
-      each = each ? each * 0.9 + took * 0.1 : took
+      if (!follows) jump = took
+      else each = each ? each * 0.9 + Math.min(took, each * 4) * 0.1 : took // one that was held up says little
       if (kept.has(key)) drop(key)
       kept.set(key, { picture: o.keep(answer.picture), bytes: answer.picture.length, page, quick })
       bytes += answer.picture.length
@@ -245,7 +261,7 @@ export function createAhead<Picture>(o: Options<Picture>) {
       const frames = wants()
       const left = since + o.settle - performance.now()
       const may = o.piece() !== null
-      for (const read of lookUp(frames, left <= 0)) {
+      for (const read of lookUp(left <= 0)) {
         const one: Promise<void> = read.finally(() => reads.delete(one))
         reads.add(one)
       }

@@ -185,7 +185,7 @@ export function wirePartLanes(fps: number, { goTo, changed, picked }: { goTo(par
     at(t: number, duration: number) {
       moves.at(t)
       const frame = Math.min(frameAt(t, fps), frameCount(duration, fps) - 1)
-      for (const c of clips) c.el.querySelectorAll('.point').forEach((point, n) => point.classList.toggle('here', Math.abs(c.part.points![n].time - t) < 0.49 / fps))
+      for (const c of clips) if (c.part.points?.length) c.el.querySelectorAll('.point').forEach((point, n) => point.classList.toggle('here', Math.abs(c.part.points![n].time - t) < 0.49 / fps))
       for (const c of clips) {
         const on = c.part.firstFrame <= frame && frame < c.part.endFrame
         if (on === c.on) continue

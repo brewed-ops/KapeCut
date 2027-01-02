@@ -148,8 +148,11 @@ export function wireStageEdit(o: {
     return { x, y, w: Math.max(2, hold(box.x + box.w, w) - x), h: Math.max(2, hold(box.y + box.h, h) - y) }
   }
 
+  let bare = false // nothing lies over the picture, as while the film plays: then a Frame changes nothing here
   const draw = () => {
     const quiet = o.playing() || o.busy()
+    if (quiet && bare && !drag) return
+    bare = quiet && !drag
     const held = quiet ? [] : picked()
     const [w, h] = [layer.clientWidth, layer.clientHeight]
     while (frames.children.length > held.length) frames.lastChild!.remove()

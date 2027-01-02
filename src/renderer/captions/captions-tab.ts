@@ -1,5 +1,5 @@
 import { kapecut } from '../bridge'
-import { $ } from '../dom'
+import { $, write } from '../dom'
 import { icon } from '../icons'
 import { FAMILIES, loadHere } from '../over/fonts'
 import { drawCaption } from '../viewer/edits'
@@ -120,12 +120,16 @@ export function wireCaptionsTab(o: {
   more.append(wall, places, fields, title, list)
   box.append(turn, says, more)
   let shown = ''
-  const rowOf = (line: Line, next: Line | undefined) => {
+  let rows: Row[] = []
+  type Row = { el: HTMLElement; line: Line; set(line: Line, next: Line | undefined): void }
+  /** A row stays as long as its line does, and gets what is new of it: the list changes while the user is in it, and one that was made anew took the caret and what was typed along (#156). */
+  const rowOf = (first: Line): Row => {
+    let line = first
+    let next: Line | undefined
     const li = make('li')
-    li.dataset.at = String(line.at)
-    const go = make('button', { type: 'button', className: 'at', textContent: clock(line.at), title: 'Go there' })
+    const go = make('button', { type: 'button', className: 'at', title: 'Go there' })
     go.addEventListener('click', () => o.seek(line.at))
-    const text = make('input', { type: 'text', value: line.text, ariaLabel: `Line at ${clock(line.at)}` })
+    const text = make('input', { type: 'text', value: line.text })
     const save = () => {
       const now = text.value.trim()
       if (now === line.text) return
@@ -146,9 +150,10 @@ export function wireCaptionsTab(o: {
       await change(name, { lines: next }, hold)
     }
     const drop = () => void change('Delete a caption', { lines: dropped(lines(), line.of) })
+    const tools: [name: string, el: HTMLElement][] = []
     const tool = (name: string, title: string, inside: string, press: () => void) => {
       const el = make('button', { type: 'button', className: 'tool', title, innerHTML: inside })
-      el.ariaLabel = `${name}: ${line.text}`
+      tools.push([name, el])
       el.addEventListener('pointerdown', (e) => e.preventDefault()) // the caret stays where it is
       el.addEventListener('click', press)
       return el
@@ -167,9 +172,22 @@ export function wireCaptionsTab(o: {
       const anew = line.text !== line.heard || next.text !== next.heard
       void both('Join captions', anew ? [{ file: line.file, id: line.id, text: `${line.text} ${next.text}` }, { file: next.file, id: next.id, text: null }] : [], made)
     })
-    join.disabled = !next || next.of.voice !== line.of.voice || next.file !== line.file
     li.append(go, text, split, join, tool('Delete', 'Delete this line', icon('delete'), drop))
-    return li
+    const row: Row = {
+      el: li,
+      line,
+      set(now, after) {
+        // What is being typed stays; it is saved when the user leaves the line.
+        if (text.value === line.text || document.activeElement !== text) if (text.value !== now.text) text.value = now.text
+        row.line = line = now
+        next = after
+        write(go, clock(line.at))
+        text.ariaLabel = `Line at ${clock(line.at)}`
+        for (const [name, el] of tools) el.ariaLabel = `${name}: ${line.text}`
+        join.disabled = !next || next.of.voice !== line.of.voice || next.file !== line.file
+      },
+    }
+    return row
   }
 
   const draw = () => {
@@ -192,16 +210,25 @@ export function wireCaptionsTab(o: {
     const key = JSON.stringify(lines)
     if (key === shown) return
     shown = key
-    // The caret stays in the line it is in.
-    const at = [...list.children].findIndex((li) => li.contains(document.activeElement))
-    list.replaceChildren(...lines.map((line, i) => rowOf(line, lines[i + 1])))
-    if (at >= 0) list.children[Math.min(at, list.children.length - 1)]?.querySelector<HTMLElement>('input')?.focus({ preventScroll: true })
+    const at = rows.findIndex((row) => row.el.contains(document.activeElement))
+    const idOf = ({ file, id }: Line) => `${file}\n${id}`
+    const had = new Map(rows.map((row) => [idOf(row.line), row]))
+    rows = lines.map((line) => {
+      const row = had.get(idOf(line)) ?? rowOf(line)
+      had.delete(idOf(line)) // should two have one name
+      return row
+    })
+    for (const row of had.values()) row.el.remove()
+    // Only what is new or stands elsewhere is put in: one that is moved loses the caret.
+    rows.forEach((row, i) => (row.set(lines[i], lines[i + 1]), list.children[i] === row.el || list.insertBefore(row.el, list.children[i] ?? null)))
+    if (at >= 0 && !list.contains(document.activeElement)) rows[Math.min(at, rows.length - 1)]?.el.querySelector('input')?.focus({ preventScroll: true }) // the line it was in is gone
   }
   onCaptions(draw)
   draw()
   return { draw, /** Marks the line that is on screen at Project time t. */ at(t: number) {
-    const all = [...list.children] as HTMLElement[]
-    const on = all.filter((li) => Number(li.dataset.at) <= t + 1e-6).length - 1
-    all.forEach((li, i) => li.toggleAttribute('data-now', i === on))
+    const on = rows[rows.filter(({ line }) => line.at <= t + 1e-6).length - 1]?.el
+    if (on?.hasAttribute('data-now')) return
+    list.querySelector('[data-now]')?.removeAttribute('data-now')
+    on?.setAttribute('data-now', '')
   } }
 }

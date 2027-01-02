@@ -35,7 +35,7 @@ import { NONE } from './timeline/selection'
 import { fileKind } from './files/kind'
 import { onSaved } from './files/saves'
 import { kapecut, type Editable } from './bridge'
-import { $, errorText, lockConfirm, toast } from './dom'
+import { $, errorText, hide, lockConfirm, toast, write } from './dom'
 import { aboutOf } from './agent/about'
 import { ASK_LABELS, ASKS, brokenAsk } from './agent/asks'
 import { brokenSays, isOurs, onOurs, setOurs } from './agent/ours'
@@ -283,7 +283,21 @@ async function openProject(dir: string, opened: Project & { name: string }, path
       })
     }).sort((a, b) => a.at - b.at)
   }
-  const givenNow = (file: string) => JSON.stringify([handEdits.of(file), captionsOf(file)])
+  // All a Scene is given, as texts. They are asked for several times a Frame and for each picture that is drawn ahead, and in a long film the captions alone take
+  // longer than a Frame lasts: so they are made again only when something they are made of is another one (#156).
+  const texts = new Map<string, { of: unknown[]; given: string; ahead: string }>()
+  let [ground, groundAt] = ['', -Infinity]
+  const textsOf = (file: string) => {
+    if (performance.now() - groundAt > 250) [ground, groundAt] = [getComputedStyle(stage).backgroundColor, performance.now()] // it changes with the theme
+    const of = [project, words, pages.layout, handEdits.version(), ground]
+    const has = texts.get(file)
+    if (has?.of.every((v, i) => v === of[i])) return has
+    const [edits, captions] = [handEdits.of(file), captionsOf(file)]
+    const now = { of, given: JSON.stringify([edits, captions]), ahead: JSON.stringify({ edits, captions, ground }) }
+    texts.set(file, now)
+    return now
+  }
+  const givenNow = (file: string) => textsOf(file).given
   const giveEdits = (href: string) => {
     const { pathname } = new URL(href)
     if (pathname === OVER_PAGE) return { size: project.size, edits: handEdits.of(OVER), captions: over.items(), fonts: FONTS }
@@ -295,6 +309,14 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   // The picture of a join, or one drawn ahead, over the pages (#107, ADR 0025).
   const joined = $('stage-join') as HTMLCanvasElement
   Object.assign(joined, { width: project.size.w, height: project.size.h })
+  Object.assign(joined.style, { width: `${project.size.w}px`, height: `${project.size.h}px` }) // also with a small picture on it
+  /** One drawn ahead stays as small as it is: stretched to a large film it is thirty times the work, which a computer without a graphics card has no time for. */
+  const showOver = (picture: CanvasImageSource) => {
+    const { width, height } = picture as ImageBitmap
+    const [w, h] = tr.playing && width < project.size.w ? [width, height] : [project.size.w, project.size.h]
+    if (joined.width !== w || joined.height !== h) Object.assign(joined, { width: w, height: h })
+    joined.getContext('2d')!.drawImage(picture, 0, 0, w, h)
+  }
   const noCard = () => say(`${NO_CARD}. It shows the film without them, and does not export it`)
   const mixer = createMixer(project.size, noCard)
   let trying: Project['effects'] // the effects over the film while a slider of one moves
@@ -321,8 +343,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
         stage.querySelector('iframe.current')?.classList.remove('current')
         frame.classList.add('current')
       }
-      if (picture) joined.getContext('2d')!.drawImage(picture, 0, 0, joined.width, joined.height)
-      joined.hidden = !picture
+      if (picture) showOver(picture)
+      hide(joined, !picture)
     },
     taken: () => !may.draw(),
     ahead: (on, put) => showAhead(on, put),
@@ -540,7 +562,8 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const RESERVE = 1 // s of film: with less, being in time comes before not being in the way
   let looking = false // the AI's film is being checked, on the same graphics card
   let [touched, moved] = [0, 0] // when the user last pressed something, and when the mouse last moved too
-  const asPicture = (given: string, px = SMALL_ONE): Pick<AheadAsk, 'given' | 'size' | 'fps' | 'scale'> => ({ given: JSON.parse(given), size: project.size, fps: project.fps, scale: Math.min(1, Math.sqrt(px / (project.size.w * project.size.h))) })
+  let parsed = { text: '', given: {} as AheadAsk['given'] } // the last one that was read
+  const asPicture = (given: string, px = SMALL_ONE): Pick<AheadAsk, 'given' | 'size' | 'fps' | 'scale'> => ({ given: (parsed.text === given ? parsed : (parsed = { text: given, given: JSON.parse(given) })).given, size: project.size, fps: project.fps, scale: Math.min(1, Math.sqrt(px / (project.size.w * project.size.h))) })
   const ahead: ReturnType<typeof createAhead<Blob>> = createAhead<Blob>({
     fps: project.fps,
     most: KEPT,
@@ -557,7 +580,7 @@ async function openProject(dir: string, opened: Project & { name: string }, path
     state: (file) => {
       const slot = slots.get(file)
       if (!slot || slot.error || slot.total === undefined) return
-      return { v: slot.v, given: JSON.stringify({ edits: handEdits.of(file), captions: captionsOf(file), ground: getComputedStyle(stage).backgroundColor }) }
+      return { v: slot.v, given: textsOf(file).ahead }
     },
     now: () => {
       const loop = tl.range.loop()
@@ -702,9 +725,10 @@ async function openProject(dir: string, opened: Project & { name: string }, path
   const nameScene = () => {
     if (!inSight) return
     const [name, count] = [$('scene-name'), $('scene-count')]
-    name.textContent = clipName(inSight.file)
-    name.title = `${name.textContent} (${inSight.file})`
-    count.textContent = `${inSight.scene + 1} of ${pages.laid.length}`
+    write(name, clipName(inSight.file))
+    const title = `${name.textContent} (${inSight.file})`
+    if (name.title !== title) name.title = title
+    write(count, `${inSight.scene + 1} of ${pages.laid.length}`)
   }
   pages.onShow(({ slot, scene }) => ((inSight = { file: slot.file, scene }), nameScene()))
   $('spec').textContent = `${project.size.w} x ${project.size.h}, ${project.fps} fps`
@@ -1708,10 +1732,11 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
   $('clock').addEventListener('pointerenter', () => ($('clock').title = `${time.textContent} ${total.textContent}, Frame ${frameNo.textContent!.replace(/\D+/, '')}, ${state.textContent}. ${$('spec').textContent}\n${$('scene-name').title}, ${$('scene-count').textContent}${[...$('on-screen').children].map((part) => `\n${part.textContent}`).join('')}`))
   const showPlaying = (on: boolean) => {
     play.classList.toggle('playing', on)
-    play.setAttribute('aria-label', on ? 'Pause' : 'Play')
+    const says = on ? 'Pause' : 'Play'
+    if (play.getAttribute('aria-label') !== says) play.setAttribute('aria-label', says)
     state.classList.toggle('playing', on)
     // No longer than Playing: the title row is full in the tall window.
-    state.textContent = !on ? 'Paused' : tr.sounds ? 'Playing' : `${tr.speed > 0 ? 'Fast' : 'Back'} ${Math.abs(tr.speed)}x`
+    write(state, !on ? 'Paused' : tr.sounds ? 'Playing' : `${tr.speed > 0 ? 'Fast' : 'Back'} ${Math.abs(tr.speed)}x`)
   }
   const fail = (t: number, e: unknown) => {
     tr.pause()
@@ -1737,11 +1762,11 @@ function wireTransport(fps: number, render: (t: number) => unknown, audio: Retur
       } catch (e) {
         fail(t, e)
       }
-      scrub.max = String(tr.end)
+      if (scrub.max !== String(tr.end)) scrub.max = String(tr.end)
       scrub.value = String(t)
-      time.textContent = `${t.toFixed(2)}s`
-      total.textContent = `/ ${tr.end.toFixed(2)}s`
-      frameNo.textContent = `F ${tr.frame}`
+      write(time, `${t.toFixed(2)}s`)
+      write(total, `/ ${tr.end.toFixed(2)}s`)
+      write(frameNo, `F ${tr.frame}`)
       showPlaying(tr.playing)
       if (tr.speed !== wasSpeed) menusChanged()
       wasSpeed = tr.speed

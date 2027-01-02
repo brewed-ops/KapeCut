@@ -1,4 +1,4 @@
-import { $ } from '../dom'
+import { $, hide } from '../dom'
 import { currentPart, fullColour, lightColours, partsOn, type FilmPart } from '../viewer/parts'
 import { frameAt } from '../viewer/project-time'
 import { curveOf, partControls, pointOn, REST } from './part-controls'
@@ -10,7 +10,7 @@ const dotted = (part: FilmPart, tag: 'span' | 'b') => {
   el.style.setProperty('--lane', `var(--crew-${part.lane})`)
   return el
 }
-const mark = (el: Element, on: boolean) => (on ? el.setAttribute('aria-current', 'true') : el.removeAttribute('aria-current'))
+const mark = (el: Element, on: boolean) => on !== el.hasAttribute('aria-current') && (on ? el.setAttribute('aria-current', 'true') : el.removeAttribute('aria-current'))
 
 /**
  * What follows the current Part around the Stage (#73): what is on now in its title row, Motion, the Light swatches, and the
@@ -98,7 +98,7 @@ function motion(isPicked: (part: FilmPart) => boolean): Panel {
     at(on, sceneTime, scene) {
       const picked = theOne(film, isPicked, on, scene)
       const part = picked.part ?? currentPart(on)
-      hint.hidden = !!picked.part || !part?.id
+      hide(hint, !!picked.part || !part?.id)
       if (part !== shown) {
         shown = part
         ease.hidden = curve.hidden = !part?.ease

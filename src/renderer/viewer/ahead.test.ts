@@ -5,7 +5,7 @@ import type { AheadAnswer, AheadKept } from './ahead-job'
 type Asked = { file: string; v: number; given: string; quick: boolean; at?: number; judge?: number[] }
 
 /** A film of Scenes a.html, b.html..., 10 Frames each at 10 fps. Each picture says what it was drawn from. */
-function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; most: number; no: (file: string, at: number) => boolean; kept: (what: { file: string; given: string }) => Promise<AheadKept | null> }> = {}) {
+function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; most: number; no: (file: string, at: number) => boolean; takes: (file: string, at: number) => number; kept: (what: { file: string; given: string }) => Promise<AheadKept | null> }> = {}) {
   const order = [...files]
   const states = new Map(files.map((f) => [f, { v: 1, given: 'own' }]))
   const asked: Asked[] = []
@@ -13,6 +13,7 @@ function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; mos
   let [piece, closed]: [number | null, number] = [0, 0]
   let shape = {}
   let gate: Promise<void> | undefined
+  let line: Promise<unknown> = Promise.resolve()
   const ahead = createAhead<string>({
     fps: 10,
     most: more.most ?? 1e9,
@@ -28,6 +29,7 @@ function film(files = ['a.html', 'b.html'], more: Partial<{ light: string[]; mos
       asked.push({ ...what })
       await gate
       if ('judge' in what) return { light: !!more.light?.includes(what.file) }
+      if (more.takes) await (line = line.then(() => new Promise((r) => setTimeout(r, more.takes!(what.file, what.at))))) // one after the other, as the window draws them
       if (more.no?.(what.file, what.at)) return { no: 'threw' }
       return { picture: new TextEncoder().encode(`${what.file} ${v} ${given} ${what.at}${what.quick ? ' small' : ''}`) as Uint8Array<ArrayBuffer> } satisfies AheadAnswer
     },
@@ -80,6 +82,32 @@ describe('drawing ahead', () => {
     Object.assign(g.at, { frame: 5, speed: 1, loop: { from: 3, to: 8 } })
     await g.done()
     expect(g.drawn().slice(0, 6)).toEqual(['a6', 'a7', 'a3', 'a4', 'a5', 'a8'])
+  })
+
+  // A step back in a clip is decoded from the keyframe before it, which takes longer than twenty steps on: one slow picture made all after it slow.
+  it('goes on from where it is while the film plays, also after a picture that took long', async () => {
+    for (const way of [1, -1]) {
+      const order: string[] = []
+      const f = film(['a.html', 'b.html', 'c.html', 'd.html'], { takes: (file, at) => (order.push(`${file[0]}${Math.round(at * 10)}`), order.length === 1 ? 300 : 1) })
+      Object.assign(f.at, { frame: way > 0 ? 0 : 39, speed: way })
+      await f.done()
+      const frames = f.drawn().map((d) => 'abcd'.indexOf(d[0]) * 10 + Number(d[1]))
+      const end = frames.indexOf(way > 0 ? 39 : 0)
+      const first = frames.slice(0, end + 1)
+      expect(first.length).toBeGreaterThan(20)
+      expect(first).toEqual([...first].sort((a, b) => way * (a - b)))
+    }
+  })
+
+  it('goes back to the playhead when that was moved while the film plays', async () => {
+    const f = film(['a.html', 'b.html', 'c.html', 'd.html'], { takes: () => 1 })
+    Object.assign(f.at, { frame: 25, speed: 1 })
+    const done = f.done()
+    while (f.drawn().length < 3) await new Promise((r) => setTimeout(r, 1))
+    f.at.frame = 4
+    const n = f.drawn().length
+    await done
+    expect(f.drawn()[n + 1]).toMatch(/^a[5-9]$/)
   })
 
   it('draws nothing of a Scene that plays in time by itself, nor of one that will not open small', async () => {
