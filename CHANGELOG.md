@@ -2,6 +2,11 @@
 
 KapeCut shows this list under **What's new**, in this order. How to write it: [docs/agents/release.md](docs/agents/release.md).
 
+## 0.2.7 - 2027-01-02
+
+- **Long films with captions play smoothly,** in 1080p and in 4K, on slower computers too. The picture could stand still for seconds while the clock ran on.
+- **Captions can be corrected while the film plays.** What you type stays, and so does the place you type at, also while the line before it is being saved.
+
 ## 0.2.6 - 2027-01-02
 
 - **A new video can be made when Windows protects your Videos folder.** Some computers stopped there with "ENOENT: no such file or directory". KapeCut now makes the video in a folder named KapeCut in your own user folder instead.

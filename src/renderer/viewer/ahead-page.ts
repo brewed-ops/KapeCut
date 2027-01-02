@@ -12,15 +12,15 @@ const PAGES = 2 // open at once, for a join: a Scene may hold a WebGL context, o
 const LIGHT = 0.5 // of a Frame's time at most, drawn at full size, for a Scene that needs no pictures: a join draws two
 const QUALITY = 0.85
 
-type Page = { n: number; file: string; v: number; scale: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string }
+type Page = { n: number; file: string; v: number; scale: number; frame: HTMLIFrameElement; win: SceneWindow; canvas: HTMLCanvasElement; total: number; given: Given; said: string; clip: boolean }
 let pages: Page[] = [] // the one used last at the end
 let opened = 0 // each page has a number in its address, so that main knows which file is for which (src/main/ahead-seen.ts)
-let opening: { file: string; given: Given } | undefined
+let opening: { file: string; given: Given; clip?: boolean } | undefined
 let fps = 30
 
 // What a Scene asks the page around it for (ADR 0007, 0015): the same as in the editor.
 Object.assign(window, {
-  kapecutVideo: (url: string) => openVideo(url, nearest(fps)),
+  kapecutVideo: (url: string) => (opening && (opening.clip = true), openVideo(url, nearest(fps))),
   kapecutEdits: (href: string) => {
     const file = decodeURIComponent(new URL(href).pathname.replace(/^\/page-\d+\/project\//, ''))
     const given = opening?.file === file ? opening.given : pages.filter((p) => p.file === file).at(-1)?.given
@@ -41,7 +41,9 @@ const shut = (page: Page) => {
 async function pageOf(ask: AheadAsk): Promise<Page> {
   const said = JSON.stringify([ask.given.edits, ask.given.captions])
   for (const old of pages.filter((p) => p.file === ask.file && p.v !== ask.v)) shut(old)
-  const there = pages.find((p) => p.file === ask.file && p.scale === ask.scale)
+  // A smaller one is another page, whose clips begin anew, far into the file: seconds on a slow computer, just as Play begins. Reading a clip takes as long for both, so it stays.
+  const open = pages.filter((p) => p.file === ask.file)
+  const there = (ask.quick && open.at(-1)?.clip && open.at(-1)) || open.find((p) => p.scale === ask.scale)
   if (there) {
     pages = [...pages.filter((p) => p !== there), there]
     if (there.said !== said) {
@@ -64,7 +66,7 @@ async function pageOf(ask: AheadAsk): Promise<Page> {
     const { total } = await openScene(win, ask.size, 0, ask.scale)
     const canvas = canvasIn(win.document)
     if (!canvas) throw new Error(NO_CANVAS) // its first draw took it out
-    const page = { n, file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas, total, given: ask.given, said }
+    const page = { n, file: ask.file, v: ask.v, scale: ask.scale, frame, win, canvas, total, given: ask.given, said, clip: !!opening.clip }
     pages.push(page)
     return page
   } catch (e) {

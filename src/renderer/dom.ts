@@ -5,6 +5,16 @@ export const $ = (id: string) => {
   return el
 }
 
+// What is written for each Frame while the film plays goes through these two. The styles ask in many places what is in an element (:has), so an element that
+// comes, goes or gets an attribute, be it the same again, has the browser look at the whole window anew: thousands of elements, several times a Frame (#156).
+/** The words of an element that holds nothing else. Nothing is done when it has them; else its text changes and no node is made. */
+export function write(el: Element, text: string) {
+  const has = el.firstChild
+  if (has instanceof Text && has === el.lastChild && text) has.data === text || (has.data = text)
+  else if (el.textContent !== text) el.textContent = text
+}
+export const hide = (el: HTMLElement, on: boolean) => void (el.hidden === on || (el.hidden = on))
+
 /** How long a passing message (the toast, Copied, a Note's news) stays. */
 export const HOLD = 2000
 

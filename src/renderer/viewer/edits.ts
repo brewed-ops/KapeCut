@@ -68,21 +68,26 @@ export function withChanges(edits: Edits, changes: EditChanges): Edits {
 export function createEdits() {
   let saved: Edits = {}
   let draft: Edits | null = null
+  let version = 0
   const at = (edits: Edits | null, file: string): SceneEdits => (edits && Object.hasOwn(edits, file) ? edits[file] : {})
   return {
     /** Takes edits.json's text ('' for no file) and returns what is wrong with it. A drag under way stays on top. */
     read(text: string) {
       const { scenes, problems } = readEdits(text)
       saved = scenes
+      version++
       return problems
     },
     /** Makes an edit that is on its way to the file. A drag that showed it is over. */
     change(changes: EditChanges) {
       saved = withChanges(saved, changes)
       draft = null
+      version++
     },
     /** Lays values over the saved ones until the next call; null takes them off. */
-    preview: (next: Edits | null) => void (draft = next && structuredClone(next)),
+    preview: (next: Edits | null) => void (version++, (draft = next && structuredClone(next))),
+    /** Another number after each of these. */
+    version: () => version,
     /** A Scene's edits as they show now: a copy, as it goes to the Scene. */
     of(file: string): SceneEdits {
       const [below, above] = [at(saved, editKey(file)), at(draft, editKey(file))]
