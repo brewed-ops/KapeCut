@@ -1,5 +1,5 @@
 import { readFile, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
-import { closeSync, fstatSync, openSync, readFileSync, renameSync, statSync } from 'node:fs'
+import { closeSync, existsSync, fstatSync, openSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
@@ -37,8 +37,22 @@ export const ownCopy = (file: string): boolean => {
  */
 export async function writeAtomic(file: string, data: string | Uint8Array, was?: string) {
   const tmp = `${file}.${process.pid}-${++seq}.tmp`
-  await orGone(tmp, writeFile(tmp, data))
+  await orGone(tmp, writeFile(tmp, data).catch(notSaved(dirname(file))))
   await orGone(tmp, was === undefined ? move(tmp, file) : moveOver(tmp, file, String(data), was))
+}
+
+/** Whether the computer let no file be made in a folder. Windows says ENOENT when Controlled folder access refuses it, as if the folder were not there. */
+export const isRefused = (e: unknown) => ['ENOENT', 'EPERM', 'EACCES', 'EROFS', 'EBADF'].includes((e as NodeJS.ErrnoException).code ?? '')
+/** Says in words for the user why no new file could be made in `dir`. */
+const notSaved = (dir: string) => (e: NodeJS.ErrnoException): never => {
+  if (!isRefused(e)) throw e
+  console.error('[kapecut] No file could be made:', e)
+  const why = !existsSync(dir)
+    ? `The folder ${dir} is not there any more, so nothing was saved. Put it back, or open the film from where it is now`
+    : process.platform === 'win32'
+      ? `Windows did not let KapeCut save in ${dir}. Move this folder out of Videos, Documents or Desktop and open it from there, or allow KapeCut in Windows Security under Ransomware protection`
+      : `KapeCut may not save in ${dir}. Move this folder somewhere else and open it from there`
+  throw new Error(why) // without the code: EPERM here is not a file that is open elsewhere
 }
 
 /** Renames tmp to its real name with that retry. Given up, it removes tmp (a file or a folder) and throws. */
