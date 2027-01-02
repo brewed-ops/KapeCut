@@ -54,7 +54,7 @@ it('makes a folder for a new video, uses an empty one again, and never one with 
   expect(newFolder(root)).toBe(join(root, 'New video 4'))
 })
 
-it('makes a new video elsewhere when Videos takes a folder and no file, as Windows can have it', () => {
+it('makes a new video elsewhere when nothing can be saved in Videos, as Windows can have it', () => {
   const [videos, spare] = [join(temp(), 'Videos'), join(temp(), 'KapeCut')]
   const refuse = (code: string) => (dir: string) => {
     if (dir.startsWith(videos)) throw Object.assign(new Error(`${code}: no such file or directory, open`), { code })

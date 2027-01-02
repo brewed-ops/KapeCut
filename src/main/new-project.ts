@@ -61,7 +61,7 @@ const canSave = (dir: string) => {
 
 /**
  * The folder for a new video, in the first of `roots` that takes files. Windows can keep programs it does not know from saving in Videos (Controlled
- * folder access): a folder may still be made there, and no file in it. The video tools and the user's AI are programs of their own and would be refused
+ * folder access): no folder and no file is made there, and the error is ENOENT. The video tools and the user's AI are programs of their own and would be refused
  * too, so the whole film goes elsewhere.
  */
 export function newFilm(roots: string[], tried: (dir: string) => void = canSave) {
